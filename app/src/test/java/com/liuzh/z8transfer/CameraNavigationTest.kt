@@ -36,11 +36,71 @@ class CameraNavigationTest {
         if (::controller.isInitialized) controller.scope.coroutineContext[Job]?.cancelAndJoin()
         Dispatchers.resetMain()
     }
-    private fun connect(open: suspend () -> CameraTransport = { source }) {
+    private fun connect(open: suspend (ConnectionAttempt) -> CameraTransport = { source }) {
         controller.javaClass.declaredMethods.single { it.name == "connectCamera" }.apply { isAccessible = true }
             .invoke(controller,open)
     }
     private suspend fun await(predicate: (AppState) -> Boolean): AppState = withTimeout(5000) { controller.state.first(predicate) }
+    @Test fun cancellingConnectionReleasesResourcesAndDoesNotPublishLateSuccess() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val released = CompletableDeferred<Unit>()
+        val aborts = AtomicInteger()
+        val original = source
+        var attempts = 0
+        connect { attempt ->
+            if (++attempts == 1) withContext(Dispatchers.IO + NonCancellable) {
+                attempt.onAbort { aborts.incrementAndGet(); original.markDetached(); released.complete(Unit) }
+                started.complete(Unit)
+                released.await()
+                original
+            } else source
+        }
+        withTimeout(5000) { started.await() }
+        controller.cancelConnection()
+        controller.cancelConnection()
+        await { !it.connecting }
+        assertFalse(controller.state.value.connected)
+        assertFalse(controller.state.value.cancellingConnection)
+        assertNull(controller.state.value.error)
+        assertEquals(1, aborts.get())
+        assertFalse(original.attached)
+        source = Source()
+        controller.reconnect()
+        await { it.connected && !it.connecting }
+        assertEquals(2, attempts)
+        assertEquals(0, source.scans.get())
+    }
+
+    @Test fun backgroundPauseRequiresExplicitResumeAndClearsAfterResume() = runBlocking {
+        connect(); await { it.connected }
+        controller.openRemote(); await { it.remote.status.live && !it.remote.busy }
+        controller.setForeground(false)
+        await { !it.remote.open }
+        assertTrue(controller.state.value.remotePaused)
+        controller.setForeground(true)
+        assertFalse(controller.state.value.remote.open)
+        assertEquals(1, source.starts.get())
+        controller.openRemote(); await { it.remote.status.live && !it.remote.busy }
+        assertFalse(controller.state.value.remotePaused)
+        assertEquals(2, source.starts.get())
+    }
+
+    @Test fun cancellingReplacementWaitsForThePreviousConnectionToClose() = runBlocking {
+        connect(); await { it.connected && !it.connecting }
+        val original = source
+        val barrier = CompletableDeferred<Unit>()
+        original.closeBarrier = barrier
+        try {
+            connect { Source() }
+            await { it.connecting && original.closes.get() > 0 }
+            controller.cancelConnection()
+            assertTrue(controller.state.value.connecting)
+        } finally { barrier.complete(Unit) }
+        await { !it.connecting }
+        assertFalse(original.attached)
+        assertFalse(controller.state.value.connected)
+        assertNull(controller.state.value.error)
+    }
     @Test fun failedConnectionCanBeRetriedWithoutDuplicateHandshakes() = runBlocking {
         var attempts = 0
         connect {
@@ -81,6 +141,8 @@ class CameraNavigationTest {
         var failScan = false
         @Volatile var scanning = false
         var files = listOf(photo(1))
+        val closes = AtomicInteger()
+        var closeBarrier: CompletableDeferred<Unit>? = null
         val parameterReads = java.util.concurrent.atomic.AtomicInteger()
         val parameterWrites = java.util.concurrent.atomic.AtomicInteger()
         override val remoteControl = object : RemoteCamera {
@@ -121,7 +183,11 @@ class CameraNavigationTest {
         override suspend fun thumbnail(photo: CameraPhoto): ByteArray? = null
         override suspend fun copyOriginal(photo: CameraPhoto, destination: OriginalDestination, progress: (Long) -> Unit) = Unit
         override fun markDetached() { attached = false }
-        override suspend fun close() = Unit
+        override suspend fun close() {
+            closes.incrementAndGet()
+            closeBarrier?.await()
+            attached = false
+        }
         companion object {
             fun photo(i: Int) = CameraPhoto("navigation-session","camera",1,"card","CF",i,"DCIM/100",
                 "DSC_$i.JPG",100,1000,1000,PhotoKind.JPEG)

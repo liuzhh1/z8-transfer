@@ -9,6 +9,16 @@ class DownloadPlanTest {
     private val raw = photo(1, "DSC_0001.NEF")
     private val jpeg = photo(2, "DSC_0001.JPG")
 
+    @Test fun reusedPlannerKeepsOneCatalogueSnapshotAcrossSelectionChanges() {
+        val files = mutableListOf(raw, jpeg)
+        val planner = DownloadPlanner(files)
+        files.clear()
+        assertEquals(listOf(raw, jpeg), planner.plan(listOf(raw), RawJpegMode.PAIR).files)
+        assertEquals(listOf(raw), planner.plan(listOf(jpeg), RawJpegMode.RAW_ONLY).files)
+        assertEquals(listOf(jpeg), planner.plan(listOf(raw), RawJpegMode.JPEG_ONLY).files)
+        assertTrue(planner.plan(listOf(raw.copy(sessionId = "old")), RawJpegMode.PAIR).files.isEmpty())
+    }
+
     @Test fun pairFromEitherSideAndDeduplicateSelections() {
         val files = listOf(raw, jpeg)
         assertEquals(files, planDownload(listOf(raw), files, RawJpegMode.PAIR).files)

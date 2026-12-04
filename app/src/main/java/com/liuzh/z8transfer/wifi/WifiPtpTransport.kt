@@ -174,10 +174,12 @@ class WifiPtpTransport private constructor(
     }
 
     companion object {
-        suspend fun open(context: Context, endpoint: WifiEndpoint): WifiPtpTransport = withContext(Dispatchers.IO) {
+        suspend fun open(context: Context, endpoint: WifiEndpoint, attempt: ConnectionAttempt? = null): WifiPtpTransport = withContext(Dispatchers.IO) {
+            attempt?.ensureActive()
             val route = WifiRoute.acquire(context, endpoint)
             var protocol: PtpIpProtocol? = null
             try {
+                attempt?.onAbort(route::close)
                 val prefs = context.getSharedPreferences("wifi-connection", Context.MODE_PRIVATE)
                 // Preserve the Boolean commit result: a failed durable GUID write
                 // must stop pairing rather than changing identity on every attempt.
@@ -186,7 +188,7 @@ class WifiPtpTransport private constructor(
                     check(prefs.edit().putString("initiator-guid", it).commit()) { "无法保存无线连接身份，请检查手机可用空间" }
                 }
                 val guid = ByteArray(16) { i -> hex.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
-                val opened = PtpIpProtocol.connect(guid, "Z8 Transfer Android") { route.socket() }
+                val opened = PtpIpProtocol.connect(guid, "Z8 Transfer Android") { route.socket(attempt = attempt) }
                 protocol = opened
                 route.onLost = opened::abort
                 check(route.available && opened.usable) { "相机 Wi-Fi 已断开" }
@@ -203,6 +205,7 @@ class WifiPtpTransport private constructor(
                 val cameraGuid = opened.cameraGuid.joinToString("") { "%02x".format(it.toInt() and 0xff) }
                 val identity = stableHash("$manufacturer:$model:${serial.ifBlank { "ptpip:$cameraGuid" }}")
                 val diagnostic = "设备：$name\n设备版本：$version\n连接：Wi-Fi PTP/IP · 64 位流式传输\n地址：${route.endpoint.host}:${route.endpoint.port}\n路由：独立绑定 Wi-Fi，不经过蜂窝数据\n无线删除：${if (0x100b in operations) "相机已声明支持" else "相机未开放"}\n手机：${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} / Android ${android.os.Build.VERSION.RELEASE}"
+                attempt?.ensureActive()
                 check(opened.usable && route.available) { "相机 Wi-Fi 已断开" }
                 prefs.edit { putString("last-host", endpoint.host); putInt("last-port", endpoint.port) }
                 WifiPtpTransport(route, opened, name, identity, operations, diagnostic, properties)

@@ -7,6 +7,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.LinkProperties
 import com.liuzh.z8transfer.core.WifiEndpoint
+import com.liuzh.z8transfer.core.ConnectionAttempt
 import com.liuzh.z8transfer.core.sameIpv4Subnet
 import java.io.Closeable
 import java.net.Inet4Address
@@ -57,8 +58,9 @@ internal class WifiRoute private constructor(
         if (!available) wifiLock.close()
     }
 
-    fun socket(socket: Socket = Socket()): Socket {
+    fun socket(socket: Socket = Socket(), attempt: ConnectionAttempt? = null): Socket {
         try {
+            attempt?.onAbort { socket.close() }
             check(available) { "相机 Wi-Fi 已断开" }
             socket.soTimeout = 30_000
             socket.tcpNoDelay = true

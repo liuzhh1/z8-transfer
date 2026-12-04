@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.sp
 import com.liuzh.z8transfer.core.CameraPhoto
 import com.liuzh.z8transfer.core.rangeSelection
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** Long press anywhere on a tile, then drag a contiguous range, including across viewport edges. */
@@ -76,7 +75,14 @@ internal fun Modifier.dragSelect(grid: LazyGridState, files: List<CameraPhoto>, 
 
 @Composable
 internal fun BoxScope.GridPageHandle(grid: LazyGridState, count: Int, columns: Int) {
-    val scope = rememberCoroutineScope()
+    var requestedIndex by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(requestedIndex, count) {
+        val index = requestedIndex
+        if (index >= 0 && count > 0) {
+            grid.scrollToItem(index.coerceAtMost(count - 1))
+            if (requestedIndex == index) requestedIndex = -1
+        }
+    }
     val thumbHeight = 64.dp
     val density = LocalDensity.current
     var dragging by remember { mutableStateOf(false) }
@@ -96,7 +102,7 @@ internal fun BoxScope.GridPageHandle(grid: LazyGridState, count: Int, columns: I
         val livePosition by rememberUpdatedState(position)
         fun seek(value: Float) {
             fraction = value.coerceIn(0f, 1f)
-            scope.launch { grid.scrollToItem((maxRow * fraction).roundToInt() * columns) }
+            requestedIndex = ((maxRow * fraction).roundToInt() * columns).coerceIn(0, (count - 1).coerceAtLeast(0))
         }
         Box(Modifier.align(Alignment.TopEnd).offset { IntOffset(0, ((if (dragging) fraction else position) * travel).roundToInt()) }
             .width(44.dp).height(thumbHeight).testTag("page-handle")

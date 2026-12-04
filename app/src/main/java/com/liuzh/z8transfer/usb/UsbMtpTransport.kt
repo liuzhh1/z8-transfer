@@ -7,6 +7,7 @@ import android.mtp.MtpDevice
 import android.os.ParcelFileDescriptor
 import com.liuzh.z8transfer.core.CameraPhoto
 import com.liuzh.z8transfer.core.CameraTransport
+import com.liuzh.z8transfer.core.ConnectionAttempt
 import com.liuzh.z8transfer.core.OriginalDestination
 import com.liuzh.z8transfer.core.PhotoKind
 import com.liuzh.z8transfer.core.stableHash
@@ -178,14 +179,21 @@ class UsbMtpTransport private constructor(
     }
 
     companion object {
-        suspend fun open(manager: UsbManager, device: UsbDevice): UsbMtpTransport = withContext(Dispatchers.IO) {
+        suspend fun open(manager: UsbManager, device: UsbDevice, attempt: ConnectionAttempt? = null): UsbMtpTransport = withContext(Dispatchers.IO) {
+            attempt?.ensureActive()
             check(manager.hasPermission(device)) { "尚未获得相机 USB 访问权限" }
             val connection = manager.openDevice(device) ?: throw IOException("无法打开 USB 设备，请关闭其他相机导入 App 后重试")
+            attempt?.onAbort(connection::close)
             val mtp = MtpDevice(device)
             // MtpDevice takes ownership of the connection, including on open failure.
             if (!mtp.open(connection)) throw IOException("无法建立 MTP/PTP 会话，请将 Z8 的「USB 数据连接」设为「MTP/PTP」")
             try {
+                attempt?.onAbort {
+                    connection.close()
+                    mtp.close()
+                }
                 val info = probeMtpConnection({ mtp.deviceInfo }, { mtp.storageIds })
+                attempt?.ensureActive()
                 val manufacturer = info?.manufacturer ?: device.manufacturerName.orEmpty()
                 val model = info?.model ?: device.productName.orEmpty()
                 val name = listOf(manufacturer, model).filter { it.isNotBlank() }.joinToString(" ")

@@ -13,6 +13,7 @@ import com.liuzh.z8transfer.core.RemoteStatus
 import com.liuzh.z8transfer.core.RemoteAction
 import com.liuzh.z8transfer.core.RemoteSession
 import com.liuzh.z8transfer.core.CameraPage
+import com.liuzh.z8transfer.core.ConnectionAttempt
 import android.os.SystemClock
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
@@ -51,6 +52,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
@@ -66,6 +68,7 @@ data class AppState(
     val cameraName: String? = null,
     val diagnostics: String = "",
     val connecting: Boolean = false,
+    val cancellingConnection: Boolean = false,
     val canReconnect: Boolean = false,
     val page: CameraPage = CameraPage.HOME,
     val switchingPage: Boolean = false,
@@ -86,6 +89,7 @@ data class AppState(
     val remoteCapabilities: RemoteCapabilities = RemoteCapabilities(),
     val remoteUnavailableReason: String = "连接相机后检查遥控能力",
     val remote: RemoteUiState = RemoteUiState(),
+    val remotePaused: Boolean = false,
     val usbMode: UsbConnectionMode = UsbConnectionMode.SYSTEM_MTP,
 ) {
     val connected: Boolean get() = cameraName != null
@@ -103,7 +107,9 @@ class AppController(context: Context) {
     private val preferences = app.getSharedPreferences("download-preferences", Context.MODE_PRIVATE)
     private val engine = TransferEngine(store)
     @Volatile private var transport: CameraTransport? = null
-    private var lastConnection: (suspend () -> CameraTransport)? = null
+    private var lastConnection: (suspend (ConnectionAttempt) -> CameraTransport)? = null
+    private var connectionAttempt: ConnectionAttempt? = null
+    private var connectionJob: Job? = null
     private val thumbnailSlots = Semaphore(2)
     private var scanJob: Job? = null
     private var downloadJob: Job? = null
@@ -142,10 +148,10 @@ class AppController(context: Context) {
 
     fun connect(device: UsbDevice) {
         val mode = state.value.usbMode
-        connectCamera {
+        connectCamera { attempt ->
             val opened = try { openSelectedUsb<CameraTransport>(mode,
-                system = { UsbMtpTransport.open(manager, device) },
-                standard = { UsbPtpTransport.open(manager, device) }) }
+                system = { UsbMtpTransport.open(manager, device, attempt) },
+                standard = { UsbPtpTransport.open(manager, device, attempt) }) }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 throw java.io.IOException("USB 连接失败（${mode.label}）\n${error.message ?: error.javaClass.simpleName}\n" +
@@ -158,7 +164,15 @@ class AppController(context: Context) {
         }
     }
 
-    fun connectWifi(endpoint: WifiEndpoint) = connectCamera { WifiPtpTransport.open(app, endpoint) }
+    fun connectWifi(endpoint: WifiEndpoint) = connectCamera { attempt -> WifiPtpTransport.open(app, endpoint, attempt) }
+
+    fun cancelConnection() {
+        val attempt = connectionAttempt ?: return
+        if (!state.value.connecting || state.value.cancellingConnection) return
+        mutableState.update { it.copy(cancellingConnection = true) }
+        connectionJob?.cancel()
+        scope.launch(Dispatchers.IO) { attempt.cancel() }
+    }
 
     fun reconnect() {
         if (state.value.connected) return
@@ -170,15 +184,19 @@ class AppController(context: Context) {
         return runCatching { WifiEndpoint(prefs.getString("last-host", "") ?: "", prefs.getInt("last-port", 15740)) }.getOrDefault(WifiEndpoint())
     }
 
-    private fun connectCamera(open: suspend () -> CameraTransport) {
+    private fun connectCamera(open: suspend (ConnectionAttempt) -> CameraTransport) {
         if (state.value.busy) return
         if (FtpReceiverService.status.value.active) {
             showError("请先停止 FTP 收片，再连接到遥控或下载模式")
             return
         }
         lastConnection = open
-        mutableState.update { it.copy(connecting = true, canReconnect = true, error = null) }
-        scope.launch {
+        val attempt = ConnectionAttempt()
+        connectionAttempt = attempt
+        mutableState.update { it.copy(connecting = true, cancellingConnection = false, canReconnect = true, error = null) }
+        connectionJob = scope.launch {
+            val previous = transport
+            var opened: CameraTransport? = null
             try {
                 scanJob?.cancelAndJoin()
                 cleanupJob?.join()
@@ -186,25 +204,50 @@ class AppController(context: Context) {
                 transport = null
                 thumbnailCache.evictAll()
                 mutableState.update { it.copy(cameraName = null, photos = emptyList(), selected = emptySet(), downloaded = emptySet(), supportsDeletion = false) }
-                val opened = open()
-                transport = opened
-                if (opened is WifiPtpTransport) opened.onDisconnected = { scope.launch {
-                    if (transport === opened) onConnectionLost(opened, "相机 Wi-Fi 已断开。已完成的下载已保留；重连后可重试未完成文件")
+                val source = open(attempt)
+                opened = source
+                ensureActive()
+                attempt.complete()
+                transport = source
+                if (source is WifiPtpTransport) source.onDisconnected = { scope.launch {
+                    if (transport === source) onConnectionLost(source, "相机 Wi-Fi 已断开。已完成的下载已保留；重连后可重试未完成文件")
                 } }
-                if (!opened.attached) {
-                    transport = null; opened.close(); error("相机连接已中断，请重新连接")
+                if (!source.attached) {
+                    transport = null; source.close(); error("相机连接已中断，请重新连接")
                 }
-                mutableState.update { it.copy(cameraName = opened.displayName, diagnostics = opened.diagnostics, connecting = false,
-                    supportsDeletion = opened.supportsDeletion, connectionLabel = opened.connectionLabel,
-                    remoteCapabilities = opened.remoteControl?.capabilities ?: RemoteCapabilities(),
-                    remoteUnavailableReason = opened.remoteUnavailableReason, remote = RemoteUiState(), photosCurrent = false,
-                    deletionUnavailableReason = opened.deletionUnavailableReason, error = null) }
+                mutableState.update { it.copy(cameraName = source.displayName, diagnostics = source.diagnostics, connecting = false,
+                    supportsDeletion = source.supportsDeletion, connectionLabel = source.connectionLabel,
+                    remoteCapabilities = source.remoteControl?.capabilities ?: RemoteCapabilities(),
+                    remoteUnavailableReason = source.remoteUnavailableReason, remote = RemoteUiState(), remotePaused = false, photosCurrent = false,
+                    deletionUnavailableReason = source.deletionUnavailableReason, error = null) }
                 if (!state.value.switchingPage) startRequestedPage()
             } catch (cancelled: CancellationException) {
+                withContext(NonCancellable) {
+                    withContext(Dispatchers.IO) {
+                        attempt.cancel()
+                        runCatching { opened?.markDetached() }
+                        runCatching { opened?.close() }
+                        if (previous !== opened) {
+                            runCatching { previous?.markDetached() }
+                            runCatching { previous?.close() }
+                        }
+                    }
+                    if (transport === opened || transport === previous) transport = null
+                    mutableState.update { it.copy(cameraName = null, supportsDeletion = false, error = null) }
+                }
                 throw cancelled
             } catch (error: Exception) {
                 transport?.let { runCatching { it.close() } }; transport = null
-                mutableState.update { it.copy(connecting = false, cameraName = null, supportsDeletion = false, error = error.message ?: "相机连接失败") }
+                mutableState.update { it.copy(cameraName = null, supportsDeletion = false, error = error.message ?: "相机连接失败") }
+            } finally {
+                withContext(NonCancellable) {
+                    withContext(Dispatchers.IO) { attempt.cancel() }
+                    if (connectionAttempt === attempt) {
+                        connectionAttempt = null
+                        connectionJob = null
+                        mutableState.update { it.copy(connecting = false, cancellingConnection = false) }
+                    }
+                }
             }
         }
     }
@@ -219,6 +262,7 @@ class AppController(context: Context) {
         }) return
         // Hide the gallery immediately. Its current transaction may finish, but no remaining files are enumerated.
         mutableState.update { it.copy(page = page, switchingPage = true,
+            remotePaused = it.remotePaused && page == CameraPage.REMOTE,
             photosCurrent = if (page == CameraPage.PHOTOS) false else it.photosCurrent, error = null) }
         scope.launch {
             try {
@@ -299,7 +343,7 @@ class AppController(context: Context) {
         transport = null
         scanGeneration++; scanJob?.cancel()
         thumbnailCache.evictAll()
-        mutableState.update { it.copy(cameraName = null, photosCurrent = false, scanning = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet()) }
+        mutableState.update { it.copy(cameraName = null, photosCurrent = false, remotePaused = false, scanning = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet()) }
         cleanupJob = scope.launch { previous?.close() }
     }
 
@@ -316,14 +360,17 @@ class AppController(context: Context) {
         transport = null
         scanGeneration++; scanJob?.cancel()
         remoteJob?.cancel(); remoteSession = null
-        mutableState.update { it.copy(cameraName = null, photosCurrent = false, remote = RemoteUiState(), remoteCapabilities = RemoteCapabilities(), scanning = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet(),
+        mutableState.update { it.copy(cameraName = null, photosCurrent = false, remote = RemoteUiState(), remotePaused = false, remoteCapabilities = RemoteCapabilities(), scanning = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet(),
             supportsDeletion = false, error = message) }
         cleanupJob = scope.launch { previous.close() }
     }
 
     fun setForeground(visible: Boolean) {
         foreground = visible
-        if (!visible) closeRemote()
+        if (!visible) {
+            if (state.value.remote.open) mutableState.update { it.copy(remotePaused = true) }
+            closeRemote()
+        }
     }
 
     fun openRemote() = selectPage(CameraPage.REMOTE)
@@ -336,7 +383,7 @@ class AppController(context: Context) {
         remoteCaptured.set(false)
         val session = RemoteSession(camera)
         remoteSession = session
-        mutableState.update { it.copy(remote = RemoteUiState(open = true, pending = true)) }
+        mutableState.update { it.copy(remote = RemoteUiState(open = true, pending = true), remotePaused = false) }
         remoteJob = scope.launch(Dispatchers.IO) {
             var frames = 0L
             var windowFrames = 0L

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.*
 import androidx.test.core.app.ApplicationProvider
 import com.liuzh.z8transfer.core.WifiEndpoint
+import com.liuzh.z8transfer.core.ConnectionAttempt
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -96,6 +97,24 @@ class WifiRouteTest {
             assertTrue(socket.closed)
         }
         assertTrue(shadow.networkCallbacks.isEmpty())
+    }
+
+    @Test fun cancellingHandshakeClosesItsSocketAndReleasesItsRoute() {
+        addWifi()
+        val attempt = ConnectionAttempt()
+        WifiRoute.acquire(context, WifiEndpoint()).use { route ->
+            attempt.onAbort(route::close)
+            var closed = false
+            val socket = object : Socket() {
+                override fun connect(address: SocketAddress, timeout: Int) = Unit
+                override fun close() { closed = true }
+            }
+            route.socket(socket, attempt)
+            attempt.cancel()
+            assertTrue(closed)
+            assertFalse(route.available)
+            assertTrue(shadow.networkCallbacks.isEmpty())
+        }
     }
 
     @Test fun cellularAloneAndOffSubnetManualAddressAreRejected() {

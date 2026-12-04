@@ -166,7 +166,8 @@ class UsbPtpTransport private constructor(
     }
 
     companion object {
-        suspend fun open(manager: UsbManager, device: UsbDevice): UsbPtpTransport = withContext(Dispatchers.IO) {
+        suspend fun open(manager: UsbManager, device: UsbDevice, attempt: ConnectionAttempt? = null): UsbPtpTransport = withContext(Dispatchers.IO) {
+            attempt?.ensureActive()
             check(manager.hasPermission(device)) { "尚未获得相机 USB 权限" }
             val intf = (0 until device.interfaceCount).map(device::getInterface)
                 .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_STILL_IMAGE }
@@ -175,6 +176,7 @@ class UsbPtpTransport private constructor(
             val input = endpoints.firstOrNull { it.direction == UsbConstants.USB_DIR_IN } ?: error("相机没有数据输入端点")
             val output = endpoints.firstOrNull { it.direction == UsbConstants.USB_DIR_OUT } ?: error("相机没有数据输出端点")
             val connection = manager.openDevice(device) ?: error("无法打开 USB 设备")
+            attempt?.onAbort(connection::close)
             if (!connection.claimInterface(intf, false) && !connection.claimInterface(intf, true)) {
                 connection.close(); error("无法取得相机 USB 接口，请退出旧版 App 和其他导入程序后拔线重连")
             }
@@ -184,6 +186,7 @@ class UsbPtpTransport private constructor(
             val protocol = PtpProtocol(UsbPipe(connection, intf, input, output), bufferSize = 16 * 1024)
             try {
                 val initialized = UsbSessionInitializer({ op, parameters -> protocol.command(op, parameters) }).initialize()
+                attempt?.ensureActive()
                 val info = initialized.deviceInfo
                 val manufacturer = info?.manufacturer ?: device.manufacturerName.orEmpty()
                 val model = info?.model ?: device.productName.orEmpty()

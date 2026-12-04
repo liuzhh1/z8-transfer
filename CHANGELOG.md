@@ -4,7 +4,8 @@
 
 | 版本 | 日期 | 主要变更 | 源码与验证 |
 | --- | --- | --- | --- |
-| v0.11.0 | 2026-12-04 | 精简照片页常驻筛选，增加一键重置、横屏可滚动工具区和首页功能卡片。FTP 启停固定在底部并显示模式切换入口。限制缩略图并发，滚动时暂停新请求，合并已下载状态更新。连接失败可手动重连，活动会话使用 Wi-Fi 锁，网络地址变化时释放旧会话或停止 FTP。 | [源码](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.11.0-ui-stability) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/codex/v0.11.0-ui-stability/VALIDATION.md) |
+| v0.12.0 | 2026-12-04 | 连接中支持按钮或返回键取消，清理临时连接后可重试。后台暂停遥控后提供继续入口，改善禁用按钮文字对比度。相册复用排序及 RAW/JPEG 配对索引，快速翻页合并连续定位请求。 | [源码](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.12.0-connection-flow) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/codex/v0.12.0-connection-flow/VALIDATION.md) |
+| v0.11.0 | 2026-12-04 | 精简照片页常驻筛选，增加一键重置、横屏可滚动工具区和首页功能卡片。FTP 启停固定在底部并显示模式切换入口。限制缩略图并发，滚动时暂停新请求，合并已下载状态更新。连接失败可手动重连，活动会话使用 Wi-Fi 锁，网络地址变化时释放旧会话或停止 FTP。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/ec64e543f33d49f899e3aef9f516aca26244e328) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/ec64e543f33d49f899e3aef9f516aca26244e328/VALIDATION.md) |
 | v0.10.0 | 2026-12-04 | 手机运行 FTP 收片服务，支持 Z8 拍摄后自动上传。可保存至手机或已授权的 SD 卡、OTG 外接存储。Z8 与目标手机的自动上传、锁屏接收和外接 SSD 写入仍待实机验证。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/f7504620019932dddc341e331686efb254db30f0) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/f7504620019932dddc341e331686efb254db30f0/VALIDATION.md) |
 | v0.9.0 | 2026-11-25 | 加入亮度直方图、斑马纹、峰值对焦和构图网格，支持全屏监看、本地选片标记和 RAW＋JPEG 配对下载。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/1d7e6d80dbe739d5f713dda618f875dcdcc0af40) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/1d7e6d80dbe739d5f713dda618f875dcdcc0af40/VALIDATION.md) |
 | v0.8.0 | 2026-11-21 | 拍摄设置分组，增加 P/A/S/M 切换、曝光补偿和相机能力报告。实际可用设置由相机和连接方式决定。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/2a80a64137bd7b7e2645fbcbc79a1b5deadbc51f) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/2a80a64137bd7b7e2645fbcbc79a1b5deadbc51f/VALIDATION.md) |

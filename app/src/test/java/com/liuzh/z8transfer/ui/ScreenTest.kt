@@ -54,6 +54,29 @@ class ScreenTest {
         compose.onNodeWithText("连接中…").assertIsNotEnabled()
     }
 
+    @Test fun connectionCancellationHasImmediateFeedbackAndCannotBeRepeated() {
+        var state by mutableStateOf(AppState(storageReady = true, connecting = true))
+        var cancelled = 0
+        compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, { null },
+            onCancelConnection = { cancelled++; state = state.copy(cancellingConnection = true) }) } }
+        compose.onNodeWithTag("cancel-connection").assertIsDisplayed().performClick()
+        assertEquals(1, cancelled)
+        compose.onNodeWithTag("cancel-connection").assertIsNotEnabled()
+        compose.onNodeWithText("正在取消并释放连接…").assertIsDisplayed()
+        snapshot("v012-cancel-connection")
+    }
+
+    @Test fun pausedRemoteOffersExplicitResume() {
+        var resumed = 0
+        compose.setContent { Z8Theme { TransferContent(connected().copy(page = CameraPage.REMOTE,
+            remotePaused = true, remoteCapabilities = RemoteCapabilities(true, true, true)),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onOpenRemote = { resumed++ }) } }
+        assertEquals(0, resumed)
+        compose.onNodeWithText("继续遥控拍摄").assertIsDisplayed().assertIsEnabled().performClick()
+        assertEquals(1, resumed)
+        snapshot("v012-resume-remote")
+    }
+
     @Test fun advancedGalleryFiltersCanBeOpenedAndCleared() {
         compose.setContent { Z8Theme { TransferContent(connected(), {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }) } }
         compose.onNodeWithText("搜索文件名").assertDoesNotExist()

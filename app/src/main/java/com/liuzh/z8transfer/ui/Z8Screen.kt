@@ -97,7 +97,7 @@ fun Z8Screen(controller: AppController, onConnect: () -> Unit, onDownload: (Bool
         controller::dismissError, controller::thumbnail, controller::preview, controller::videoPreview, onDelete, onImmersiveChange,
         controller::connectWifi, onWifiSettings, controller.lastWifiEndpoint(), controller::selectUsbMode, controller::setSelection, controller::focusRegion, controller::openRemote, controller::remoteAction, controller::closeRemote, controller::selectPage,
         onMarkSelected = controller::markSelected, onRawJpegModeChange = controller::setRawJpegMode, onFtp = onFtp,
-        onReconnect = controller::reconnect, ftpActive = ftpActive)
+        onReconnect = controller::reconnect, ftpActive = ftpActive, onCancelConnection = controller::cancelConnection)
 }
 
 @Composable
@@ -120,6 +120,7 @@ internal fun TransferContent(
     onFtp: (() -> Unit)? = null,
     onReconnect: () -> Unit = {},
     ftpActive: Boolean = false,
+    onCancelConnection: () -> Unit = {},
 ) {
     var category by rememberSaveable { mutableStateOf("全部") }
     var card by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -155,15 +156,17 @@ internal fun TransferContent(
     val grid = rememberLazyGridState()
     val toolbarScroll = rememberScrollState()
     val selected = remember(state.photos, state.selected) { state.photos.filter { it.key in state.selected } }
-    val downloadPlan = remember(selected, state.photos, state.rawJpegMode) { planDownload(selected, state.photos, state.rawJpegMode) }
-    val visible = remember(state.photos, state.marked, category, card, day, query, sort) {
-        sort.apply(state.photos.filter { p ->
+    val planner = remember(state.photos) { DownloadPlanner(state.photos) }
+    val downloadPlan = remember(selected, planner, state.rawJpegMode) { planner.plan(selected, state.rawJpegMode) }
+    val sorted = remember(state.photos, sort) { sort.apply(state.photos) }
+    val visible = remember(sorted, state.marked, category, card, day, query) {
+        sorted.filter { p ->
             (when (category) { "照片" -> p.kind.isPhoto; "视频" -> p.kind.isVideo; "N-RAW" -> p.kind == PhotoKind.NEV;
                 "RAW" -> p.kind == PhotoKind.RAW; "JPEG" -> p.kind == PhotoKind.JPEG; "已标记" -> p.importKey in state.marked;
                 "其他" -> p.kind == PhotoKind.OTHER; else -> true }) &&
                 (card == null || p.storageId == card) && (day == "所有日期" || date(p.sortTime, "yyyy-MM-dd") == day) &&
                 p.name.contains(query, true)
-        })
+        }
     }
     LaunchedEffect(category, card, day, query, sortName) { grid.scrollToItem(0) }
     val selectionGesture = Modifier.dragSelect(grid, visible, state.selected, !state.busy) { keys ->
@@ -197,6 +200,7 @@ internal fun TransferContent(
     BackHandler(state.page != CameraPage.HOME && viewing == null && !collapsed && !state.remote.open) { onPageChange(CameraPage.HOME) }
     BackHandler(state.remote.open && !state.switchingPage) { onPageChange(CameraPage.HOME) }
     BackHandler(collapsed && viewing == null) { collapsed = false }
+    BackHandler(state.connecting && !state.cancellingConnection) { onCancelConnection() }
     val threshold = with(LocalDensity.current) { 32.dp.toPx() }
     var upward by remember { mutableFloatStateOf(0f) }
     var downward by remember { mutableFloatStateOf(0f) }
@@ -244,8 +248,10 @@ internal fun TransferContent(
                             }
                             Button(onClick = if (!state.connected) onConnect else if (state.page == CameraPage.PHOTOS) onRefresh else onDisconnect,
                                 enabled = !state.busy && !ftpActive,
-                                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                                Text(if (state.connecting) "连接中…" else if (!state.connected) "连接相机" else if (state.page == CameraPage.PHOTOS) "刷新" else "断开", fontSize = 12.sp)
+                                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink,
+                                    disabledContainerColor = Color(0xFF34473F), disabledContentColor = Color(0xFFE0E6DA)),
+                                contentPadding = PaddingValues(horizontal = 12.dp)) {
+                                Text(if (state.cancellingConnection) "取消中…" else if (state.connecting) "连接中…" else if (!state.connected) "连接相机" else if (state.page == CameraPage.PHOTOS) "刷新" else "断开", fontSize = 12.sp)
                             }
                             if (state.connected) {
                                 var menu by remember { mutableStateOf(false) }
@@ -340,23 +346,30 @@ internal fun TransferContent(
                         Text("重新连接相机")
                     }
                 }
-                if (state.connecting && !state.connected) {
+                if (state.connecting) {
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 18.dp))
-                    Text("正在建立相机连接…", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(18.dp, 8.dp))
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (state.cancellingConnection) "正在取消并释放连接…" else "正在建立相机连接…",
+                            fontSize = 12.sp, color = Muted, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onCancelConnection, enabled = !state.cancellingConnection,
+                            modifier = Modifier.testTag("cancel-connection")) { Text("取消连接") }
+                    }
                 }
                 if (!state.connected) {
                     SetupGuide(Modifier.weight(1f), state.page)
                 } else if (state.page != CameraPage.PHOTOS) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text(if (state.page == CameraPage.REMOTE) "遥控拍摄" else "相机已连接，选择功能", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (state.page == CameraPage.REMOTE) {
+                            if (state.remotePaused) "取景已暂停" else "准备开始遥控"
+                        } else "相机已连接，选择功能", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                         if (state.switchingPage) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                             Text("正在进入${state.page.label}…", color = Muted)
                         } else if (state.page == CameraPage.REMOTE) {
-                            Text(if (state.remoteCapabilities.available) "直接开启实时取景和拍照，无需读取存储卡照片。" else state.remoteUnavailableReason,
+                            Text(if (state.remotePaused) "离开应用时已暂停遥控，点击继续恢复取景。" else if (state.remoteCapabilities.available) "直接开启实时取景和拍照，无需读取存储卡照片。" else state.remoteUnavailableReason,
                                 color = Muted, fontSize = 14.sp)
                             Button(onClick = onOpenRemote, enabled = state.remoteCapabilities.available && !state.busy,
-                                modifier = Modifier.testTag("start-remote")) { Text("开始遥控拍摄") }
+                                modifier = Modifier.testTag("start-remote")) { Text(if (state.remotePaused) "继续遥控拍摄" else "开始遥控拍摄") }
                         } else {
                             Card(onClick = { onPageChange(CameraPage.REMOTE) }, modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
