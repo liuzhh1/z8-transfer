@@ -1,0 +1,23 @@
+# 版本历史
+
+日期为各版本验证记录中的日期。源码链接指向该版本对应的提交，验证记录列出测试结果、安装包校验和及待验证项目。已发布的 Android 测试 APK 可在 [GitHub Releases](https://github.com/liuzhh1/z8-transfer/releases) 下载。
+
+| 版本 | 日期 | 主要变更 | 源码与验证 |
+| --- | --- | --- | --- |
+| v0.11.0 | 2026-12-04 | 精简照片页常驻筛选，增加一键重置、横屏可滚动工具区和首页功能卡片。FTP 启停固定在底部并显示模式切换入口。限制缩略图并发，滚动时暂停新请求，合并已下载状态更新。连接失败可手动重连，活动会话使用 Wi-Fi 锁，网络地址变化时释放旧会话或停止 FTP。 | [源码](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.11.0-ui-stability) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/codex/v0.11.0-ui-stability/VALIDATION.md) |
+| v0.10.0 | 2026-12-04 | 手机运行 FTP 收片服务，支持 Z8 拍摄后自动上传。可保存至手机或已授权的 SD 卡、OTG 外接存储。Z8 与目标手机的自动上传、锁屏接收和外接 SSD 写入仍待实机验证。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/f7504620019932dddc341e331686efb254db30f0) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/f7504620019932dddc341e331686efb254db30f0/VALIDATION.md) |
+| v0.9.0 | 2026-11-25 | 加入亮度直方图、斑马纹、峰值对焦和构图网格，支持全屏监看、本地选片标记和 RAW＋JPEG 配对下载。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/1d7e6d80dbe739d5f713dda618f875dcdcc0af40) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/1d7e6d80dbe739d5f713dda618f875dcdcc0af40/VALIDATION.md) |
+| v0.8.0 | 2026-11-21 | 拍摄设置分组，增加 P/A/S/M 切换、曝光补偿和相机能力报告。实际可用设置由相机和连接方式决定。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/2a80a64137bd7b7e2645fbcbc79a1b5deadbc51f) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/2a80a64137bd7b7e2645fbcbc79a1b5deadbc51f/VALIDATION.md) |
+| v0.7.0 | 2026-11-21 | 遥控页面可读取和调节受支持的拍摄参数，写入后回读确认。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/01be5f65c02c2bdec28fb04eca58698a378e15c8) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/01be5f65c02c2bdec28fb04eca58698a378e15c8/VALIDATION.md) |
+| v0.6.0 | 2026-11-21 | 遥控拍摄与照片下载分为独立页面。进入遥控即可取景和拍摄，进入下载页再加载相机文件。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/5454fee531dbc290ee45dc8120ddde8906a79623) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/5454fee531dbc290ee45dc8120ddde8906a79623/VALIDATION.md) |
+| v0.5.0 | 2026-11-20 | 加入遥控快门、实时取景和从全屏预览删除当前照片。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/b365cecc3c38a630774bdd59a5450ad6a2f81027) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/b365cecc3c38a630774bdd59a5450ad6a2f81027/VALIDATION.md) |
+| v0.4.0 | 2026-11-20 | 新增排序、长按拖选、RAW/JPEG 筛选、最多六列、拖动定位和可开关对焦框。按相机能力开放 Wi-Fi 删除，删除 RAW 时可选同目录同名 JPEG。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/6803060b6c5d6346f78cf06b0d6e186e335b2dfe) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/6803060b6c5d6346f78cf06b0d6e186e335b2dfe/VALIDATION.md) |
+| v0.3.2 | 2026-11-09 | USB 默认使用 Android 系统 MTP，标准 PTP 保留为手动选择的实验模式。保留全屏预览、文件下载、USB 删除和 Wi-Fi AP 直连。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/f7a7465a378944d59ed7d61bda06696f8e77b35b/VALIDATION.md) |
+
+## 早期测试版本
+
+- **v0.3.1** 使用自写 PTP 优先、失败后尝试系统 MTP 的 USB 连接策略。目标手机曾在首条 PTP 命令发送时失败，随后 MTP 也未能读取相机信息。
+- **v0.3.0 / v0.3.1** 使用与 v0.3.2 相同的测试签名，可覆盖升级到 v0.3.2。
+- **v0.1 系列 / v0.2 系列** 使用独立包名或签名，可与后续测试版共存。用户曾确认 v0.1.0 test 的 USB 有线连接正常。
+
+早期版本依据 [v0.3.2 验证记录](https://github.com/liuzhh1/z8-transfer/blob/f7a7465a378944d59ed7d61bda06696f8e77b35b/VALIDATION.md) 和仓库 README 归档。当前仓库可追溯的版本源码从 v0.3.2 开始。

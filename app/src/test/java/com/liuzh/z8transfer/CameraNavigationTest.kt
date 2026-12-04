@@ -36,12 +36,40 @@ class CameraNavigationTest {
         if (::controller.isInitialized) controller.scope.coroutineContext[Job]?.cancelAndJoin()
         Dispatchers.resetMain()
     }
-    private fun connect() {
-        val open: suspend () -> CameraTransport = { source }
+    private fun connect(open: suspend () -> CameraTransport = { source }) {
         controller.javaClass.declaredMethods.single { it.name == "connectCamera" }.apply { isAccessible = true }
             .invoke(controller,open)
     }
     private suspend fun await(predicate: (AppState) -> Boolean): AppState = withTimeout(5000) { controller.state.first(predicate) }
+    @Test fun failedConnectionCanBeRetriedWithoutDuplicateHandshakes() = runBlocking {
+        var attempts = 0
+        connect {
+            attempts++
+            if (attempts == 1) error("temporary connection failure")
+            source
+        }
+        await { !it.connecting && it.error != null }
+        assertTrue(controller.state.value.canReconnect)
+        controller.reconnect()
+        await { it.connected }
+        controller.reconnect()
+        assertEquals(2, attempts)
+        assertNull(controller.state.value.error)
+        assertEquals(0, source.scans.get())
+    }
+
+    @Test fun explicitReconnectUsesNewSessionAndSelectedPage() = runBlocking {
+        connect(); await { it.connected }
+        controller.selectPage(CameraPage.PHOTOS); await { it.photosCurrent }
+        controller.toggle(source.files.single())
+        controller.disconnect()
+        assertTrue(controller.state.value.selected.isEmpty())
+        source = Source()
+        controller.reconnect()
+        await { it.connected && it.photosCurrent }
+        assertEquals(1, source.scans.get())
+        assertTrue(controller.state.value.selected.isEmpty())
+    }
     private class Source : CameraTransport {
         override val sessionId = "navigation-session"
         override val displayName = "Nikon Z8"

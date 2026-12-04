@@ -106,6 +106,31 @@ class WifiRouteTest {
         assertTrue(shadow.networkCallbacks.isEmpty())
     }
 
+    @Test fun changingWifiSubnetInvalidatesTheCameraSessionOnce() {
+        addWifi()
+        WifiRoute.acquire(context, WifiEndpoint()).use { route ->
+            var lost = 0
+            route.onLost = { lost++ }
+            val owner = ReflectionHelpers.getField<CameraWifiLock>(route, "wifiLock")
+            val wifiLock = ReflectionHelpers.getField<android.net.wifi.WifiManager.WifiLock>(owner, "lock")
+            assertTrue(wifiLock.isHeld)
+            val callback = shadow.networkCallbacks.single()
+            callback.onLinkPropertiesChanged(wifi, manager.getLinkProperties(wifi)!!)
+            assertTrue(route.available)
+            val replacement = LinkProperties().apply {
+                setLinkAddresses(listOf(ReflectionHelpers.callConstructor(LinkAddress::class.java,
+                    ClassParameter.from(InetAddress::class.java, InetAddress.getByName("192.168.20.2")),
+                    ClassParameter.from(Int::class.javaPrimitiveType!!, 24))))
+            }
+            callback.onLinkPropertiesChanged(wifi, replacement)
+            callback.onLost(wifi)
+            assertFalse(route.available)
+            assertEquals(1, lost)
+            assertFalse(wifiLock.isHeld)
+        }
+        assertTrue(shadow.networkCallbacks.isEmpty())
+    }
+
     @Test fun explicitAddressDoesNotUseRouterGatewayAndNoGatewayCanUseDefaultCameraAddress() {
         addWifi(gateway = false)
         WifiRoute.acquire(context, WifiEndpoint()).use { assertEquals("192.168.1.1", it.endpoint.host) }

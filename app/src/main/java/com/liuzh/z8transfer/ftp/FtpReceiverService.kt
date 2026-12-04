@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.liuzh.z8transfer.R
 import com.liuzh.z8transfer.Z8Application
+import com.liuzh.z8transfer.wifi.CameraWifiLock
 import java.io.IOException
 import java.net.BindException
 import java.net.Inet4Address
@@ -31,6 +32,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 internal data class FtpAddress(val ip: Inet4Address, val label: String) {
     val host: String get() = ip.hostAddress.orEmpty()
@@ -92,6 +95,7 @@ class FtpReceiverService : Service() {
     private var started = false
     private var stopRequested = false
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: CameraWifiLock? = null
     private val notifications get() = getSystemService(NotificationManager::class.java)
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -124,6 +128,7 @@ class FtpReceiverService : Service() {
                 setReferenceCounted(false)
                 acquire(12L * 60 * 60 * 1000)
             }
+            wifiLock = CameraWifiLock(this).also { it.acquire() }
         } catch (error: Exception) {
             finish("无法启动后台收片：${error.localizedMessage}")
             return START_NOT_STICKY
@@ -132,6 +137,17 @@ class FtpReceiverService : Service() {
         scope.launch {
             val error = withContext(Dispatchers.IO) { runReceiver(host, port, password, tree) }
             finish(error)
+        }
+        scope.launch(Dispatchers.IO) {
+            while (isActive) {
+                delay(2_000)
+                if (status.value.phase == FtpPhase.LISTENING &&
+                    runCatching { ftpAddresses(this@FtpReceiverService).none { it.host == host } }.getOrDefault(false)) {
+                    mutableStatus.update { it.copy(error = "手机网络地址已变化，收片已停止。请刷新地址后重新启动") }
+                    requestStop()
+                    break
+                }
+            }
         }
         scope.launch {
             var previousCount = -1
@@ -209,6 +225,7 @@ class FtpReceiverService : Service() {
         }
         scope.cancel()
         wakeLock?.let { if (it.isHeld) it.release() }
+        wifiLock?.close()
         if (status.value.active) mutableStatus.update { it.copy(phase = FtpPhase.IDLE, receiving = null, receivedBytes = 0) }
         super.onDestroy()
     }

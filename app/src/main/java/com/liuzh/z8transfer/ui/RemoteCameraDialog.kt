@@ -89,7 +89,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
         val parameterHeight = (maxHeight * (if (compact) .3f else .4f)).coerceAtMost(350.dp)
         val controlsHeight = if (compact) 120.dp else 300.dp
         Column(Modifier.fillMaxSize().background(Color(0xFF111A17)).testTag("remote-camera")) {
-            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("相机遥控", color = Color.White, fontSize = 19.sp, modifier = Modifier.weight(1f))
                 Text(String.format(Locale.CHINA, "%.1f fps · %d 帧", if (state.status.live && now - state.receivedAt < 2500) state.fps else 0.0,
                     state.frameNumber), color = Color.LightGray, fontSize = 11.sp)

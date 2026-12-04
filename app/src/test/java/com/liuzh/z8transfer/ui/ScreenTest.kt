@@ -42,6 +42,39 @@ class ScreenTest {
         snapshot("v02-disconnected")
     }
 
+    @Test fun reconnectionIsExplicitAndDisabledWhileConnecting() {
+        var state by mutableStateOf(AppState(storageReady = true, canReconnect = true))
+        var attempts = 0
+        compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, { null },
+            onReconnect = { attempts++ }) } }
+        compose.onNodeWithTag("reconnect").assertIsDisplayed().performClick()
+        assertEquals(1, attempts)
+        compose.runOnIdle { state = state.copy(connecting = true) }
+        compose.onNodeWithTag("reconnect").assertDoesNotExist()
+        compose.onNodeWithText("连接中…").assertIsNotEnabled()
+    }
+
+    @Test fun advancedGalleryFiltersCanBeOpenedAndCleared() {
+        compose.setContent { Z8Theme { TransferContent(connected(), {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }) } }
+        compose.onNodeWithText("搜索文件名").assertDoesNotExist()
+        compose.onNodeWithText("筛选").performClick()
+        compose.onNodeWithText("搜索文件名").assertIsDisplayed().performTextInput("missing-photo")
+        compose.onNodeWithText("没有符合条件的文件").assertIsDisplayed()
+        compose.onNodeWithText("查看全部文件").performClick()
+        compose.onNodeWithText("DSC_0001.NEF").assertIsDisplayed()
+        snapshot("v011-gallery-filters")
+    }
+
+    @Test fun returningHomeResetsTheScrollablePhotoToolbar() {
+        var state by mutableStateOf(connected())
+        compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }) } }
+        compose.onNodeWithText("筛选").performClick()
+        compose.onNodeWithText("搜索文件名").performScrollTo()
+        compose.runOnIdle { state = state.copy(page = CameraPage.HOME) }
+        compose.onNodeWithText("Z8 Transfer").assertIsDisplayed()
+        snapshot("v011-home")
+    }
+
     @Test fun selectingFileEnablesOriginalDownload() {
         var state by mutableStateOf(connected())
         var downloads = 0

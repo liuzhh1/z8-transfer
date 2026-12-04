@@ -52,6 +52,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liuzh.z8transfer.AppController
 import com.liuzh.z8transfer.AppState
+import com.liuzh.z8transfer.ftp.FtpReceiverService
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.liuzh.z8transfer.core.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -72,8 +75,12 @@ private val Danger = Color(0xFFB52D29)
 
 @Composable
 fun Z8Theme(content: @Composable () -> Unit) = MaterialTheme(
-    colorScheme = lightColorScheme(primary = Green, secondary = Green, background = Paper,
+    colorScheme = lightColorScheme(primary = Green, onPrimary = Color.White, secondary = Green, onSecondary = Color.White, background = Paper,
         surface = Paper, onSurface = Ink, onBackground = Ink, surfaceVariant = Color(0xFFE9EBE4),
+        onSurfaceVariant = Muted, outline = Color(0xFF77867B), error = Danger,
+        surfaceTint = Green, surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color(0xFFF0F2EB), surfaceContainer = Color(0xFFEBEEE6),
+        surfaceContainerHigh = Color(0xFFE6EAE0), surfaceContainerHighest = Color(0xFFE0E6DA),
         primaryContainer = Lime, onPrimaryContainer = Ink, secondaryContainer = Color(0xFFE3E8DB), onSecondaryContainer = Green),
     content = content,
 )
@@ -83,11 +90,14 @@ fun Z8Screen(controller: AppController, onConnect: () -> Unit, onDownload: (Bool
     onDelete: (DeletionPlan) -> Unit, onImmersiveChange: (Boolean) -> Unit,
     onWifiSettings: () -> Unit, onFtp: () -> Unit = {}) {
     val state by controller.state.collectAsStateWithLifecycle()
+    val ftpActive by remember { FtpReceiverService.status.map { it.active }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = false)
     TransferContent(state, onConnect, controller::disconnect, controller::refresh, controller::toggle,
         controller::selectVisible, controller::clearSelection, onDownload, controller::requestStop,
         controller::dismissError, controller::thumbnail, controller::preview, controller::videoPreview, onDelete, onImmersiveChange,
         controller::connectWifi, onWifiSettings, controller.lastWifiEndpoint(), controller::selectUsbMode, controller::setSelection, controller::focusRegion, controller::openRemote, controller::remoteAction, controller::closeRemote, controller::selectPage,
-        onMarkSelected = controller::markSelected, onRawJpegModeChange = controller::setRawJpegMode, onFtp = onFtp)
+        onMarkSelected = controller::markSelected, onRawJpegModeChange = controller::setRawJpegMode, onFtp = onFtp,
+        onReconnect = controller::reconnect, ftpActive = ftpActive)
 }
 
 @Composable
@@ -108,16 +118,25 @@ internal fun TransferContent(
     onPageChange: (CameraPage) -> Unit = {},
     onMarkSelected: () -> Unit = {}, onRawJpegModeChange: (RawJpegMode) -> Unit = {},
     onFtp: (() -> Unit)? = null,
+    onReconnect: () -> Unit = {},
+    ftpActive: Boolean = false,
 ) {
     var category by rememberSaveable { mutableStateOf("全部") }
     var card by rememberSaveable { mutableStateOf<Int?>(null) }
     var day by rememberSaveable { mutableStateOf("所有日期") }
     var query by rememberSaveable { mutableStateOf("") }
+    var advancedFilters by rememberSaveable { mutableStateOf(false) }
     var collapsed by rememberSaveable { mutableStateOf(false) }
     var columns by rememberSaveable { mutableIntStateOf(2) }
     var sortName by rememberSaveable { mutableStateOf(PhotoSort.NEWEST.name) }
     var showFocus by rememberSaveable { mutableStateOf(false) }
     val sort = PhotoSort.valueOf(sortName)
+    val cards = remember(state.photos) {
+        state.photos.distinctBy { it.storageId }.map { it.storageId to "${it.storageLabel} · ${it.storageId.toUInt().toString(16)}" }
+    }
+    val days = remember(state.photos) {
+        listOf("所有日期") + state.photos.map { date(it.sortTime, "yyyy-MM-dd") }.distinct().sortedDescending()
+    }
     var wifi by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     var diagnosticReport by remember { mutableStateOf("") }
@@ -134,6 +153,7 @@ internal fun TransferContent(
     var deletionPlan by remember { mutableStateOf<DeletionPlan?>(null) }
     var viewing by remember { mutableStateOf<Pair<List<CameraPhoto>, Int>?>(null) }
     val grid = rememberLazyGridState()
+    val toolbarScroll = rememberScrollState()
     val selected = remember(state.photos, state.selected) { state.photos.filter { it.key in state.selected } }
     val downloadPlan = remember(selected, state.photos, state.rawJpegMode) { planDownload(selected, state.photos, state.rawJpegMode) }
     val visible = remember(state.photos, state.marked, category, card, day, query, sort) {
@@ -170,7 +190,10 @@ internal fun TransferContent(
             viewing = remaining.takeIf { it.isNotEmpty() }?.let { it to next }
         }
     }
-    LaunchedEffect(state.page) { collapsed = false; viewing = null; deletionPlan = null }
+    LaunchedEffect(state.page) {
+        collapsed = false; viewing = null; deletionPlan = null
+        toolbarScroll.scrollTo(0)
+    }
     BackHandler(state.page != CameraPage.HOME && viewing == null && !collapsed && !state.remote.open) { onPageChange(CameraPage.HOME) }
     BackHandler(state.remote.open && !state.switchingPage) { onPageChange(CameraPage.HOME) }
     BackHandler(collapsed && viewing == null) { collapsed = false }
@@ -194,20 +217,23 @@ internal fun TransferContent(
         }
     }
     val hasDock = state.page == CameraPage.PHOTOS && (selected.isNotEmpty() || state.progress.running || state.deletion.running)
-    Box(Modifier.fillMaxSize().background(Paper).then(if (!collapsed) Modifier.safeDrawingPadding() else Modifier)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Paper).then(if (!collapsed) Modifier.safeDrawingPadding() else Modifier)) {
+        val toolbarHeight = maxHeight * .62f
         if (state.remote.open) RemoteCameraContent(state.remote, state.remoteCapabilities, onRemoteAction,
             onClose = { onPageChange(CameraPage.HOME) }, onBrowsePhotos = { onPageChange(CameraPage.PHOTOS) }, onStop = onCloseRemote)
         else {
             Column(Modifier.fillMaxSize()) {
-                if (!collapsed) Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).testTag("browser-tools")) {
+                if (!collapsed) Column(Modifier.fillMaxWidth().heightIn(max = toolbarHeight)
+                    .verticalScroll(toolbarScroll).padding(horizontal = 18.dp).testTag("browser-tools")) {
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Z8 Transfer", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(if (state.page == CameraPage.HOME) "Z8 Transfer" else state.page.label,
+                            fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
                         if (state.connected && state.page == CameraPage.PHOTOS) {
                             TextButton(onClick = { collapsed = true }) { Text("全屏浏览", fontSize = 12.sp) }
                         }
                         if (state.page != CameraPage.HOME) TextButton(onClick = { onPageChange(CameraPage.HOME) },
                             enabled = !state.switchingPage && !state.progress.running && !state.deletion.running) { Text("首页", fontSize = 12.sp) }
-                        if (!state.connected) TextButton(onClick = { wifi = true }, enabled = !state.busy) { Text("Wi-Fi 连接", fontSize = 12.sp) }
+                        if (!state.connected) TextButton(onClick = { wifi = true }, enabled = !state.busy && !ftpActive) { Text("Wi-Fi 连接", fontSize = 12.sp) }
                         if (!state.connected) TextButton(onClick = { info = true }) { Text("诊断", fontSize = 12.sp) }
                     }
                     Surface(color = Ink, shape = RoundedCornerShape(17.dp)) {
@@ -217,7 +243,7 @@ internal fun TransferContent(
                                 Text(if (state.connected) "● ${state.connectionLabel} 已连接 · 照片与视频" else "USB 或 Wi-Fi · 原文件传输", color = Lime, fontSize = 10.sp)
                             }
                             Button(onClick = if (!state.connected) onConnect else if (state.page == CameraPage.PHOTOS) onRefresh else onDisconnect,
-                                enabled = !state.busy,
+                                enabled = !state.busy && !ftpActive,
                                 colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink), contentPadding = PaddingValues(horizontal = 12.dp)) {
                                 Text(if (state.connecting) "连接中…" else if (!state.connected) "连接相机" else if (state.page == CameraPage.PHOTOS) "刷新" else "断开", fontSize = 12.sp)
                             }
@@ -243,12 +269,13 @@ internal fun TransferContent(
                             OutlinedButton(onClick = { onPageChange(page) },
                                 enabled = !state.switchingPage && !state.progress.running && !state.deletion.running,
                                 colors = ButtonDefaults.outlinedButtonColors(containerColor = if (active) Lime else Color.Transparent),
+                                contentPadding = PaddingValues(horizontal = 8.dp),
                                 modifier = Modifier.weight(1f).testTag(if (page == CameraPage.REMOTE) "open-remote" else "open-photos")) {
-                                Text(page.label)
+                                Text(page.label, maxLines = 1)
                             }
                         }
                         if (onFtp != null) OutlinedButton(onClick = onFtp, enabled = !state.switchingPage && !state.progress.running && !state.deletion.running,
-                            modifier = Modifier.testTag("open-ftp"), contentPadding = PaddingValues(horizontal = 12.dp)) { Text("FTP 收片") }
+                            modifier = Modifier.weight(1f).testTag("open-ftp"), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("FTP 收片", maxLines = 1) }
                     }
                     if (!state.connected) {
                         var usbOptions by remember { mutableStateOf(false) }
@@ -271,8 +298,11 @@ internal fun TransferContent(
                     }
                     if (state.connected && state.page == CameraPage.PHOTOS) {
                         Row(Modifier.fillMaxWidth().padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("相机文件", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text("相机文件", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Text("${visible.size}/${state.photos.size}", color = Muted, fontSize = 11.sp)
+                            TextButton(onClick = { advancedFilters = !advancedFilters }) { Text(if (advancedFilters) "收起筛选" else "筛选", fontSize = 11.sp) }
+                        }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                             FilterMenu("${columns}列", (1..6).map { it to "${it}列" }) { columns = it }
                             FilterMenu("排序", PhotoSort.entries.map { it to it.label }) { sortName = it.name }
                             TextButton(onClick = { onSelectVisible(visible) }, enabled = !state.busy && visible.isNotEmpty(), contentPadding = PaddingValues(7.dp)) {
@@ -284,17 +314,16 @@ internal fun TransferContent(
                                 FilterChip(category == label, { category = label }, label = { Text(label, fontSize = 12.sp) })
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val cards = state.photos.distinctBy { it.storageId }.map { it.storageId to "${it.storageLabel} · ${it.storageId.toUInt().toString(16)}" }
+                        if (advancedFilters) Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                             FilterMenu(cards.firstOrNull { it.first == card }?.second ?: "所有存储卡", listOf(null to "所有存储卡") + cards) { card = it }
-                            val days = listOf("所有日期") + state.photos.map { date(it.sortTime, "yyyy-MM-dd") }.distinct().sortedDescending()
                             FilterMenu(day, days.map { it to it }) { day = it }
-                            Spacer(Modifier.weight(1f))
-                            if (selected.isNotEmpty()) TextButton(onClick = onClearSelection, enabled = !state.busy) { Text("清空", fontSize = 11.sp) }
                         }
-                        OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("搜索文件名", fontSize = 12.sp) },
-                            shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(52.dp))
-                        Text("点按预览 · 长按拖动批选 · 右侧手柄翻页", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(vertical = 8.dp))
+                        if (advancedFilters || query.isNotBlank()) OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("搜索文件名", fontSize = 12.sp) },
+                            trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("清除") } },
+                            shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        if (card != null || day != "所有日期" || query.isNotBlank()) TextButton(onClick = {
+                            card = null; day = "所有日期"; query = ""
+                        }) { Text("重置卡片、日期和搜索筛选", fontSize = 11.sp) }
                         if (state.scanning) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                             Text("读取列表中 · ${state.examined} 个项目", fontSize = 11.sp, color = Muted)
@@ -302,14 +331,23 @@ internal fun TransferContent(
                     }
                 }
                 if (state.error != null && !collapsed) ErrorNotice(state.error, onDismissError)
+                if (ftpActive && !collapsed) TextButton(onClick = { onFtp?.invoke() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("FTP 收片正在运行 · 查看收片状态")
+                }
+                if (!state.connected && state.canReconnect && !state.connecting) {
+                    OutlinedButton(onClick = onReconnect, enabled = !state.busy && !ftpActive,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).testTag("reconnect")) {
+                        Text("重新连接相机")
+                    }
+                }
                 if (state.connecting && !state.connected) {
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 18.dp))
                     Text("正在建立相机连接…", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(18.dp, 8.dp))
                 }
                 if (!state.connected) {
-                    SetupGuide(Modifier.weight(1f))
+                    SetupGuide(Modifier.weight(1f), state.page)
                 } else if (state.page != CameraPage.PHOTOS) {
-                    Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(if (state.page == CameraPage.REMOTE) "遥控拍摄" else "相机已连接，选择功能", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                         if (state.switchingPage) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -320,13 +358,28 @@ internal fun TransferContent(
                             Button(onClick = onOpenRemote, enabled = state.remoteCapabilities.available && !state.busy,
                                 modifier = Modifier.testTag("start-remote")) { Text("开始遥控拍摄") }
                         } else {
-                            Text("遥控拍摄：直接进入取景、对焦和拍照。", color = Muted, fontSize = 15.sp)
-                            Text("下载照片：选择此页后才读取相片列表，支持预览、下载和删除。", color = Muted, fontSize = 15.sp)
+                            Card(onClick = { onPageChange(CameraPage.REMOTE) }, modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("实时取景与拍摄", style = MaterialTheme.typography.titleMedium)
+                                    Text("取景、调节参数和释放快门", color = Muted)
+                                }
+                            }
+                            Card(onClick = { onPageChange(CameraPage.PHOTOS) }, modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("浏览与导入相机文件", style = MaterialTheme.typography.titleMedium)
+                                    Text("进入后读取相册，支持选片、下载和删除", color = Muted)
+                                }
+                            }
                         }
                     }
                 } else if (visible.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(scrolling), contentAlignment = Alignment.Center) {
-                        Text(if (state.scanning) "正在读取相机文件…" else "没有符合条件的文件", color = Muted)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (state.scanning) "正在读取相机文件…" else "没有符合条件的文件", color = Muted)
+                            if (!state.scanning) TextButton(onClick = {
+                                category = "全部"; card = null; day = "所有日期"; query = ""
+                            }) { Text("查看全部文件") }
+                        }
                     }
                 } else Box(Modifier.weight(1f).fillMaxWidth()) {
                     LazyVerticalGrid(GridCells.Fixed(columns), state = grid,
@@ -338,8 +391,8 @@ internal fun TransferContent(
                             bottom = if (hasDock && !state.progress.running && !state.deletion.running) 230.dp else if (hasDock) 144.dp else 16.dp)) {
                         items(visible, key = { it.key }) { file ->
                             FileTile(file, file.key in state.selected, file.key in state.downloaded, state.busy,
-                                state.scanning || state.progress.running || state.deletion.running, thumbnail,
-                                onSelect = { onToggle(file) }, onPreview = { viewing = visible.toList() to visible.indexOf(file) },
+                                state.scanning || state.progress.running || state.deletion.running || grid.isScrollInProgress, thumbnail,
+                                onSelect = { onToggle(file) }, onPreview = { viewing = visible to visible.indexOf(file) },
                                 compact = columns >= 4, marked = file.importKey in state.marked)
                         }
                     }
@@ -368,6 +421,7 @@ internal fun TransferContent(
                         else -> {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("已选 ${selected.size} 个文件", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                TextButton(onClick = onClearSelection, enabled = !state.busy, contentPadding = PaddingValues(0.dp)) { Text("清空", fontSize = 11.sp) }
                                 Text(selectionSize(downloadPlan.files), fontSize = 11.sp, color = Muted)
                             }
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -653,9 +707,9 @@ internal fun DeleteConfirmation(plan: DeletionPlan, enabled: Boolean, onClose: (
     }
 }
 
-@Composable private fun SetupGuide(modifier: Modifier = Modifier) {
+@Composable private fun SetupGuide(modifier: Modifier = Modifier, page: CameraPage = CameraPage.HOME) {
     LazyColumn(modifier.fillMaxWidth().padding(horizontal = 22.dp), contentPadding = PaddingValues(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        item { Text("连接 Z8，浏览照片与视频", fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
+        item { Text(if (page == CameraPage.HOME) "连接相机，开始工作" else "连接相机后进入${page.label}", fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
         items(listOf("USB：用数据线连接 Z8 的 USB 数据接口，在相机选择 MTP/PTP，点击「连接相机」并允许访问。", "Wi-Fi：点右上角「Wi-Fi 连接」，按引导在手机设置中连接 Z8 热点，再回到 App 建立连接。", "点按文件全屏预览，勾选后下载原文件。USB 和 Wi-Fi 删除均按相机开放能力提供。", "上滑收起工具栏，向下拉或点击「展开工具栏」恢复。支持 NEF、JPEG、HEIF、NEV、MOV、MP4 及其他相机文件。")) {
             Text(it, fontSize = 14.sp, lineHeight = 23.sp, color = Muted)
         }

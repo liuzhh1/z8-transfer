@@ -28,6 +28,8 @@ import com.liuzh.z8transfer.core.proxyFrom
 import com.liuzh.z8transfer.core.stableHash
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import com.liuzh.z8transfer.core.OutcomeStatus
 import com.liuzh.z8transfer.core.TransferEngine
 import com.liuzh.z8transfer.core.TransferProgress
@@ -64,6 +66,7 @@ data class AppState(
     val cameraName: String? = null,
     val diagnostics: String = "",
     val connecting: Boolean = false,
+    val canReconnect: Boolean = false,
     val page: CameraPage = CameraPage.HOME,
     val switchingPage: Boolean = false,
     val photosCurrent: Boolean = false,
@@ -100,6 +103,8 @@ class AppController(context: Context) {
     private val preferences = app.getSharedPreferences("download-preferences", Context.MODE_PRIVATE)
     private val engine = TransferEngine(store)
     @Volatile private var transport: CameraTransport? = null
+    private var lastConnection: (suspend () -> CameraTransport)? = null
+    private val thumbnailSlots = Semaphore(2)
     private var scanJob: Job? = null
     private var downloadJob: Job? = null
     private var remoteJob: Job? = null
@@ -129,7 +134,10 @@ class AppController(context: Context) {
     }
 
     fun selectUsbMode(mode: UsbConnectionMode) {
-        if (!state.value.busy && !state.value.connected) mutableState.update { it.copy(usbMode = mode) }
+        if (!state.value.busy && !state.value.connected) {
+            lastConnection = null
+            mutableState.update { it.copy(usbMode = mode, canReconnect = false) }
+        }
     }
 
     fun connect(device: UsbDevice) {
@@ -152,6 +160,11 @@ class AppController(context: Context) {
 
     fun connectWifi(endpoint: WifiEndpoint) = connectCamera { WifiPtpTransport.open(app, endpoint) }
 
+    fun reconnect() {
+        if (state.value.connected) return
+        lastConnection?.let(::connectCamera)
+    }
+
     fun lastWifiEndpoint(): WifiEndpoint {
         val prefs = app.getSharedPreferences("wifi-connection", Context.MODE_PRIVATE)
         return runCatching { WifiEndpoint(prefs.getString("last-host", "") ?: "", prefs.getInt("last-port", 15740)) }.getOrDefault(WifiEndpoint())
@@ -163,7 +176,8 @@ class AppController(context: Context) {
             showError("请先停止 FTP 收片，再连接到遥控或下载模式")
             return
         }
-        mutableState.update { it.copy(connecting = true, error = null) }
+        lastConnection = open
+        mutableState.update { it.copy(connecting = true, canReconnect = true, error = null) }
         scope.launch {
             try {
                 scanJob?.cancelAndJoin()
@@ -258,11 +272,17 @@ class AppController(context: Context) {
                     val keys = current.photos.map { it.key }.toSet()
                     current.copy(scanning = false, photosCurrent = true, selected = current.selected.intersect(keys), downloaded = current.downloaded.intersect(keys))
                 }
-                for (photo in state.value.photos) {
+                val downloaded = mutableSetOf<String>()
+                for ((index, photo) in state.value.photos.withIndex()) {
                     ensureActive()
                     if (!currentScan() || !source.attached) break
-                    if (store.existing(photo) != null && currentScan()) mutableState.update { it.copy(downloaded = it.downloaded + photo.key) }
+                    if (store.existing(photo) != null) downloaded += photo.key
+                    if (index % 64 == 63 && currentScan()) {
+                        val found = downloaded.toSet()
+                        mutableState.update { it.copy(downloaded = it.downloaded + found) }
+                    }
                 }
+                if (currentScan()) mutableState.update { it.copy(downloaded = it.downloaded + downloaded) }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 if (currentScan()) mutableState.update { it.copy(scanning = false, error = error.message ?: "读取照片列表失败") }
@@ -609,17 +629,26 @@ class AppController(context: Context) {
         val source = transport ?: return null
         val generation = scanGeneration
         return withContext(Dispatchers.IO) {
-            runCatching {
-                val bytes = source.thumbnail(photo) ?: return@runCatching null
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-                var scale = 1
-                while (maxOf(bounds.outWidth, bounds.outHeight) / scale > 640) scale *= 2
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = scale })
-                    ?.takeIf { generation == scanGeneration && source === transport }
-                    ?.also { thumbnailCache.put(photo.key, it) }
-            }.getOrNull()
+            thumbnailSlots.withPermit {
+                thumbnailCache.get(photo.key)?.let { return@withPermit it }
+                val latest = state.value
+                if (source !== transport || generation != scanGeneration || latest.busy || !source.attached) return@withPermit null
+                try {
+                    val bytes = source.thumbnail(photo) ?: return@withPermit null
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withPermit null
+                    var scale = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / scale > 640) scale *= 2
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = scale })
+                        ?.takeIf { generation == scanGeneration && source === transport }
+                        ?.also { thumbnailCache.put(photo.key, it) }
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) {
+                    if (!source.attached) invalidateConnection(source)
+                    null
+                }
+            }
         }
     }
 

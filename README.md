@@ -1,18 +1,52 @@
 # Z8 Transfer
 
+**最新开发版 v0.11.0** 改善照片页筛选、横屏布局、FTP 启停和断线重连。连接稳定性与交互流畅度仍需在 Z8 和目标手机上继续验证。
+
+[新版源码](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.11.0-ui-stability) · [APK 发布页](https://github.com/liuzhh1/z8-transfer/releases)
+
+v0.11.0 测试 APK 已生成，可在本次开发对话中下载。GitHub Releases 尚待补传新版安装包附件。
+
+## 全部版本更新记录
+
+日期为各版本验证记录中的日期。源码链接指向该版本对应的提交，验证记录列出测试结果、安装包校验和及待验证项目。已发布的 Android 测试 APK 可在 [GitHub Releases](https://github.com/liuzhh1/z8-transfer/releases) 下载。
+
+| 版本 | 日期 | 主要变更 | 源码与验证 |
+| --- | --- | --- | --- |
+| v0.11.0 | 2026-12-04 | 精简照片页常驻筛选，增加一键重置、横屏可滚动工具区和首页功能卡片。FTP 启停固定在底部并显示模式切换入口。限制缩略图并发，滚动时暂停新请求，合并已下载状态更新。连接失败可手动重连，活动会话使用 Wi-Fi 锁，网络地址变化时释放旧会话或停止 FTP。 | [源码](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.11.0-ui-stability) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/codex/v0.11.0-ui-stability/VALIDATION.md) |
+| v0.10.0 | 2026-12-04 | 手机运行 FTP 收片服务，支持 Z8 拍摄后自动上传。可保存至手机或已授权的 SD 卡、OTG 外接存储。Z8 与目标手机的自动上传、锁屏接收和外接 SSD 写入仍待实机验证。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/f7504620019932dddc341e331686efb254db30f0) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/f7504620019932dddc341e331686efb254db30f0/VALIDATION.md) |
+| v0.9.0 | 2026-11-25 | 加入亮度直方图、斑马纹、峰值对焦和构图网格，支持全屏监看、本地选片标记和 RAW＋JPEG 配对下载。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/1d7e6d80dbe739d5f713dda618f875dcdcc0af40) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/1d7e6d80dbe739d5f713dda618f875dcdcc0af40/VALIDATION.md) |
+| v0.8.0 | 2026-11-21 | 拍摄设置分组，增加 P/A/S/M 切换、曝光补偿和相机能力报告。实际可用设置由相机和连接方式决定。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/2a80a64137bd7b7e2645fbcbc79a1b5deadbc51f) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/2a80a64137bd7b7e2645fbcbc79a1b5deadbc51f/VALIDATION.md) |
+| v0.7.0 | 2026-11-21 | 遥控页面可读取和调节受支持的拍摄参数，写入后回读确认。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/01be5f65c02c2bdec28fb04eca58698a378e15c8) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/01be5f65c02c2bdec28fb04eca58698a378e15c8/VALIDATION.md) |
+| v0.6.0 | 2026-11-21 | 遥控拍摄与照片下载分为独立页面。进入遥控即可取景和拍摄，进入下载页再加载相机文件。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/5454fee531dbc290ee45dc8120ddde8906a79623) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/5454fee531dbc290ee45dc8120ddde8906a79623/VALIDATION.md) |
+| v0.5.0 | 2026-11-20 | 加入遥控快门、实时取景和从全屏预览删除当前照片。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/b365cecc3c38a630774bdd59a5450ad6a2f81027) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/b365cecc3c38a630774bdd59a5450ad6a2f81027/VALIDATION.md) |
+| v0.4.0 | 2026-11-20 | 新增排序、长按拖选、RAW/JPEG 筛选、最多六列、拖动定位和可开关对焦框。按相机能力开放 Wi-Fi 删除，删除 RAW 时可选同目录同名 JPEG。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/6803060b6c5d6346f78cf06b0d6e186e335b2dfe) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/6803060b6c5d6346f78cf06b0d6e186e335b2dfe/VALIDATION.md) |
+| v0.3.2 | 2026-11-09 | USB 默认使用 Android 系统 MTP，标准 PTP 保留为手动选择的实验模式。保留全屏预览、文件下载、USB 删除和 Wi-Fi AP 直连。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/f7a7465a378944d59ed7d61bda06696f8e77b35b/VALIDATION.md) |
+
+## 早期测试版本
+
+- **v0.3.1** 使用自写 PTP 优先、失败后尝试系统 MTP 的 USB 连接策略。目标手机曾在首条 PTP 命令发送时失败，随后 MTP 也未能读取相机信息。
+- **v0.3.0 / v0.3.1** 使用与 v0.3.2 相同的测试签名，可覆盖升级到 v0.3.2。
+- **v0.1 系列 / v0.2 系列** 使用独立包名或签名，可与后续测试版共存。用户曾确认 v0.1.0 test 的 USB 有线连接正常。
+
+早期版本依据 [v0.3.2 验证记录](https://github.com/liuzhh1/z8-transfer/blob/f7a7465a378944d59ed7d61bda06696f8e77b35b/VALIDATION.md) 和仓库 README 归档。当前仓库可追溯的版本源码从 v0.3.2 开始。
+
+
+## 使用与开发说明
+
+
 面向 **Nikon Z8** 的 Android 照片与视频传输 App，支持 USB 有线连接和 Wi-Fi 热点直连，可浏览相机文件、全屏预览、选择下载原文件，支持按能力开放的遥控拍照与实时取景，并在相机开放删除能力时通过 USB 或 Wi-Fi 删除相机文件。
 
 使用 **Kotlin + Jetpack Compose** 开发，当前优先适配 **小米 17 Pro Max**。
 
-> 当前版本：**0.10.0（开发测试版）**。新增手机 FTP 收片，支持将 Z8 自动上传的原文件保存到手机或外接盘。默认采用 Android 系统 MTP 连接；相机遥控按连接能力开放。Z8 与目标手机的 USB / Wi-Fi 实际表现仍待实机验证。
+> 当前版本为 **0.11.0 开发测试版**。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
 
 ## 功能
 
 | 功能 | 当前实现 |
 | --- | --- |
 | USB 连接 | 默认系统 MTP；可手动选择实验性标准 PTP |
-| Wi-Fi 连接 | 相机 AP 热点直连、地址自动推断、手动 IPv4 与端口 |
-| FTP 收片 | 相机拍后主动上传，直接保存到手机或系统文件选择器授权的 USB/SD 目录 |
+| Wi-Fi 连接 | 相机 AP 热点直连、地址自动推断、手动 IPv4 与端口，断线后可按原设置手动重连 |
+| FTP 收片 | 相机拍后主动上传，直接保存到手机或系统文件选择器授权的 USB/SD 目录，底部固定启停和进度 |
 | 功能导航 | 首页选择「遥控拍摄」或「下载照片」；仅下载页读取相册 |
 | 文件浏览 | 存储卡、文件名、日期、RAW/JPEG 等格式筛选，支持 1–6 列网格和 6 种排序 |
 | 相机遥控 | 独立页面，连接后直接取景、对焦、拍照，不依赖相册加载；按 Wi-Fi / 标准 PTP 能力开放 |
@@ -40,6 +74,8 @@
 
 ## 连接与使用
 
+v0.11.0 的照片页将存储卡、日期和文件名搜索放在「筛选」中。筛选后没有结果时可点「查看全部文件」重置。横屏下工具区可单独滚动。连接失败或断开后可点「重新连接相机」，使用本次会话中上一次选择的连接设置。
+
 ### USB 有线连接（优先）
 
 1. 用支持数据传输的数据线连接手机与 **Z8 的 USB 数据接口**，相机的 USB 数据连接选择 **MTP/PTP**。
@@ -61,6 +97,8 @@
 App 将相机通信的 socket 单独绑定到 Wi-Fi，以适应手机同时开启蜂窝数据的情况；当前需要手机与相机地址处于可直接访问的同一网段。
 
 ### FTP 自动收片（0.10.0）
+
+v0.11.0 将启停按钮和接收状态固定在页面底部。当前相机连接可通过「断开相机，切换到 FTP 收片」释放。手机网络地址变化后服务会停止，刷新地址后可重新启动。
 
 1. 将 Z8 和手机接入同一 Wi-Fi。外拍可让 Z8 加入手机热点。如果 App 显示多个地址，选择与相机同一网络对应的地址。
 2. 在首页点「FTP 收片」。默认保存至手机的 `Download/Z8Transfer FTP`。使用 OTG 外接 SSD、U 盘或读卡器时，先确认系统「文件」能看到并写入该盘，再选择盘内的子目录。
@@ -211,11 +249,11 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | --- | --- |
 | 应用名称 | Z8 Transfer Wi-Fi（同时支持 USB） |
 | applicationId | `com.liuzh.z8transfer.wifi` |
-| versionName / versionCode | 0.10.0 / 12 |
+| versionName / versionCode | 0.11.0 / 13 |
 
 工程包含公开测试密钥 `signing/wifi-test.keystore`，别名为 `z8wifi`，store / key 密码均为 `android`。它只用于测试版连续更新，**正式发布必须配置自己的私有签名密钥**。
 
-当前测试包与 0.3.0 / 0.3.1 / 0.3.2 / 0.4.0 / 0.5.0 / 0.6.0 / 0.7.0 使用相同签名，可覆盖安装；0.1 / 0.2 的包名和签名不同，会作为独立应用共存。测试时请退出旧版，避免争用相机。
+当前测试包与 0.3.0 / 0.3.1 / 0.3.2 / 0.4.0 / 0.5.0 / 0.6.0 / 0.7.0 / 0.8.0 / 0.9.0 / 0.10.0 使用相同签名，可覆盖安装；0.1 / 0.2 的包名和签名不同，会作为独立应用共存。测试时请退出旧版，避免争用相机。
 
 Release 使用基础 applicationId `com.liuzh.z8transfer`，当前没有配置发布签名。不要将测试 Debug APK 当作正式发行版。
 
@@ -225,7 +263,7 @@ Release 使用基础 applicationId `com.liuzh.z8transfer`，当前没有配置�
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-0.10.0：**201 项测试通过，Lint 无错误，Debug 构建、APK 签名和 16 KiB 对齐检查通过**。实机边界见 [VALIDATION.md](VALIDATION.md)。覆盖传输完整性、删除复核、USB 协议与驱动选择、PTP/IP 模拟连接、Wi-Fi 路由及 Compose 交互。
+v0.11.0 的 **208 项测试通过，Lint 无错误，Debug 构建、APK 签名和 16 KiB 对齐检查通过**。实机边界见 [VALIDATION.md](VALIDATION.md)。覆盖连接重试、页面导航、筛选、FTP 操作布局、Wi-Fi 路由与锁释放，以及原有传输完整性、删除复核和相机协议交互。
 
 这些检查使用模拟协议流、本机 TCP 和 Robolectric，不能替代真实相机、手机及视频编码测试。具体用例数量、APK 校验和待验证项目见 [VALIDATION.md](VALIDATION.md)。
 

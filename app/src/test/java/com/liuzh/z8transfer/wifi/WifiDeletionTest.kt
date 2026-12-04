@@ -71,8 +71,9 @@ class WifiDeletionTest {
         val protocol = PtpIpProtocol.connect(guid, "test") { sockets.removeFirst() }
         protocol.command(0x1002, intArrayOf(1)).requireOk()
         val context: Context = ApplicationProvider.getApplicationContext()
-        val routeCtor = WifiRoute::class.java.declaredConstructors.first { it.parameterCount == 3 }.apply { isAccessible = true }
-        val route = routeCtor.newInstance(context.getSystemService(ConnectivityManager::class.java), ShadowNetwork.newInstance(108), WifiEndpoint("192.168.1.1")) as WifiRoute
+        val routeCtor = WifiRoute::class.java.declaredConstructors.first { it.parameterCount == 4 }.apply { isAccessible = true }
+        val route = routeCtor.newInstance(context.getSystemService(ConnectivityManager::class.java),
+            ShadowNetwork.newInstance(108), WifiEndpoint("192.168.1.1"), CameraWifiLock(context)) as WifiRoute
         val ctor = WifiPtpTransport::class.java.declaredConstructors.first { it.parameterCount == 7 }.apply { isAccessible = true }
         val source = ctor.newInstance(route, protocol, "Nikon Z8", "identity", operations, "", properties) as WifiPtpTransport
         return Fixture(source, protocol, command)

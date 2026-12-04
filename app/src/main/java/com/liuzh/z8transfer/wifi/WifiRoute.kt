@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.LinkProperties
 import com.liuzh.z8transfer.core.WifiEndpoint
 import com.liuzh.z8transfer.core.sameIpv4Subnet
 import java.io.Closeable
@@ -19,16 +20,30 @@ internal class WifiRoute private constructor(
     private val manager: ConnectivityManager,
     private val network: Network,
     val endpoint: WifiEndpoint,
+    private val wifiLock: CameraWifiLock,
 ) : Closeable {
     private val live = AtomicBoolean(true)
     @Volatile var onLost: (() -> Unit)? = null
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onLost(lost: Network) {
-            if (lost == network && live.compareAndSet(true, false)) onLost?.invoke()
+            if (lost == network) loseRoute()
+        }
+        override fun onLinkPropertiesChanged(changed: Network, properties: LinkProperties) {
+            if (changed == network && properties.linkAddresses.none { link ->
+                link.address is Inet4Address && sameIpv4Subnet(link.address.address,
+                    InetAddress.getByName(endpoint.host).address, link.prefixLength)
+            }) loseRoute()
         }
     }
     private var registered = false
     val available: Boolean get() = live.get()
+
+    private fun loseRoute() {
+        if (live.compareAndSet(true, false)) {
+            wifiLock.close()
+            onLost?.invoke()
+        }
+    }
 
     private fun watch() {
         val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -38,6 +53,8 @@ internal class WifiRoute private constructor(
         check(available && manager.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
             "Wi-Fi 已断开，请在系统 Wi-Fi 设置中重新连接相机"
         }
+        wifiLock.acquire()
+        if (!available) wifiLock.close()
     }
 
     fun socket(socket: Socket = Socket()): Socket {
@@ -56,6 +73,7 @@ internal class WifiRoute private constructor(
 
     override fun close() {
         live.set(false); onLost = null
+        wifiLock.close()
         if (registered) { registered = false; runCatching { manager.unregisterNetworkCallback(callback) } }
     }
 
@@ -78,7 +96,7 @@ internal class WifiRoute private constructor(
                 if (properties.linkAddresses.none { link ->
                     link.address is Inet4Address && sameIpv4Subnet(link.address.address, target.address, link.prefixLength)
                 }) continue
-                val route = WifiRoute(manager, network, WifiEndpoint(address, requested.port))
+                val route = WifiRoute(manager, network, WifiEndpoint(address, requested.port), CameraWifiLock(context))
                 try { route.watch(); return route } catch (error: Exception) { route.close(); throw error }
             }
             error("当前 Wi-Fi 无法直达相机地址。请连接 Z8 热点；若地址不同，可在高级设置中填写相机 IPv4")

@@ -26,7 +26,7 @@ internal fun WifiConnectionDialog(enabled: Boolean, initial: WifiEndpoint,
     val validPort = parsedPort != null && parsedPort in 1..65535
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.94f)) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 720.dp).padding(20.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 720.dp).imePadding().padding(20.dp)) {
                 Text("连接 Z8 Wi-Fi", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(16.dp))
                 Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -42,7 +42,7 @@ internal fun WifiConnectionDialog(enabled: Boolean, initial: WifiEndpoint,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(port, { port = it }, label = { Text("端口") }, singleLine = true,
                     isError = !validPort, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                Text("本版优先支持相机热点直连；电脑连接/PIN 配对模式暂不支持。Wi-Fi 下的相机文件删除暂未开放。", style = MaterialTheme.typography.bodySmall)
+                Text("连接后可进入遥控拍摄或下载照片。Wi-Fi 删除和遥控功能会根据相机提供的能力开放。", style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
