@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.liuzh.z8transfer.transfer.TransferService
+import com.liuzh.z8transfer.ftp.FtpActivity
 import com.liuzh.z8transfer.ui.Z8Screen
 import com.liuzh.z8transfer.ui.Z8Theme
 import com.liuzh.z8transfer.core.DeletionPlan
@@ -62,7 +63,7 @@ class MainActivity : ComponentActivity() {
             Z8Theme {
                 Z8Screen(controller, onConnect = ::discover, onDownload = ::download,
                     onDelete = ::beginDeletion, onImmersiveChange = ::setViewerImmersive,
-                    onWifiSettings = ::openWifiSettings)
+                    onWifiSettings = ::openWifiSettings, onFtp = { startActivity(Intent(this, FtpActivity::class.java)) })
                 if (candidates.isNotEmpty()) AlertDialog(
                     onDismissRequest = { candidates = emptyList() },
                     title = { Text("选择相机") },

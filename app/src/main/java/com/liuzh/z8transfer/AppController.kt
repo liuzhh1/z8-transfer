@@ -1,6 +1,7 @@
 package com.liuzh.z8transfer
 
 import android.content.Context
+import com.liuzh.z8transfer.ftp.FtpReceiverService
 import androidx.core.content.edit
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -158,6 +159,10 @@ class AppController(context: Context) {
 
     private fun connectCamera(open: suspend () -> CameraTransport) {
         if (state.value.busy) return
+        if (FtpReceiverService.status.value.active) {
+            showError("请先停止 FTP 收片，再连接到遥控或下载模式")
+            return
+        }
         mutableState.update { it.copy(connecting = true, error = null) }
         scope.launch {
             try {

@@ -81,13 +81,13 @@ fun Z8Theme(content: @Composable () -> Unit) = MaterialTheme(
 @Composable
 fun Z8Screen(controller: AppController, onConnect: () -> Unit, onDownload: (Boolean) -> Unit,
     onDelete: (DeletionPlan) -> Unit, onImmersiveChange: (Boolean) -> Unit,
-    onWifiSettings: () -> Unit) {
+    onWifiSettings: () -> Unit, onFtp: () -> Unit = {}) {
     val state by controller.state.collectAsStateWithLifecycle()
     TransferContent(state, onConnect, controller::disconnect, controller::refresh, controller::toggle,
         controller::selectVisible, controller::clearSelection, onDownload, controller::requestStop,
         controller::dismissError, controller::thumbnail, controller::preview, controller::videoPreview, onDelete, onImmersiveChange,
         controller::connectWifi, onWifiSettings, controller.lastWifiEndpoint(), controller::selectUsbMode, controller::setSelection, controller::focusRegion, controller::openRemote, controller::remoteAction, controller::closeRemote, controller::selectPage,
-        onMarkSelected = controller::markSelected, onRawJpegModeChange = controller::setRawJpegMode)
+        onMarkSelected = controller::markSelected, onRawJpegModeChange = controller::setRawJpegMode, onFtp = onFtp)
 }
 
 @Composable
@@ -107,6 +107,7 @@ internal fun TransferContent(
     onOpenRemote: () -> Unit = {}, onRemoteAction: (RemoteAction) -> Unit = {}, onCloseRemote: () -> Unit = {},
     onPageChange: (CameraPage) -> Unit = {},
     onMarkSelected: () -> Unit = {}, onRawJpegModeChange: (RawJpegMode) -> Unit = {},
+    onFtp: (() -> Unit)? = null,
 ) {
     var category by rememberSaveable { mutableStateOf("全部") }
     var card by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -246,6 +247,8 @@ internal fun TransferContent(
                                 Text(page.label)
                             }
                         }
+                        if (onFtp != null) OutlinedButton(onClick = onFtp, enabled = !state.switchingPage && !state.progress.running && !state.deletion.running,
+                            modifier = Modifier.testTag("open-ftp"), contentPadding = PaddingValues(horizontal = 12.dp)) { Text("FTP 收片") }
                     }
                     if (!state.connected) {
                         var usbOptions by remember { mutableStateOf(false) }
