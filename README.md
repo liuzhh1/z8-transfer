@@ -6,6 +6,8 @@
 
 > 当前版本：**0.3.2（开发测试版）**。新版默认采用 Android 系统 MTP 连接。自动化检查已通过，Z8 与目标手机的新版 USB 回归、Wi-Fi 兼容性和实际传输速度仍待实机验证。
 
+新版功能、对应源码和验证记录见 [版本历史](CHANGELOG.md)。已发布的测试 APK 见 [GitHub Releases](https://github.com/liuzhh1/z8-transfer/releases)。下方说明对应默认分支的 v0.3.2。
+
 ## 功能
 
 | 功能 | 当前实现 |
