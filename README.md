@@ -1,12 +1,14 @@
 # Z8 Transfer
 
+**最新开发版 v0.10.0** 已加入 FTP 收片。尼康 Z8 拍摄后可将照片自动上传到手机，保存到手机、SD 卡或 OTG 外接存储。Z8 与目标手机的自动上传和外接 SSD 写入仍待实机验证。
+
+[版本历史（v0.3.2–v0.10.0）](CHANGELOG.md) · [v0.10.0 源码](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.10.0-ftp-receiver) · [下载已发布的 APK](https://github.com/liuzhh1/z8-transfer/releases)
+
 面向 **Nikon Z8** 的 Android 照片与视频传输 App，支持 USB 有线连接和 Wi-Fi 热点直连，可浏览相机文件、全屏预览、选择下载原文件，并通过 USB 删除相机文件。
 
 使用 **Kotlin + Jetpack Compose** 开发，当前优先适配 **小米 17 Pro Max**。
 
-> 当前版本：**0.3.2（开发测试版）**。新版默认采用 Android 系统 MTP 连接。自动化检查已通过，Z8 与目标手机的新版 USB 回归、Wi-Fi 兼容性和实际传输速度仍待实机验证。
-
-新版功能、对应源码和验证记录见 [版本历史](CHANGELOG.md)。已发布的测试 APK 见 [GitHub Releases](https://github.com/liuzhh1/z8-transfer/releases)。下方说明对应默认分支的 v0.3.2。
+> 本页接下来的使用和构建说明对应默认分支 `main` 的 **v0.3.2**。该版本默认采用 Android 系统 MTP，自动化检查已通过，Z8 与目标手机的 USB 回归、Wi-Fi 兼容性和实际传输速度仍待实机验证。
 
 ## 功能
 
