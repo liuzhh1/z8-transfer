@@ -1,12 +1,12 @@
 # 版本更新与测试安装包记录
 
-本页集中保存各版本更新、精确源码提交、验证记录及原始测试包 SHA-256。最新源码版本为 **v0.14.0**；本次介绍材料同步没有修改 App 功能或增加新的 App 版本。
+本页集中保存各版本更新、源码、验证记录及原始测试包 SHA-256。当前开发版本为 **v0.15.0**。
 
 [项目首页](../../README.md) · [完整版本历史](../../CHANGELOG.md) · [页面与功能说明](../FEATURE_GUIDE.md) · [全部海报](../posters/README.md)
 
 ## GitHub 发布状态
 
-截至 2026-12-05，本次同步前公开的 GitHub Release 为 [v0.3.2](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2)。v0.4.0–v0.14.0 的源码与下列更新说明已具备，各原始测试 APK 已核验；**Releases 安装包附件仍待补传**。源码同步、更新说明入库不等同于 Release 已发布，本页不提供尚不存在的安装包下载链接。
+截至 2026-12-05 已核验 [v0.14.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.14.0) 与 [v0.13.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.13.0) 开发测试发布页及同名 APK 附件。v0.15.0 见 [本次更新与验证](v0.15.0.md)，本次构建的 APK 随会话交付，尚未发布为 GitHub Release。其余历史版本附件状态以实际发布页为准。
 
 历史记录与包名保留原版本信息，不将旧版本重新构建后冒充原始测试包。全部开发测试包的适用边界以对应验证记录为准。
 
@@ -15,6 +15,7 @@
 | 版本 | 主要更新 | 详细记录 | 对应源码 |
 | --- | --- | --- | --- |
 | v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
+| v0.15.0 | 紧凑照片网格、浮现手柄、相机式遥控与吸附标尺、RGB 监看 | [更新与验证](v0.15.0.md) | [67981d1](https://github.com/liuzhh1/z8-transfer/commit/67981d11321e23cb656facad727a81006dd34714) |
 | v0.14.0 | 按条件加载照片 | [更新说明与校验](v0.14.0.md) | [165882e](https://github.com/liuzhh1/z8-transfer/commit/165882e1de0b105bb9a3089bf43c48451e6eca50) |
 | v0.13.0 | 保存热点与预览、界面优化 | [更新说明与校验](v0.13.0.md) | [7e831b6](https://github.com/liuzhh1/z8-transfer/commit/7e831b66f4fd7bf32ad0fd75b36516df5d44055e) |
 | v0.12.0 | 连接取消与相册响应优化 | [更新说明与校验](v0.12.0.md) | [1d03435](https://github.com/liuzhh1/z8-transfer/commit/1d03435d10cb7718c6722766215c1e7478657221) |
