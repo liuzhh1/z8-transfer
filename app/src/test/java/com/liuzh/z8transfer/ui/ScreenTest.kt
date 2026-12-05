@@ -482,7 +482,7 @@ class ScreenTest {
         val actions = mutableListOf<RemoteAction>(); var closes = 0
         compose.setContent { Z8Theme { RemoteCameraDialog(remote, RemoteCapabilities(true,true,true), { actions += it }, { closes++ }) } }
         compose.onNodeWithContentDescription("相机实时取景").assertIsDisplayed()
-        compose.onNodeWithText("自动对焦").performClick()
+        compose.onNodeWithText("AF-ON").performClick()
         compose.onNodeWithTag("remote-shutter").performClick()
         assertEquals(listOf(RemoteAction.Focus,RemoteAction.Capture(true)),actions)
         compose.onNodeWithText("暂停取景").performClick()
@@ -528,14 +528,18 @@ class ScreenTest {
         assertTrue("Parameter panel must leave room for the live image",frame.height > frame.width * .35f)
         compose.onNodeWithTag("remote-shutter").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag("parameter-ISO").performScrollTo().performClick()
-        compose.onNodeWithTag("parameter-value-200").performScrollTo().performClick()
+        compose.onNodeWithTag("parameter-value-200").performClick()
+        compose.waitForIdle()
+        assertEquals(RemoteAction.ReadParameters,actions.last())
+        compose.onNodeWithTag("parameter-apply").performScrollTo().performClick()
         assertEquals(RemoteAction.SetParameter(ShootingSetting.ISO,200),actions.last())
-        // No optimistic value is displayed before a camera readback.
-        compose.onNodeWithTag("parameter-ISO").assertTextContains("100",substring=true)
+        // The editor stays open, with separate draft and camera-confirmed values.
+        compose.onNodeWithTag("parameter-confirmed-value").assertTextContains("100",substring=true)
         compose.runOnIdle { remote = remote.copy(status = remote.status.copy(parameters=parameters.map {
             if (it.setting == ShootingSetting.ISO) iso.copy(property=iso.property!!.copy(current=200)) else it })) }
-        compose.onNodeWithTag("parameter-ISO").assertTextContains("200",substring=true)
-        snapshot("v080-remote-parameters")
+        compose.onNodeWithTag("parameter-confirmed-value").assertTextContains("200",substring=true)
+        snapshot("v015-parameter-ruler")
+        compose.onNodeWithText("返回参数").performClick()
         compose.onNodeWithText("返回取景").performClick()
         compose.onNodeWithTag("remote-shutter").assertIsDisplayed().assertIsEnabled()
     }
@@ -596,6 +600,7 @@ class ScreenTest {
         compose.onNodeWithTag("remote-parameters").performClick()
         compose.onNodeWithTag("parameter-group-COLOR").performScrollTo().performClick()
         compose.onNodeWithTag("parameter-COLOR_TEMPERATURE").performClick()
+        compose.onNodeWithText("输入数值").performClick()
         compose.onNodeWithTag("parameter-range-input").performTextReplacement("10001")
         compose.onNodeWithTag("parameter-range-apply").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("parameter-range-input").performScrollTo().performTextReplacement("7601")
@@ -712,7 +717,7 @@ class ScreenTest {
         compose.onNodeWithTag("monitor-toggle-zebra").performClick()
         compose.onNodeWithTag("monitor-toggle-histogram").performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithTag("monitor-histogram").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("monitor-overlay").assertExists()
+        compose.onNodeWithTag("monitor-zebra").assertExists()
         compose.onNodeWithContentDescription("相机实时取景").assertIsDisplayed()
         compose.onNodeWithTag("monitor-fullscreen").performClick()
         val after = compose.onNodeWithTag("live-view-frame").fetchSemanticsNode().boundsInRoot.height
