@@ -49,7 +49,9 @@ class RemoteSession(private val camera: RemoteCamera) {
                 is RemoteAction.SetTextParameter -> action.setting.group
                 else -> null
             }
-            if (group != null) status = status.copy(parameters = emptyList(), parametersLoaded = false,parameterGroup = group)
+            if (group != null && (group != status.parameterGroup ||
+                    action == RemoteAction.ReadParameters || action is RemoteAction.ReadParameterGroup))
+                status = status.copy(parameters = emptyList(), parametersLoaded = false, parameterGroup = group)
             publish(status.copy(busy = true, error = null, message = when (action) {
                 RemoteAction.Start -> "正在开启实时取景…"
                 RemoteAction.Pause -> "正在暂停取景…"
@@ -84,6 +86,7 @@ class RemoteSession(private val camera: RemoteCamera) {
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 if (error is ParameterVerificationException) status = status.copy(parameters = error.actual, parametersLoaded = true)
+                else if (group != null) status = status.copy(parameters = emptyList(), parametersLoaded = false)
                 publish(status.copy(message = if (error is CaptureUncertainException) "拍照结果未确认" else "操作未完成", error = error.message ?: "相机遥控失败",
                     captureBlocked = status.captureBlocked || error is CaptureUncertainException))
             } finally { pending.set(false); publish(status.copy(busy = false)) }

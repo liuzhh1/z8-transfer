@@ -6,6 +6,7 @@
 
 | 版本 | 日期 | 主要变更 | 源码与验证 |
 | --- | --- | --- | --- |
+| v0.15.0 | 2026-12-05 | 紧凑照片网格、快速滚动浮现并自动隐藏的细手柄；深色相机遥控、常用参数快捷入口、吸附标尺与确认回读；256 档亮度 / RGB 直方图和可调阈值细斑马纹。 | [更新与验证](docs/releases/v0.15.0.md) |
 | v0.14.0 | 2026-12-05 | 进入下载照片前选择今天、昨天、最近 7 天、全部或指定日期范围，可组合格式、文件名和已识别的存储卡。扫描时仅加入匹配文件；支持停止继续加载，使用已有结果选片和下载。USB / Wi-Fi 共用过滤条件，按日期读取仍可能检查全卡元数据。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/165882e1de0b105bb9a3089bf43c48451e6eca50) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/165882e1de0b105bb9a3089bf43c48451e6eca50/VALIDATION.md) |
 | v0.13.0 | 2026-12-05 | 保存相机热点后可直接进入功能页并请求连接；前台有限重试，取消或手动断开后暂停自动连接。新增底部导航、白色图标卡片和蓝灰配色，USB 与 Wi-Fi 高级设置收起。预加载相邻缩略图，滑动停稳再读取清晰预览，复用解码缓存。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/7e831b66f4fd7bf32ad0fd75b36516df5d44055e) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/7e831b66f4fd7bf32ad0fd75b36516df5d44055e/VALIDATION.md) |
 | v0.12.0 | 2026-12-04 | 连接中支持按钮或返回键取消，清理临时连接后可重试。后台暂停遥控后提供继续入口，改善禁用按钮文字对比度。相册复用排序及 RAW/JPEG 配对索引，快速翻页合并连续定位请求。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/1d03435d10cb7718c6722766215c1e7478657221) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/1d03435d10cb7718c6722766215c1e7478657221/VALIDATION.md) |
