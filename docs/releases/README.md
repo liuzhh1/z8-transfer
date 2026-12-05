@@ -6,6 +6,8 @@
 
 ## GitHub 发布状态
 
+v0.15.1 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.1)，含 [原始 APK 附件](https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.1/Z8Transfer-v0.15.1.apk)；附件大小与 SHA-256 已核对。
+
 截至 2026-12-05 已核验 [v0.14.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.14.0) 与 [v0.13.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.13.0) 开发测试发布页及同名 APK 附件。v0.15.0 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.0)，含 [原始 APK 附件](https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.0/Z8Transfer-v0.15.0.apk)，大小及 SHA-256 与本次交付一致。其余历史版本附件状态以实际发布页为准。
 
 历史记录与包名保留原版本信息，不将旧版本重新构建后冒充原始测试包。全部开发测试包的适用边界以对应验证记录为准。
@@ -15,7 +17,7 @@
 | 版本 | 主要更新 | 详细记录 | 对应源码 |
 | --- | --- | --- | --- |
 | v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
-| v0.15.1 | 参数遮挡与长文本修复、固定确认、展开设置和对焦说明 | [更新与验证](v0.15.1.md) | [开发分支](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.15.1-parameter-layout) |
+| v0.15.1 | 参数遮挡与长文本修复、固定确认、展开设置和对焦说明 | [更新与验证](v0.15.1.md) | [0d88876](https://github.com/liuzhh1/z8-transfer/commit/0d888769699c89395d78d087659fab32da106835) |
 | v0.15.0 | 紧凑照片网格、浮现手柄、相机式遥控与吸附标尺、RGB 监看 | [更新与验证](v0.15.0.md) | [20d1f32](https://github.com/liuzhh1/z8-transfer/commit/20d1f321dd5d4bea87603b2a944b6c15a1ae1f79) |
 | v0.14.0 | 按条件加载照片 | [更新说明与校验](v0.14.0.md) | [165882e](https://github.com/liuzhh1/z8-transfer/commit/165882e1de0b105bb9a3089bf43c48451e6eca50) |
 | v0.13.0 | 保存热点与预览、界面优化 | [更新说明与校验](v0.13.0.md) | [7e831b6](https://github.com/liuzhh1/z8-transfer/commit/7e831b66f4fd7bf32ad0fd75b36516df5d44055e) |
