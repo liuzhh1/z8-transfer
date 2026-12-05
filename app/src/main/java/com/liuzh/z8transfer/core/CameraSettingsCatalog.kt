@@ -24,7 +24,7 @@ enum class ShootingSetting(val title: String, val codes: List<Int>, val type: In
     MIN_SHUTTER("自动 ISO 最低快门", listOf(0xd164), 2, ShootingGroup.EXPOSURE),
     SHUTTER_LOCK("快门锁定", listOf(0xd112), 2, ShootingGroup.EXPOSURE),
     APERTURE_LOCK("光圈锁定", listOf(0xd113), 2, ShootingGroup.EXPOSURE),
-    FOCUS_MODE("对焦模式", listOf(0xd061,0x500a), 0, ShootingGroup.FOCUS),
+    FOCUS_MODE("对焦模式", listOf(0xd061,0xd161,0x500a), 0, ShootingGroup.FOCUS),
     AF_AREA("AF 区域模式", listOf(0x501c), 4, ShootingGroup.FOCUS),
     AF_ACTIVATION("AF 激活方式", listOf(0xd04b), 2, ShootingGroup.FOCUS),
     AFC_PRIORITY("AF-C 优先选择", listOf(0xd048), 2, ShootingGroup.FOCUS),
@@ -80,8 +80,13 @@ enum class ShootingSetting(val title: String, val codes: List<Int>, val type: In
 
 private val choiceTables by lazy { ShootingSetting.entries.associateWith { it.buildChoiceTable(0xd061) } }
 private val standardFocusChoices by lazy { ShootingSetting.FOCUS_MODE.buildChoiceTable(0x500a) }
+private val nikonAfModeChoices by lazy { ShootingSetting.FOCUS_MODE.buildChoiceTable(0xd161) }
 internal fun ShootingSetting.namedChoices(code: Int): Map<Long,String>? =
-    if (this == ShootingSetting.FOCUS_MODE && code == 0x500a) standardFocusChoices else choiceTables[this]
+    when {
+        this == ShootingSetting.FOCUS_MODE && code == 0x500a -> standardFocusChoices
+        this == ShootingSetting.FOCUS_MODE && code == 0xd161 -> nikonAfModeChoices
+        else -> choiceTables[this]
+    }
 
 private fun ShootingSetting.buildChoiceTable(code: Int): Map<Long,String>? {
     fun names(vararg values: Pair<Int,String>) = values.associate { it.first.toLong() to it.second }
@@ -96,6 +101,7 @@ private fun ShootingSetting.buildChoiceTable(code: Int): Map<Long,String>? {
         ShootingSetting.METERING, ShootingSetting.VIDEO_METERING -> names(2 to "中央重点",3 to "矩阵",4 to "点测光",0x8010 to "亮部重点")
         ShootingSetting.EV_STEP, ShootingSetting.ISO_STEP -> names(0 to "1/3 档",1 to "1/2 档")
         ShootingSetting.FOCUS_MODE -> if (code == 0x500a) names(1 to "MF",0x8010 to "AF-S",0x8011 to "AF-C",0x8013 to "AF-F")
+            else if (code == 0xd161) names(0 to "AF-S",1 to "AF-C",2 to "AF-A",3 to "MF（固定）",4 to "MF（可选择）")
             else names(0 to "AF-S",1 to "AF-C",2 to "AF-F",3 to "MF（固定）",4 to "MF（可选择）")
         ShootingSetting.VIDEO_FOCUS -> names(0 to "AF-S",1 to "AF-C",2 to "AF-F",3 to "MF（固定）",4 to "MF（可选择）")
         ShootingSetting.AF_AREA -> names(0x8010 to "单点 AF",0x8011 to "自动区域 AF",0x8012 to "3D 跟踪",0x8017 to "微点 AF",
