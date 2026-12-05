@@ -85,6 +85,37 @@ class CameraNavigationTest {
         assertEquals(2, source.starts.get())
     }
 
+    @Test fun requestedWifiRemoteStartsAfterSystemConfirmationReturnsToForeground() = runBlocking {
+        controller.setForeground(false)
+        controller.selectPage(CameraPage.REMOTE)
+        connect {
+            controller.javaClass.getDeclaredField("startPageAfterWifi").apply { isAccessible = true }.setBoolean(controller, true)
+            source
+        }
+        await { it.connected && !it.connecting }
+        assertFalse(controller.state.value.remote.open)
+        controller.setForeground(true)
+        await { it.remote.status.live && !it.remote.busy }
+        assertEquals(1, source.starts.get())
+        controller.setForeground(false)
+        await { !it.remote.open }
+        controller.setForeground(true)
+        assertFalse(controller.state.value.remote.open)
+    }
+
+    @Test fun cancellingSavedWifiPausesAutomaticConnectionAndReleasesTheRequest() = runBlocking {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val networks = org.robolectric.Shadows.shadowOf(context.getSystemService(android.net.ConnectivityManager::class.java))
+        controller.connectWifiProfile(WifiProfile("Nikon_Z8_TEST", "camera-test-123"))
+        assertEquals(1, networks.networkCallbacks.size)
+        controller.cancelConnection()
+        await { !it.connecting }
+        assertTrue(controller.state.value.autoConnectPaused)
+        assertTrue(networks.networkCallbacks.isEmpty())
+        controller.setForeground(true)
+        assertFalse(controller.state.value.connected)
+    }
+
     @Test fun cancellingReplacementWaitsForThePreviousConnectionToClose() = runBlocking {
         connect(); await { it.connected && !it.connecting }
         val original = source
@@ -100,6 +131,24 @@ class CameraNavigationTest {
         assertFalse(original.attached)
         assertFalse(controller.state.value.connected)
         assertNull(controller.state.value.error)
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun returningToAPreviewReusesTheDecodedImage() = runBlocking {
+        val bitmap = android.graphics.Bitmap.createBitmap(80, 60, android.graphics.Bitmap.Config.ARGB_8888)
+        val output = java.io.ByteArrayOutputStream()
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, output)
+        val bytes = output.toByteArray()
+        source.originalBytes = bytes
+        source.files = listOf(Source.photo(1).copy(size = bytes.size.toLong()))
+        connect(); await { it.connected && !it.connecting }
+        controller.selectPage(CameraPage.PHOTOS); await { it.photosCurrent }
+        val file = source.files.single()
+        val first = controller.preview(file)
+        val second = controller.preview(file)
+        assertNotNull(first)
+        assertSame(first, second)
+        assertEquals(1, source.copies.get())
     }
     @Test fun failedConnectionCanBeRetriedWithoutDuplicateHandshakes() = runBlocking {
         var attempts = 0
@@ -143,6 +192,8 @@ class CameraNavigationTest {
         var files = listOf(photo(1))
         val closes = AtomicInteger()
         var closeBarrier: CompletableDeferred<Unit>? = null
+        var originalBytes: ByteArray? = null
+        val copies = AtomicInteger()
         val parameterReads = java.util.concurrent.atomic.AtomicInteger()
         val parameterWrites = java.util.concurrent.atomic.AtomicInteger()
         override val remoteControl = object : RemoteCamera {
@@ -181,7 +232,12 @@ class CameraNavigationTest {
             }
         }
         override suspend fun thumbnail(photo: CameraPhoto): ByteArray? = null
-        override suspend fun copyOriginal(photo: CameraPhoto, destination: OriginalDestination, progress: (Long) -> Unit) = Unit
+        override suspend fun copyOriginal(photo: CameraPhoto, destination: OriginalDestination, progress: (Long) -> Unit) {
+            val data = originalBytes ?: return
+            copies.incrementAndGet()
+            java.io.FileOutputStream(destination.fileDescriptor).apply { write(data); flush() }
+            progress(data.size.toLong())
+        }
         override fun markDetached() { attached = false }
         override suspend fun close() {
             closes.incrementAndGet()

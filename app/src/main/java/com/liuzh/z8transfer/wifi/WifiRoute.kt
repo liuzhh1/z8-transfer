@@ -37,6 +37,7 @@ internal class WifiRoute private constructor(
         }
     }
     private var registered = false
+    private var releaseNetwork: (() -> Unit)? = null
     val available: Boolean get() = live.get()
 
     private fun loseRoute() {
@@ -77,13 +78,16 @@ internal class WifiRoute private constructor(
         live.set(false); onLost = null
         wifiLock.close()
         if (registered) { registered = false; runCatching { manager.unregisterNetworkCallback(callback) } }
+        val release = releaseNetwork
+        releaseNetwork = null
+        release?.invoke()
     }
 
     companion object {
         @Suppress("DEPRECATION")
-        fun acquire(context: Context, requested: WifiEndpoint): WifiRoute {
+        fun acquire(context: Context, requested: WifiEndpoint, preferred: Network? = null, releaseNetwork: (() -> Unit)? = null): WifiRoute {
             val manager = context.getSystemService(ConnectivityManager::class.java)
-            val networks = manager.allNetworks.filter {
+            val networks = (preferred?.let { listOf(it) } ?: manager.allNetworks.toList()).filter {
                 manager.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
             }.sortedByDescending { it == manager.activeNetwork }
             check(networks.isNotEmpty()) { "尚未连接 Wi-Fi。请先在系统 Wi-Fi 设置中连接 Z8 显示的热点，并选择保持连接" }
@@ -99,6 +103,7 @@ internal class WifiRoute private constructor(
                     link.address is Inet4Address && sameIpv4Subnet(link.address.address, target.address, link.prefixLength)
                 }) continue
                 val route = WifiRoute(manager, network, WifiEndpoint(address, requested.port), CameraWifiLock(context))
+                route.releaseNetwork = releaseNetwork
                 try { route.watch(); return route } catch (error: Exception) { route.close(); throw error }
             }
             error("当前 Wi-Fi 无法直达相机地址。请连接 Z8 热点；若地址不同，可在高级设置中填写相机 IPv4")

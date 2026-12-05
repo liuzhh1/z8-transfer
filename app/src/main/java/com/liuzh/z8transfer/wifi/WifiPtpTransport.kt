@@ -174,9 +174,11 @@ class WifiPtpTransport private constructor(
     }
 
     companion object {
-        suspend fun open(context: Context, endpoint: WifiEndpoint, attempt: ConnectionAttempt? = null): WifiPtpTransport = withContext(Dispatchers.IO) {
+        suspend fun open(context: Context, endpoint: WifiEndpoint, attempt: ConnectionAttempt? = null,
+            network: android.net.Network? = null, releaseNetwork: (() -> Unit)? = null): WifiPtpTransport = withContext(Dispatchers.IO) {
             attempt?.ensureActive()
-            val route = WifiRoute.acquire(context, endpoint)
+            val route = try { WifiRoute.acquire(context, endpoint, network, releaseNetwork) }
+            catch (error: Exception) { releaseNetwork?.invoke(); throw error }
             var protocol: PtpIpProtocol? = null
             try {
                 attempt?.onAbort(route::close)

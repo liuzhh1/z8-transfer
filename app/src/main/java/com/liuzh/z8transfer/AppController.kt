@@ -14,6 +14,9 @@ import com.liuzh.z8transfer.core.RemoteAction
 import com.liuzh.z8transfer.core.RemoteSession
 import com.liuzh.z8transfer.core.CameraPage
 import com.liuzh.z8transfer.core.ConnectionAttempt
+import com.liuzh.z8transfer.core.WifiProfile
+import com.liuzh.z8transfer.storage.WifiProfileStore
+import com.liuzh.z8transfer.wifi.SavedWifiNetwork
 import android.os.SystemClock
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
@@ -70,6 +73,10 @@ data class AppState(
     val connecting: Boolean = false,
     val cancellingConnection: Boolean = false,
     val canReconnect: Boolean = false,
+    val savedWifiProfile: WifiProfile? = null,
+    val wifiProfileReady: Boolean = false,
+    val autoConnectPaused: Boolean = false,
+    val connectionMessage: String = "",
     val page: CameraPage = CameraPage.HOME,
     val switchingPage: Boolean = false,
     val photosCurrent: Boolean = false,
@@ -104,6 +111,8 @@ class AppController(context: Context) {
     private val manager = app.getSystemService(UsbManager::class.java)
     private val store = MediaImportStore(app)
     private val markStore = PhotoMarkStore(app)
+    private val wifiProfileStore = WifiProfileStore(app)
+    private val wifiProfileGate = Mutex()
     private val preferences = app.getSharedPreferences("download-preferences", Context.MODE_PRIVATE)
     private val engine = TransferEngine(store)
     @Volatile private var transport: CameraTransport? = null
@@ -116,6 +125,7 @@ class AppController(context: Context) {
     private var remoteJob: Job? = null
     @Volatile private var remoteSession: RemoteSession? = null
     private val remoteCaptured = AtomicBoolean(false)
+    private var startPageAfterWifi = false
     @Volatile private var foreground = true
     private var queued: List<CameraPhoto> = emptyList()
     private var queuedDeletion: DeletionPlan? = null
@@ -127,11 +137,24 @@ class AppController(context: Context) {
     private val thumbnailCache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
     }
+    private val previewCache = object : LruCache<String, Bitmap>(32 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
 
     init {
         mutableState.update { it.copy(marked = markStore.read(), rawJpegMode = runCatching {
             RawJpegMode.valueOf(preferences.getString("raw-jpeg-mode", RawJpegMode.SELECTED.name).orEmpty())
         }.getOrDefault(RawJpegMode.SELECTED)) }
+        scope.launch {
+            try {
+                wifiProfileGate.withLock {
+                    val profile = withContext(Dispatchers.IO) { wifiProfileStore.read() }
+                    mutableState.update { it.copy(savedWifiProfile = profile, wifiProfileReady = true) }
+                }
+            } catch (error: Exception) {
+                mutableState.update { it.copy(wifiProfileReady = true, error = "保存的 Wi-Fi 配置无法读取，请重新保存") }
+            }
+        }
         scope.launch {
             runCatching { store.cleanupIncomplete() }.onFailure {
                 showError("未完成副本清理失败：${it.message}。请关闭 App 后重试")
@@ -147,6 +170,7 @@ class AppController(context: Context) {
     }
 
     fun connect(device: UsbDevice) {
+        startPageAfterWifi = false
         val mode = state.value.usbMode
         connectCamera { attempt ->
             val opened = try { openSelectedUsb<CameraTransport>(mode,
@@ -164,12 +188,48 @@ class AppController(context: Context) {
         }
     }
 
-    fun connectWifi(endpoint: WifiEndpoint) = connectCamera { attempt -> WifiPtpTransport.open(app, endpoint, attempt) }
+    fun connectWifi(endpoint: WifiEndpoint) {
+        startPageAfterWifi = false
+        pauseAutoConnection()
+        connectCamera { attempt -> WifiPtpTransport.open(app, endpoint, attempt) }
+    }
+
+    suspend fun saveWifiProfile(profile: WifiProfile) = withContext(NonCancellable) {
+        wifiProfileGate.withLock {
+            withContext(Dispatchers.IO) { wifiProfileStore.save(profile) }
+            mutableState.update { it.copy(savedWifiProfile = profile, wifiProfileReady = true) }
+        }
+    }
+
+    fun forgetWifiProfile() {
+        scope.launch {
+            try {
+                wifiProfileGate.withLock {
+                    withContext(Dispatchers.IO) { wifiProfileStore.clear() }
+                    mutableState.update { it.copy(savedWifiProfile = null, autoConnectPaused = true) }
+                }
+            } catch (error: Exception) { showError("删除配置失败：${error.message}") }
+        }
+    }
+
+    fun pauseAutoConnection() { mutableState.update { it.copy(autoConnectPaused = true) } }
+
+    fun resumeAutoConnection() { mutableState.update { it.copy(autoConnectPaused = false) } }
+
+    fun connectWifiProfile(profile: WifiProfile) = connectCamera { attempt ->
+        startPageAfterWifi = true
+        mutableState.update { it.copy(connectionMessage = "正在连接 ${profile.ssid}…") }
+        val lease = SavedWifiNetwork.join(app, profile, attempt)
+        attempt.ensureActive()
+        mutableState.update { it.copy(connectionMessage = "热点已连接，正在建立相机会话…") }
+        WifiPtpTransport.open(app, profile.endpoint, attempt, lease.network, lease::close)
+    }
 
     fun cancelConnection() {
         val attempt = connectionAttempt ?: return
         if (!state.value.connecting || state.value.cancellingConnection) return
-        mutableState.update { it.copy(cancellingConnection = true) }
+        startPageAfterWifi = false
+        mutableState.update { it.copy(cancellingConnection = true, autoConnectPaused = true) }
         connectionJob?.cancel()
         scope.launch(Dispatchers.IO) { attempt.cancel() }
     }
@@ -193,7 +253,8 @@ class AppController(context: Context) {
         lastConnection = open
         val attempt = ConnectionAttempt()
         connectionAttempt = attempt
-        mutableState.update { it.copy(connecting = true, cancellingConnection = false, canReconnect = true, error = null) }
+        mutableState.update { it.copy(connecting = true, cancellingConnection = false, canReconnect = true,
+            connectionMessage = "正在建立相机连接…", error = null) }
         connectionJob = scope.launch {
             val previous = transport
             var opened: CameraTransport? = null
@@ -203,6 +264,7 @@ class AppController(context: Context) {
                 transport?.close()
                 transport = null
                 thumbnailCache.evictAll()
+                previewCache.evictAll()
                 mutableState.update { it.copy(cameraName = null, photos = emptyList(), selected = emptySet(), downloaded = emptySet(), supportsDeletion = false) }
                 val source = open(attempt)
                 opened = source
@@ -277,9 +339,9 @@ class AppController(context: Context) {
 
     private fun startRequestedPage() {
         when (state.value.page) {
-            CameraPage.HOME -> Unit
+            CameraPage.HOME -> { startPageAfterWifi = false }
             CameraPage.REMOTE -> beginRemote()
-            CameraPage.PHOTOS -> if (!state.value.photosCurrent) scanCamera(true)
+            CameraPage.PHOTOS -> { startPageAfterWifi = false; if (!state.value.photosCurrent) scanCamera(true) }
         }
     }
 
@@ -336,6 +398,8 @@ class AppController(context: Context) {
     }
 
     fun disconnect() {
+        startPageAfterWifi = false
+        pauseAutoConnection()
         if (state.value.progress.running || state.value.deletion.running || state.value.connecting) return
         if (state.value.remote.open) { closeRemote(); return }
         val previous = transport
@@ -343,6 +407,7 @@ class AppController(context: Context) {
         transport = null
         scanGeneration++; scanJob?.cancel()
         thumbnailCache.evictAll()
+        previewCache.evictAll()
         mutableState.update { it.copy(cameraName = null, photosCurrent = false, remotePaused = false, scanning = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet()) }
         cleanupJob = scope.launch { previous?.close() }
     }
@@ -355,6 +420,9 @@ class AppController(context: Context) {
 
     private fun onConnectionLost(previous: CameraTransport, message: String) {
         if (previous !== transport) return
+        startPageAfterWifi = false
+        thumbnailCache.evictAll()
+        previewCache.evictAll()
         previous.markDetached()
         stop.set(true)
         transport = null
@@ -371,6 +439,7 @@ class AppController(context: Context) {
             if (state.value.remote.open) mutableState.update { it.copy(remotePaused = true) }
             closeRemote()
         }
+        if (visible && startPageAfterWifi && state.value.connected && !state.value.busy) startRequestedPage()
     }
 
     fun openRemote() = selectPage(CameraPage.REMOTE)
@@ -380,6 +449,7 @@ class AppController(context: Context) {
         val camera = source.remoteControl
         if (!foreground || state.value.page != CameraPage.REMOTE || state.value.busy || !source.attached) return
         if (camera == null || !camera.capabilities.available) return
+        startPageAfterWifi = false
         remoteCaptured.set(false)
         val session = RemoteSession(camera)
         remoteSession = session
@@ -588,9 +658,12 @@ class AppController(context: Context) {
 
     suspend fun preview(photo: CameraPhoto): Bitmap? {
         val target = previewTarget(photo)
+        previewCache.get(target.key)?.let { return it }
         if (!target.kind.isPhoto) return thumbnail(photo)
         val limit = if (target.kind == PhotoKind.RAW) 192L * 1024 * 1024 else 64L * 1024 * 1024
         if (target.size !in 1..limit || state.value.busy) return thumbnail(photo)
+        val source = transport ?: return null
+        val generation = scanGeneration
         return withContext(Dispatchers.IO) {
             runCatching {
                 val file = cacheOriginal(target)
@@ -623,6 +696,8 @@ class AppController(context: Context) {
                     Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
                 }
             }.getOrNull()
+        }?.also { image ->
+            if (source === transport && generation == scanGeneration) previewCache.put(target.key, image)
         } ?: thumbnail(photo)
     }
 
@@ -668,6 +743,8 @@ class AppController(context: Context) {
         } catch (error: Exception) { file.delete(); throw error }
         finally { destination.close() }
     }
+
+    fun cachedThumbnail(photo: CameraPhoto): Bitmap? = thumbnailCache.get(photo.key)
 
     suspend fun thumbnail(photo: CameraPhoto): Bitmap? {
         thumbnailCache.get(photo.key)?.let { return it }

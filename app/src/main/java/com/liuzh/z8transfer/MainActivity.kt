@@ -30,6 +30,17 @@ import com.liuzh.z8transfer.ftp.FtpActivity
 import com.liuzh.z8transfer.ui.Z8Screen
 import com.liuzh.z8transfer.ui.Z8Theme
 import com.liuzh.z8transfer.core.DeletionPlan
+import com.liuzh.z8transfer.core.WifiProfile
+import com.liuzh.z8transfer.ftp.FtpReceiverService
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -40,6 +51,16 @@ class MainActivity : ComponentActivity() {
     private val permissionAction get() = "$packageName.USB_PERMISSION"
     private var candidates by mutableStateOf<List<UsbDevice>>(emptyList())
     private var retryAfterPermission = false
+    private var profileRequest: Job? = null
+    private var automaticAttempts = 0
+    private var automaticProfile: WifiProfile? = null
+    private val wifiPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants[wifiPermissionName()] == true) controller.state.value.savedWifiProfile?.let { requestProfileConnection(it) }
+        else {
+            controller.pauseAutoConnection()
+            controller.showError("自动连接需要 Wi-Fi 访问权限，可在应用权限设置中允许后重试")
+        }
+    }
     private val notificationsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         beginDownload(retryAfterPermission)
     }
@@ -63,7 +84,8 @@ class MainActivity : ComponentActivity() {
             Z8Theme {
                 Z8Screen(controller, onConnect = ::discover, onDownload = ::download,
                     onDelete = ::beginDeletion, onImmersiveChange = ::setViewerImmersive,
-                    onWifiSettings = ::openWifiSettings, onFtp = { startActivity(Intent(this, FtpActivity::class.java)) })
+                    onWifiSettings = ::openWifiSettings, onFtp = ::openFtp,
+                    onProfileConnect = { requestProfileConnection(it) })
                 if (candidates.isNotEmpty()) AlertDialog(
                     onDismissRequest = { candidates = emptyList() },
                     title = { Text("选择相机") },
@@ -77,6 +99,52 @@ class MainActivity : ComponentActivity() {
             }
         }
         handleAttach(intent)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                controller.state.collect { state ->
+                    val profile = state.savedWifiProfile
+                    if (profile != automaticProfile) { automaticProfile = profile; automaticAttempts = 0 }
+                    if (state.connected) automaticAttempts = 0
+                    if (profile?.autoConnect == true && state.wifiProfileReady && !state.autoConnectPaused &&
+                        !state.connected && !state.busy && automaticAttempts < 3 && hasWifiPermission() &&
+                        !FtpReceiverService.status.value.active) requestProfileConnection(profile, automatic = true)
+                }
+            }
+        }
+    }
+
+    private fun wifiPermissionName() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES
+        else Manifest.permission.ACCESS_FINE_LOCATION
+
+    private fun hasWifiPermission() = ContextCompat.checkSelfPermission(this, wifiPermissionName()) == PackageManager.PERMISSION_GRANTED
+
+    private fun requestProfileConnection(profile: WifiProfile, automatic: Boolean = false) {
+        if (profileRequest?.isActive == true) {
+            if (automatic) return
+            profileRequest?.cancel()
+        }
+        profileRequest = lifecycleScope.launch {
+            try {
+                if (automatic) delay(listOf(400L, 1_500L, 4_000L)[automaticAttempts.coerceAtMost(2)])
+                else { automaticAttempts = 0; controller.saveWifiProfile(profile) }
+                ensureActive()
+                val state = controller.state.first { !it.switchingPage }
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || state.busy || FtpReceiverService.status.value.active) return@launch
+                if (automatic && (state.connected || state.autoConnectPaused || profile != state.savedWifiProfile)) return@launch
+                if (!hasWifiPermission()) {
+                    if (!automatic) wifiPermission.launch(if (Build.VERSION.SDK_INT >= 33) arrayOf(wifiPermissionName())
+                        else arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+                    return@launch
+                }
+                if (!automatic) controller.resumeAutoConnection()
+                automaticAttempts++
+                controller.connectWifiProfile(profile)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                controller.pauseAutoConnection()
+                controller.showError("保存或连接 Wi-Fi 失败：${error.message}")
+            }
+        }
     }
 
     private fun discover() {
@@ -88,6 +156,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun openFtp() {
+        controller.pauseAutoConnection()
+        profileRequest?.cancel()
+        if (controller.state.value.connecting) controller.cancelConnection()
+        startActivity(Intent(this, FtpActivity::class.java))
+    }
+
     private fun openWifiSettings() {
         try { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
         catch (_: Exception) { controller.showError("无法打开系统设置，请手动在手机设置中连接相机 Wi-Fi 后返回") }
@@ -95,6 +170,7 @@ class MainActivity : ComponentActivity() {
 
     private fun requestConnection(device: UsbDevice) {
         if (controller.state.value.busy) return
+        controller.pauseAutoConnection()
         if (usbManager.hasPermission(device)) controller.connect(device) else {
             // Package-scoped mutable intent lets the USB system supply its result extras.
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0

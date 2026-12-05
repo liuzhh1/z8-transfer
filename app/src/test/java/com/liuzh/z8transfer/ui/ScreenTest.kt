@@ -42,6 +42,52 @@ class ScreenTest {
         snapshot("v02-disconnected")
     }
 
+    @Test fun featureEntryConnectsTheSavedWifiProfileDirectly() {
+        val profile = WifiProfile("Nikon_Z8_TEST", "camera-test-123")
+        var requested: WifiProfile? = null
+        var destination: CameraPage? = null
+        compose.setContent { Z8Theme { TransferContent(AppState(storageReady = true, savedWifiProfile = profile, wifiProfileReady = true),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onPageChange = { destination = it }, onProfileConnect = { requested = it }) } }
+        compose.onNodeWithTag("open-photos").assertIsEnabled().performClick()
+        assertEquals(CameraPage.PHOTOS, destination)
+        assertEquals(profile, requested)
+        compose.onNodeWithText("连接 Z8 Wi-Fi").assertDoesNotExist()
+        snapshot("v013-saved-profile-home")
+    }
+
+    @Test fun firstFeatureEntryCanSaveCredentialsWithoutOpeningSystemWifiSettings() {
+        var requested: WifiProfile? = null
+        compose.setContent { Z8Theme { TransferContent(AppState(storageReady = true, wifiProfileReady = true),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onProfileConnect = { requested = it }) } }
+        compose.onNodeWithTag("open-remote").performClick()
+        compose.onNodeWithText("保存并连接").assertIsNotEnabled()
+        compose.onNodeWithText("相机热点名称（SSID）").performScrollTo().performTextInput("Nikon_Z8_TEST")
+        compose.onNodeWithText("热点密码").performScrollTo().performTextInput("camera-test-123")
+        compose.onNodeWithText("保存并连接").assertIsEnabled()
+        snapshot("v013-wifi-profile")
+        compose.onNodeWithText("保存并连接").performClick()
+        assertEquals("Nikon_Z8_TEST", requested?.ssid)
+        assertTrue(requested?.autoConnect == true)
+    }
+
+    @Test fun viewerPreloadsAdjacentThumbnailsBeforeFullPreview() {
+        val first = photo(1, "FIRST.JPG", PhotoKind.JPEG)
+        val next = photo(2, "NEXT.JPG", PhotoKind.JPEG)
+        val thumbnails = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val previews = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val image = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
+        compose.setContent { Z8Theme { TransferContent(connected(listOf(first, next)), {}, {}, {}, {}, {}, {}, {}, {}, {},
+            { file -> thumbnails += file.name; image }, preview = { file -> previews += file.name; image }) } }
+        compose.onNodeWithText("FIRST.JPG").performClick()
+        compose.onNodeWithTag("full-media-viewer").assertIsDisplayed()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        assertTrue("previews=$previews thumbnails=$thumbnails", first.name in previews && next.name in thumbnails)
+        assertFalse(next.name in previews)
+        snapshot("v013-preview")
+    }
+
     @Test fun reconnectionIsExplicitAndDisabledWhileConnecting() {
         var state by mutableStateOf(AppState(storageReady = true, canReconnect = true))
         var attempts = 0
