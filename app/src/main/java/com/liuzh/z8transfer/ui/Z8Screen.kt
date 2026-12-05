@@ -415,9 +415,9 @@ internal fun TransferContent(
                 } else Box(Modifier.weight(1f).fillMaxWidth()) {
                     LazyVerticalGrid(GridCells.Fixed(columns), state = grid,
                         modifier = Modifier.fillMaxSize().nestedScroll(scrolling).then(selectionGesture).testTag("file-grid"),
-                        horizontalArrangement = Arrangement.spacedBy(if (columns >= 4) 3.dp else 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (columns >= 4) 4.dp else 8.dp),
-                        contentPadding = PaddingValues(start = if (collapsed) 4.dp else 12.dp, end = 40.dp,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        contentPadding = PaddingValues(start = 4.dp, end = 4.dp,
                             top = if (collapsed) 48.dp else 2.dp,
                             bottom = if (hasDock && !state.progress.running && !state.deletion.running) 230.dp else if (hasDock) 144.dp else 16.dp)) {
                         items(visible, key = { it.key }) { file ->
@@ -525,29 +525,35 @@ private fun FileTile(file: CameraPhoto, selected: Boolean, downloaded: Boolean, 
     marked: Boolean = false, cachedThumbnail: (CameraPhoto) -> Bitmap? = { null }) {
     var bitmap by remember(file.key) { mutableStateOf(cachedThumbnail(file)) }
     LaunchedEffect(file.key, paused) { if (!paused && bitmap == null) bitmap = thumbnail(file) }
-    Column(Modifier.clip(RoundedCornerShape(13.dp)).background(Color.White)
-        .border(if (selected) 2.dp else 1.dp, if (selected) Accent else Color(0xFFE5EAF1), RoundedCornerShape(13.dp))
-        .clickable(onClick = onPreview)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(if (compact) 1f else 4f / 3f).background(Color(0xFFE8EDF4))) {
-            bitmap?.let { Image(it.asImageBitmap(), file.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                ?: Text(if (file.kind.isVideo) "▷" else "▧", fontSize = if (compact) 22.sp else 46.sp, color = Muted, modifier = Modifier.align(Alignment.Center))
-            Surface(color = Ink.copy(alpha = 0.85f), shape = RoundedCornerShape(5.dp), modifier = Modifier.align(Alignment.TopStart).padding(if (compact) 2.dp else 6.dp)) {
-                Text(file.kind.label, color = Color.White, fontSize = if (compact) 7.sp else 10.sp, modifier = Modifier.padding(if (compact) 2.dp else 5.dp))
-            }
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (compact) 0.dp else 48.dp) {
-                Checkbox(selected, { onSelect() }, enabled = !busy,
-                    modifier = Modifier.align(Alignment.TopEnd).size(if (compact) 24.dp else 48.dp).background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(bottomStart = 12.dp))
-                        .semantics { contentDescription = "选择 ${file.name}" })
-            }
-            if (marked) Text("★", color = Color(0xFFFFD54F), fontSize = if (compact) 14.sp else 23.sp,
-                modifier = Modifier.align(Alignment.BottomStart).background(Ink.copy(alpha = .8f)).padding(horizontal = 4.dp)
-                    .semantics { contentDescription = "已标记 ${file.name}" })
+    val selectionScale by androidx.compose.animation.core.animateFloatAsState(if (selected) .94f else 1f,
+        label = "photo-selection")
+    val shape = RoundedCornerShape(if (compact) 4.dp else 7.dp)
+    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).background(Color(0xFFE8EDF4))
+        .clickable(onClick = onPreview).testTag("photo-tile-${file.key}")) {
+        bitmap?.let { Image(it.asImageBitmap(), file.name, Modifier.fillMaxSize()
+            .graphicsLayer { scaleX = selectionScale; scaleY = selectionScale }, contentScale = ContentScale.Crop) }
+            ?: Text(if (file.kind.isVideo) "▷" else "▧", fontSize = if (compact) 22.sp else 40.sp,
+                color = Muted, modifier = Modifier.align(Alignment.Center))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (compact) 28.dp else 48.dp)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .65f)))))
+        Column(Modifier.align(Alignment.BottomStart).padding(if (compact) 4.dp else 8.dp)) {
+            Text(file.name, color = Color.White, fontSize = if (compact) 8.sp else 11.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!compact) Text("${file.kind.label} · ${fileSize(file)}", fontSize = 9.sp, color = Color.White.copy(alpha = .8f))
         }
-        Column(Modifier.padding(if (compact) 3.dp else 9.dp)) {
-            Text(file.name, fontSize = if (compact) 8.sp else 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!compact) Text("${fileSize(file)} · ${date(file.sortTime, "MM-dd HH:mm")}", fontSize = 10.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
-            if (downloaded) Text("✓ 已下载", color = Accent, fontSize = 10.sp)
+        if (selected) Box(Modifier.fillMaxSize().border(2.dp, Accent, shape))
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (compact) 0.dp else 48.dp) {
+            Checkbox(selected, { onSelect() }, enabled = !busy,
+                colors = CheckboxDefaults.colors(checkedColor = Accent, uncheckedColor = Color.White,
+                    checkmarkColor = Color.White),
+                modifier = Modifier.align(Alignment.TopEnd).size(if (compact) 28.dp else 48.dp)
+                    .semantics { contentDescription = "选择 ${file.name}" })
         }
+        if (marked) Text("★", color = Color(0xFFFFD54F), fontSize = if (compact) 13.sp else 20.sp,
+            modifier = Modifier.align(Alignment.TopStart).padding(5.dp).semantics { contentDescription = "已标记 ${file.name}" })
+        if (downloaded) Text("✓", color = Color.White, fontSize = 11.sp,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(Accent, RoundedCornerShape(10.dp))
+                .padding(horizontal = 4.dp).semantics { contentDescription = "已下载 ${file.name}" })
     }
 }
 
