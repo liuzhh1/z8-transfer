@@ -125,6 +125,18 @@
       "github_release_status": "published",
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.0",
       "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.0/Z8Transfer-v0.15.0.apk"
+    },
+    {
+      "version": "v0.15.1",
+      "title": "Z8 Transfer v0.15.1 · 参数遮挡修复与对焦说明",
+      "source_commit": "0d888769699c89395d78d087659fab32da106835",
+      "apk_name": "Z8Transfer-v0.15.1.apk",
+      "size_bytes": 29213697,
+      "sha256": "90d08c509f75a6b467e37887ac3ce165b391785ef118bca0407219968f965205",
+      "notes": "v0.15.1.md",
+      "github_release_status": "published",
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.1",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.1/Z8Transfer-v0.15.1.apk"
     }
   ]
 }
