@@ -15,6 +15,23 @@ internal fun stringPropertyBytes(code: Int,current: String,choices: List<String>
 }
 
 class CameraSettingsTest {
+    @Test fun focusModeCanUseAdvertisedNikonD161WithoutConfusingAfAWithAfF() = runTest {
+        val camera=NikonRemoteCamera(setOf(0x1014,0x1016),setOf(0xd161),{_,_,_->PtpReply(0x2001)}) { _,args ->
+            assertEquals(0xd161,args.single())
+            PtpReply(0x2001,propertyBytes(0xd161,2,1,listOf(0,1,2,3,4)))
+        }
+        val focus=camera.readParameterGroup(ShootingGroup.FOCUS).first { it.setting==ShootingSetting.FOCUS_MODE }
+        assertTrue(focus.editable); assertEquals("AF-C",focus.currentLabel); assertEquals("AF-A",focus.label(2))
+        assertEquals("AF-F",ShootingParameter(ShootingSetting.FOCUS_MODE,DeviceProperty(0xd061,2,true,2,listOf(2))).currentLabel)
+    }
+    @Test fun unavailablePropertiesDoNotClaimTheCameraLacksTheFeatureAndReportFocusOperations() = runTest {
+        val camera=NikonRemoteCamera(setOf(0x1014,0x9205),emptySet()) { _,_-> error("Undeclared properties must not be probed") }
+        val focus=camera.readParameterGroup(ShootingGroup.FOCUS)
+        assertTrue(focus.first().explanation!!.contains("不代表机身不支持"))
+        assertTrue(camera.parameterCoverage.contains("0x9205：当前连接已声明，App 尚未适配"))
+        assertTrue(camera.parameterCoverage.contains("不保证持续 AF-C"))
+        assertTrue(remoteError(0x200a).contains("当前连接 / 状态"))
+    }
     @Test fun catalogueHasDistinctKnownCodesAndSeparatesCommonFromAdvanced() {
         assertEquals(65,ShootingSetting.entries.size)
         assertEquals(6,ShootingSetting.entries.count { it.group == ShootingGroup.COMMON })
