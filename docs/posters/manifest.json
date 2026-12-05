@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "app_version": "0.14.0",
+  "date": "2026-12-05",
+  "kind": "generated_illustrations_not_app_screenshots",
+  "images": [
+    {
+      "file": "00-overview.png",
+      "title": "项目总览",
+      "width": 1024,
+      "height": 1536,
+      "size_bytes": 2096692,
+      "sha256": "14b11590b5e7035ccdf266ef43b8756606d23aa63dd24bd0238a82ecc5e7eafa"
+    },
+    {
+      "file": "01-home-and-connection.png",
+      "title": "首页与相机连接",
+      "width": 1024,
+      "height": 1536,
+      "size_bytes": 1891247,
+      "sha256": "c7e68ec7559281573cfa88cdcdeda5856e4f2c5f5e1ca10b8b25764b53d7daca"
+    },
+    {
+      "file": "02-photo-loading-and-selection.png",
+      "title": "照片加载与高效选片",
+      "width": 1024,
+      "height": 1536,
+      "size_bytes": 2006155,
+      "sha256": "7abcf697bdc470eb0424940050506a2301df6ac232d970ded461a7309020b16c"
+    },
+    {
+      "file": "03-preview-download-and-management.png",
+      "title": "预览、下载与文件管理（最终修订版）",
+      "width": 1024,
+      "height": 1536,
+      "size_bytes": 1963115,
+      "sha256": "f50f056873280945a167df40b546e525007e0870361ebc7310b31e5838f4ec4d"
+    },
+    {
+      "file": "04-remote-shooting-and-monitoring.png",
+      "title": "遥控拍摄与专业监看",
+      "width": 1024,
+      "height": 1536,
+      "size_bytes": 1942583,
+      "sha256": "63d31486883e191bf97e216a3c80838f0a4b0a785487f1c7f74a2b5e21e7ab1b"
+    },
+    {
+      "file": "05-ftp-and-storage.png",
+      "title": "FTP 自动收片与存储",
+      "width": 1024,
+      "height": 1536,
+      "size_bytes": 1950581,
+      "sha256": "c4f74527cfe667a3cc75e077f70b6c9dde0b47b234698bf08837cb4dacb52958"
+    }
+  ]
+}

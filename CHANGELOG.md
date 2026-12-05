@@ -1,10 +1,12 @@
 # 版本历史
 
+[逐版更新说明与测试包校验](docs/releases/README.md) · [五张功能介绍](docs/posters/README.md) · [完整页面指南](docs/FEATURE_GUIDE.md)
+
 日期为各版本验证记录中的日期。源码链接指向该版本对应的提交，验证记录列出测试结果、安装包校验和及待验证项目。已发布的 Android 测试 APK 可在 [GitHub Releases](https://github.com/liuzhh1/z8-transfer/releases) 下载。
 
 | 版本 | 日期 | 主要变更 | 源码与验证 |
 | --- | --- | --- | --- |
-| v0.14.0 | 2026-12-05 | 进入下载照片前选择今天、昨天、最近 7 天、全部或指定日期范围，可组合格式、文件名和已识别的存储卡。扫描时仅加入匹配文件；支持停止继续加载，使用已有结果选片和下载。USB / Wi-Fi 共用过滤条件，按日期读取仍可能检查全卡元数据。 | [源码](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.14.0-filtered-photo-loading) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/codex/v0.14.0-filtered-photo-loading/VALIDATION.md) |
+| v0.14.0 | 2026-12-05 | 进入下载照片前选择今天、昨天、最近 7 天、全部或指定日期范围，可组合格式、文件名和已识别的存储卡。扫描时仅加入匹配文件；支持停止继续加载，使用已有结果选片和下载。USB / Wi-Fi 共用过滤条件，按日期读取仍可能检查全卡元数据。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/165882e1de0b105bb9a3089bf43c48451e6eca50) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/165882e1de0b105bb9a3089bf43c48451e6eca50/VALIDATION.md) |
 | v0.13.0 | 2026-12-05 | 保存相机热点后可直接进入功能页并请求连接；前台有限重试，取消或手动断开后暂停自动连接。新增底部导航、白色图标卡片和蓝灰配色，USB 与 Wi-Fi 高级设置收起。预加载相邻缩略图，滑动停稳再读取清晰预览，复用解码缓存。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/7e831b66f4fd7bf32ad0fd75b36516df5d44055e) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/7e831b66f4fd7bf32ad0fd75b36516df5d44055e/VALIDATION.md) |
 | v0.12.0 | 2026-12-04 | 连接中支持按钮或返回键取消，清理临时连接后可重试。后台暂停遥控后提供继续入口，改善禁用按钮文字对比度。相册复用排序及 RAW/JPEG 配对索引，快速翻页合并连续定位请求。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/1d03435d10cb7718c6722766215c1e7478657221) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/1d03435d10cb7718c6722766215c1e7478657221/VALIDATION.md) |
 | v0.11.0 | 2026-12-04 | 精简照片页常驻筛选，增加一键重置、横屏可滚动工具区和首页功能卡片。FTP 启停固定在底部并显示模式切换入口。限制缩略图并发，滚动时暂停新请求，合并已下载状态更新。连接失败可手动重连，活动会话使用 Wi-Fi 锁，网络地址变化时释放旧会话或停止 FTP。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/ec64e543f33d49f899e3aef9f516aca26244e328) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/ec64e543f33d49f899e3aef9f516aca26244e328/VALIDATION.md) |

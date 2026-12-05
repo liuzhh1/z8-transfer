@@ -4,7 +4,27 @@
 
 [新版源码](https://github.com/liuzhh1/z8-transfer/tree/main) · [APK 发布页](https://github.com/liuzhh1/z8-transfer/releases)
 
-v0.14.0 测试 APK 已生成，可在本次开发对话中下载。GitHub Releases 尚待补传新版安装包附件。
+v0.14.0 原始测试 APK 已生成并核验；GitHub Releases 新版附件尚待补传，具体状态与各版本校验值见 [版本与安装包记录](docs/releases/README.md)。
+
+## 项目介绍与页面指南
+
+从首页选择遥控、照片导入或 FTP 收片：照片可按日期和格式加载，已有结果可提前使用；遥控独立进入取景；FTP 接收相机拍后上传，并可保存到授权外接目录。
+
+[完整页面与功能说明](docs/FEATURE_GUIDE.md) · [六张介绍海报原图](docs/posters/README.md) · [逐版更新与安装包核验](docs/releases/README.md) · [相机参数适配矩阵](CAMERA_CONTROLS.md)
+
+![Z8 Transfer 项目介绍总览](docs/posters/00-overview.png)
+
+### 五张详细介绍
+
+| 海报 | 覆盖内容 | 阅读 |
+| --- | --- | --- |
+| 01 首页与相机连接 | 首页入口、USB / Wi-Fi、保存热点、取消重连与诊断 | [介绍与原图](docs/posters/README.md#01-首页与相机连接) |
+| 02 照片加载与高效选片 | 日期格式加载、提前使用结果、排序、批选、标记与定位 | [介绍与原图](docs/posters/README.md#02-照片加载与高效选片) |
+| 03 预览、下载与文件管理 | 全屏预览、对焦框、RAW/JPEG、原文件传输与删除 | [最终修订版](docs/posters/README.md#03-预览下载与文件管理) |
+| 04 遥控拍摄与专业监看 | 实时取景、对焦快门、参数、全屏及四项监看辅助 | [介绍与原图](docs/posters/README.md#04-遥控拍摄与专业监看) |
+| 05 FTP 自动收片与存储 | 上传参数、自动收片、手机或外接盘、状态与异常处理 | [介绍与原图](docs/posters/README.md#05-ftp-自动收片与存储) |
+
+海报中的设备与界面是功能示意，非 App 实机截图；实际能力、限制和测试范围见对应文本。第三张已采用修订版，重复导入并非只按文件名判断。
 
 ## 全部版本更新记录
 
@@ -12,7 +32,7 @@ v0.14.0 测试 APK 已生成，可在本次开发对话中下载。GitHub Releas
 
 | 版本 | 日期 | 主要变更 | 源码与验证 |
 | --- | --- | --- | --- |
-| v0.14.0 | 2026-12-05 | 进入下载照片前选择今天、昨天、最近 7 天、全部或指定日期范围，可组合格式、文件名和已识别的存储卡。扫描时仅加入匹配文件；支持停止继续加载，使用已有结果选片和下载。USB / Wi-Fi 共用过滤条件，按日期读取仍可能检查全卡元数据。 | [源码](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.14.0-filtered-photo-loading) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/codex/v0.14.0-filtered-photo-loading/VALIDATION.md) |
+| v0.14.0 | 2026-12-05 | 进入下载照片前选择今天、昨天、最近 7 天、全部或指定日期范围，可组合格式、文件名和已识别的存储卡。扫描时仅加入匹配文件；支持停止继续加载，使用已有结果选片和下载。USB / Wi-Fi 共用过滤条件，按日期读取仍可能检查全卡元数据。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/165882e1de0b105bb9a3089bf43c48451e6eca50) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/165882e1de0b105bb9a3089bf43c48451e6eca50/VALIDATION.md) |
 | v0.13.0 | 2026-12-05 | 保存相机热点后可直接进入功能页并请求连接；前台有限重试，取消或手动断开后暂停自动连接。新增底部导航、白色图标卡片和蓝灰配色，USB 与 Wi-Fi 高级设置收起。预加载相邻缩略图，滑动停稳再读取清晰预览，复用解码缓存。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/7e831b66f4fd7bf32ad0fd75b36516df5d44055e) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/7e831b66f4fd7bf32ad0fd75b36516df5d44055e/VALIDATION.md) |
 | v0.12.0 | 2026-12-04 | 连接中支持按钮或返回键取消，清理临时连接后可重试。后台暂停遥控后提供继续入口，改善禁用按钮文字对比度。相册复用排序及 RAW/JPEG 配对索引，快速翻页合并连续定位请求。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/1d03435d10cb7718c6722766215c1e7478657221) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/1d03435d10cb7718c6722766215c1e7478657221/VALIDATION.md) |
 | v0.11.0 | 2026-12-04 | 精简照片页常驻筛选，增加一键重置、横屏可滚动工具区和首页功能卡片。FTP 启停固定在底部并显示模式切换入口。限制缩略图并发，滚动时暂停新请求，合并已下载状态更新。连接失败可手动重连，活动会话使用 Wi-Fi 锁，网络地址变化时释放旧会话或停止 FTP。 | [源码](https://github.com/liuzhh1/z8-transfer/commit/ec64e543f33d49f899e3aef9f516aca26244e328) · [验证记录](https://github.com/liuzhh1/z8-transfer/blob/ec64e543f33d49f899e3aef9f516aca26244e328/VALIDATION.md) |

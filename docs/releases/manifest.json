@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "verified_on": "2026-12-05",
+  "packages": [
+    {
+      "version": "v0.4.0",
+      "title": "Z8 Transfer v0.4.0 · 照片浏览与删除改造",
+      "source_commit": "6803060b6c5d6346f78cf06b0d6e186e335b2dfe",
+      "apk_name": "Z8Transfer-v0.4.0.apk",
+      "size_bytes": 28614364,
+      "sha256": "fc398a7ce59d656bf05b73c7556e836851a8e380817522de1803a98637d1b51c",
+      "notes": "v0.4.0.md",
+      "github_release_status": "pending"
+    },
+    {
+      "version": "v0.5.0",
+      "title": "Z8 Transfer v0.5.0 · 遥控拍照与实时取景",
+      "source_commit": "b365cecc3c38a630774bdd59a5450ad6a2f81027",
+      "apk_name": "Z8Transfer-v0.5.0.apk",
+      "size_bytes": 28809532,
+      "sha256": "71ef991f194fed9e16e0bd213780d2d2b5c041673f77061e291237fb6d9979d9",
+      "notes": "v0.5.0.md",
+      "github_release_status": "pending"
+    },
+    {
+      "version": "v0.6.0",
+      "title": "Z8 Transfer v0.6.0 · 遥控与下载独立页面",
+      "source_commit": "5454fee531dbc290ee45dc8120ddde8906a79623",
+      "apk_name": "Z8Transfer-v0.6.0.apk",
+      "size_bytes": 28862768,
+      "sha256": "643831b7710604755cd11f4e8e1f9ee2cbe7f10c4e420bb0c7e0d7ce8a90cdd8",
+      "notes": "v0.6.0.md",
+      "github_release_status": "pending"
+    },
+    {
+      "version": "v0.7.0",
+      "title": "Z8 Transfer v0.7.0 · 遥控参数调节",
+      "source_commit": "01be5f65c02c2bdec28fb04eca58698a378e15c8",
+      "apk_name": "Z8Transfer-v0.7.0.apk",
+      "size_bytes": 29009784,
+      "sha256": "61eec3b77bc58c726ccb867cef2ef9ee4529cdcd66a442c3927fa3aed2862967",
+      "notes": "v0.7.0.md",
+      "github_release_status": "pending"
+    },
+    {
+      "version": "v0.8.0",
+      "title": "Z8 Transfer v0.8.0 · 扩展拍摄参数",
+      "source_commit": "2a80a64137bd7b7e2645fbcbc79a1b5deadbc51f",
+      "apk_name": "Z8Transfer-v0.8.0.apk",
+      "size_bytes": 29138804,
+      "sha256": "d6affd1d304934eaeb18d56a46dfd42ce7ca497426858d8c4235b01897c2a748",
+      "notes": "v0.8.0.md",
+      "github_release_status": "pending"
+    },
+    {
+      "version": "v0.9.0",
+      "title": "Z8 Transfer v0.9.0 · 监看辅助与选片下载",
+      "source_commit": "1d7e6d80dbe739d5f713dda618f875dcdcc0af40",
+      "apk_name": "Z8Transfer-v0.9.0.apk",
+      "size_bytes": 29301036,
+      "sha256": "0be2a1d23c3eea50aadcc461d133590dd53996dd193fec3c2e0b53a55e34212a",
+      "notes": "v0.9.0.md",
+      "github_release_status": "pending"
+    },
+    {
+      "version": "v0.10.0",
+      "title": "Z8 Transfer v0.10.0 · FTP 自动收片",
+      "source_commit": "f7504620019932dddc341e331686efb254db30f0",
+      "apk_name": "Z8Transfer-v0.10.0.apk",
+      "size_bytes": 28721997,
+      "sha256": "415690e9678d59812392e513443d225a0c18743901e4ba5ed861b95f80f392a8",
+      "notes": "v0.10.0.md",
+      "github_release_status": "pending"
+    },
+    {
+      "version": "v0.11.0",
+      "title": "Z8 Transfer v0.11.0 · UI 与连接优化",
+      "source_commit": "ec64e543f33d49f899e3aef9f516aca26244e328",
+      "apk_name": "Z8Transfer-v0.11.0.apk",
+      "size_bytes": 29568772,
+      "sha256": "529add279d3ea2c79bce7c6ee73ef1b1895519af99f9e2ce8b8bdb52feeba773",
+      "notes": "v0.11.0.md",
+      "github_release_status": "pending"
+    },
+    {
+      "version": "v0.12.0",
+      "title": "Z8 Transfer v0.12.0 · 连接取消与相册响应优化",
+      "source_commit": "1d03435d10cb7718c6722766215c1e7478657221",
+      "apk_name": "Z8Transfer-v0.12.0.apk",
+      "size_bytes": 29608872,
+      "sha256": "de73c9b4272b7d2bca2ea03d12a94dd183ef75bef377ba0301dfc40838a70ffd",
+      "notes": "v0.12.0.md",
+      "github_release_status": "pending"
+    },
+    {
+      "version": "v0.13.0",
+      "title": "Z8 Transfer v0.13.0 · 保存热点与预览、界面优化",
+      "source_commit": "7e831b66f4fd7bf32ad0fd75b36516df5d44055e",
+      "apk_name": "Z8Transfer-v0.13.0.apk",
+      "size_bytes": 29826596,
+      "sha256": "135ad164a583631663f7575e47f94922e524f61c923eda345525c22473ed3051",
+      "notes": "v0.13.0.md",
+      "github_release_status": "pending"
+    },
+    {
+      "version": "v0.14.0",
+      "title": "Z8 Transfer v0.14.0 · 按条件加载照片",
+      "source_commit": "165882e1de0b105bb9a3089bf43c48451e6eca50",
+      "apk_name": "Z8Transfer-v0.14.0.apk",
+      "size_bytes": 29033473,
+      "sha256": "abca84bfac85802f1e64360b4df121cac932a77a4ad6e532231039b8d2a9ea03",
+      "notes": "v0.14.0.md",
+      "github_release_status": "pending"
+    }
+  ]
+}
