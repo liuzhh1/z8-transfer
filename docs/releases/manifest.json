@@ -137,6 +137,18 @@
       "github_release_status": "published",
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.1",
       "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.1/Z8Transfer-v0.15.1.apk"
+    },
+    {
+      "version": "v0.15.2",
+      "title": "Z8 Transfer v0.15.2 · 照片工具栏平滑过渡",
+      "source_commit": "bd3cf10fd574f1ae4fdc892abb3efb4bbf381f8e",
+      "apk_name": "Z8Transfer-v0.15.2.apk",
+      "size_bytes": 29262849,
+      "sha256": "ee1adbc3460f741260e14518b6cff34911ccc3b5f8b452d6161969b668965387",
+      "notes": "v0.15.2.md",
+      "github_release_status": "published",
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.2",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.2/Z8Transfer-v0.15.2.apk"
     }
   ]
 }
