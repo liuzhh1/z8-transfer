@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liuzh.z8transfer.RemoteUiState
@@ -52,27 +51,31 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteAction) -> Unit,
-    selected: ShootingSetting?, onSelect: (ShootingSetting?) -> Unit, modifier: Modifier = Modifier, onClose: () -> Unit) {
+    selected: ShootingSetting?, onSelect: (ShootingSetting?) -> Unit, modifier: Modifier = Modifier,
+    expanded: Boolean = false, onToggleExpanded: () -> Unit = {}, onClose: () -> Unit) {
     var coverage by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
     val group = state.status.parameterGroup
-    val item = state.status.parameters.firstOrNull { it.setting == selected }
     Surface(modifier.fillMaxWidth().testTag("shooting-parameters-panel"), color = CameraPanel, contentColor = Color.White) {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
-            Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(selected?.title ?: "i  拍摄参数", fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                    maxLines = 1, modifier = Modifier.weight(1f))
+                    modifier = Modifier.weight(1f).testTag("parameter-panel-title"))
+                TextButton(onClick = { keyboard?.hide(); if (selected != null) onSelect(null) else onClose() },
+                    contentPadding = PaddingValues(6.dp)) { Text(if (selected != null) "返回参数" else "返回取景", color = CameraYellow, fontSize = 11.sp) }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onToggleExpanded, modifier = Modifier.testTag("parameter-expand"),
+                    contentPadding = PaddingValues(6.dp)) { Text(if (expanded) "还原布局" else "展开设置", color = CameraYellow, fontSize = 11.sp) }
                 TextButton(onClick = { coverage = true }, enabled = state.status.parameterCoverage != null,
                     contentPadding = PaddingValues(6.dp)) { Text("能力", color = CameraMuted, fontSize = 10.sp) }
                 TextButton(onClick = {
                     keyboard?.hide()
                     onAction(if (group == ShootingGroup.COMMON) RemoteAction.ReadParameters else RemoteAction.ReadParameterGroup(group))
                 }, enabled = !state.busy, contentPadding = PaddingValues(6.dp)) { Text("刷新", color = CameraMuted, fontSize = 11.sp) }
-                TextButton(onClick = { keyboard?.hide(); if (selected != null) onSelect(null) else onClose() },
-                    contentPadding = PaddingValues(6.dp)) { Text(if (selected != null) "返回参数" else "返回取景", color = CameraYellow, fontSize = 11.sp) }
             }
-            if (selected == null) Row(Modifier.fillMaxWidth().height(38.dp).horizontalScroll(rememberScrollState()),
+            if (selected == null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 ShootingGroup.entries.forEach { next ->
                     Box(Modifier.background(if (next == group) CameraYellow else Color(0xFF30333A), RoundedCornerShape(5.dp))
@@ -100,6 +103,7 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                                 if (group == ShootingGroup.COMMON && pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
+                        item("parameter-help") { ParameterHelp(group) }
                     }
                     parameter == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(if (state.busy) "正在读取相机档位…" else "参数暂不可用，请刷新", color = CameraMuted)
@@ -118,13 +122,7 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                     }
                 }
             }
-            if (item == null || !item.setting.usesRuler()) Text(when (group) {
-                ShootingGroup.EXPOSURE -> "M 模式固定 ISO 时，补偿主要改变曝光指示。"
-                ShootingGroup.RELEASE -> "连拍 / 自拍可能一次产生多张照片。"
-                ShootingGroup.COLOR -> "色温需配合机身白平衡模式使用。"
-                ShootingGroup.VIDEO -> "视频设置需先在机身切到视频模式；本版不提供录像开始/停止。请切回照片模式后拍照。"
-                else -> "灰色项由相机状态限制 · 修改后回读确认"
-            }, color = CameraMuted, fontSize = 9.sp, lineHeight = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+
         }
     }
     if (coverage) AlertDialog(onDismissRequest = { coverage = false }, title = { Text("相机控制能力") },
@@ -137,6 +135,19 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
 }
 
 @Composable
+private fun ParameterHelp(group: ShootingGroup) {
+    Text(when (group) {
+        ShootingGroup.EXPOSURE -> "M 模式固定 ISO 时，补偿主要改变曝光指示。"
+        ShootingGroup.FOCUS -> "AF-ON 只发送一次机身自动对焦指令，沿用机身的 AF-S / AF-C / MF、AF 区域和主体识别设置；不会自动改为中央点，也不等于持续按住机身 AF-ON。本版尚未适配触屏移动对焦点，不代表 Z8 不支持。"
+        ShootingGroup.RELEASE -> "连拍 / 自拍可能一次产生多张照片。"
+        ShootingGroup.COLOR -> "色温需配合机身白平衡模式使用。"
+        ShootingGroup.VIDEO -> "视频设置需先在机身切到视频模式；本版不提供录像开始/停止。请切回照片模式后拍照。"
+        else -> "灰色项会说明未读取、机身只读或 App 待适配的原因；修改后回读确认。"
+    }, color = CameraMuted, fontSize = 10.sp, lineHeight = 15.sp,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("parameter-help"))
+}
+
+@Composable
 private fun ParameterCell(parameter: ShootingParameter, busy: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val enabled = parameter.editable && !busy
     Column(modifier.background(Color(0xFF292C32), RoundedCornerShape(5.dp))
@@ -144,8 +155,8 @@ private fun ParameterCell(parameter: ShootingParameter, busy: Boolean, modifier:
         .padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(parameter.setting.title, color = CameraMuted, fontSize = 10.sp)
         Text(parameter.currentLabel + if (parameter.editable) "  ›" else "", color = if (parameter.editable) Color.White else CameraMuted,
-            fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        parameter.explanation?.let { Text(it, color = CameraMuted, fontSize = 9.sp, lineHeight = 12.sp, maxLines = 3) }
+            fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        parameter.explanation?.let { Text(it, color = CameraMuted, fontSize = 10.sp, lineHeight = 14.sp) }
     }
 }
 
@@ -169,29 +180,33 @@ private fun RulerParameterEditor(parameter: ShootingParameter, busy: Boolean, on
     var number by rememberSaveable(parameter.setting, actual) { mutableStateOf(actual.toString()) }
     var scrolling by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("相机当前  ${parameter.currentLabel}", color = CameraMuted, fontSize = 11.sp,
-                    modifier = Modifier.testTag("parameter-confirmed-value"))
-                Text(if (numericInput) number.toLongOrNull()?.let(parameter::label) ?: "—" else parameter.label(draft),
-                    color = CameraYellow, fontSize = 28.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.testTag("parameter-draft-value"))
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("parameter-editor-scroll")) {
+            Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("相机当前  ${parameter.currentLabel}", color = CameraMuted, fontSize = 11.sp,
+                        modifier = Modifier.testTag("parameter-confirmed-value"))
+                    Text(if (numericInput) number.toLongOrNull()?.let(parameter::label) ?: "—" else parameter.label(draft),
+                        color = CameraYellow, fontSize = 28.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.testTag("parameter-draft-value"))
+                }
+                if (parameter.manualRange != null) TextButton(onClick = {
+                    numericInput = !numericInput; number = draft.toString(); keyboard?.hide()
+                }) { Text(if (numericInput) "刻度调节" else "输入数值", color = CameraMuted, fontSize = 11.sp) }
             }
-            if (parameter.manualRange != null) TextButton(onClick = {
-                numericInput = !numericInput; number = draft.toString(); keyboard?.hide()
-            }) { Text(if (numericInput) "刻度调节" else "输入数值", color = CameraMuted, fontSize = 11.sp) }
+            if (numericInput) {
+                OutlinedTextField(number, { number = it }, enabled = !busy, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("目标数值") },
+                    isError = number.toLongOrNull()?.let(parameter::accepts) != true,
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedBorderColor = CameraYellow, unfocusedBorderColor = CameraMuted, cursorColor = CameraYellow,
+                        focusedLabelColor = CameraYellow, unfocusedLabelColor = CameraMuted),
+                    modifier = Modifier.fillMaxWidth().testTag("parameter-range-input"))
+            } else CameraValueRuler(parameter, scale, draft, !busy, { draft = it }, { scrolling = it })
+            Spacer(Modifier.height(8.dp))
         }
-        if (numericInput) {
-            OutlinedTextField(number, { number = it }, enabled = !busy, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("目标数值") },
-                isError = number.toLongOrNull()?.let(parameter::accepts) != true,
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                    focusedBorderColor = CameraYellow, unfocusedBorderColor = CameraMuted, cursorColor = CameraYellow,
-                    focusedLabelColor = CameraYellow, unfocusedLabelColor = CameraMuted),
-                modifier = Modifier.fillMaxWidth().testTag("parameter-range-input"))
-        } else CameraValueRuler(parameter, scale, draft, !busy, { draft = it }, { scrolling = it })
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(color = CameraMuted.copy(alpha = .2f))
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (busy) "正在等待相机确认…" else if (draft == actual && !numericInput) "滑动标尺，松手吸附档位" else "待应用 · 确认后同步相机",
                 color = CameraMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
             val value = if (numericInput) number.toLongOrNull() else draft
