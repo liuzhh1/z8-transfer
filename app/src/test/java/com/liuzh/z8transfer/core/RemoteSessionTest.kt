@@ -72,7 +72,7 @@ class RemoteSessionTest {
         session.submit(RemoteAction.ReadParameters); advanceTimeBy(130); runCurrent()
         assertTrue(status.parametersLoaded); assertEquals(100L,status.parameters.single().property!!.current)
         session.submit(RemoteAction.SetParameter(ShootingSetting.ISO,200)); advanceTimeBy(130); runCurrent()
-        assertTrue(status.busy); assertTrue(status.parameters.isEmpty())
+        assertTrue(status.busy); assertEquals(100L,status.parameters.single().property!!.current)
         val frames = c.calls.count { it == "frame" }
         assertFalse(session.submit(RemoteAction.Capture(false)))
         advanceTimeBy(100); runCurrent(); assertEquals(frames,c.calls.count { it == "frame" })
