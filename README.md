@@ -4,7 +4,7 @@
 
 [新版源码](https://github.com/liuzhh1/z8-transfer/tree/main) · [APK 发布页](https://github.com/liuzhh1/z8-transfer/releases)
 
-**[下载 v0.15.1 APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.1/Z8Transfer-v0.15.1.apk)** · [开发测试发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.1) · [本次更新说明](docs/releases/v0.15.1.md)。安装包校验值与历史记录见 [版本与安装包记录](docs/releases/README.md)。
+**[下载 v0.15.2 APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.2/Z8Transfer-v0.15.2.apk)** · [开发测试发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.2) · [本次更新说明](docs/releases/v0.15.2.md)。安装包校验值与历史记录见 [版本与安装包记录](docs/releases/README.md)。
 
 ## 项目介绍与页面指南
 
@@ -289,7 +289,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | --- | --- |
 | 应用名称 | Z8 Transfer Wi-Fi（同时支持 USB） |
 | applicationId | `com.liuzh.z8transfer.wifi` |
-| versionName / versionCode | 0.14.0 / 16 |
+| versionName / versionCode | 0.15.2 / 19 |
 
 工程包含公开测试密钥 `signing/wifi-test.keystore`，别名为 `z8wifi`，store / key 密码均为 `android`。它只用于测试版连续更新，**正式发布必须配置自己的私有签名密钥**。
 
@@ -303,7 +303,7 @@ Release 使用基础 applicationId `com.liuzh.z8transfer`，当前没有配置�
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-v0.14.0 的 **243 项测试通过，Lint 无错误，Debug 构建、APK 签名和 16 KiB 对齐检查通过**。实机边界见 [VALIDATION.md](VALIDATION.md)。新增检查覆盖日期边界、格式与文件名组合筛选、加载条件选择、停止扫描后下载、过期扫描结果隔离，以及真实协议流中的条件过滤；保留 FTP、传输完整性、删除复核和自动连接回归。
+v0.15.2 的 **259 项测试通过，Lint 无错误（2 项既有警告），Debug 构建、APK 签名和 16 KiB 对齐检查通过**。实机边界见 [VALIDATION.md](VALIDATION.md)。新增检查覆盖工具栏中间动画状态、反向恢复、浏览位置与选片操作栏同步；保留参数编辑、日期筛选、FTP、传输完整性、删除复核和自动连接回归。
 
 这些检查使用模拟协议流、本机 TCP 和 Robolectric，不能替代真实相机、手机及视频编码测试。具体用例数量、APK 校验和待验证项目见 [VALIDATION.md](VALIDATION.md)。
 
