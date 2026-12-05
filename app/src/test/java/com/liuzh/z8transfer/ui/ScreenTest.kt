@@ -155,6 +155,43 @@ class ScreenTest {
         snapshot("v02-selection")
     }
 
+    @Test fun photoEntryAsksForLoadConditionsBeforeStartingAScan() {
+        var requested: PhotoLoadOptions? = null
+        compose.setContent { Z8Theme { TransferContent(connected().copy(page = CameraPage.HOME),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onLoadPhotos = { requested = it }) } }
+        compose.onNodeWithTag("open-photos").performClick()
+        assertNull(requested)
+        compose.onNodeWithText("选择加载范围").assertIsDisplayed()
+        compose.onNodeWithText("JPEG").performScrollTo().performClick()
+        snapshot("v014-load-options")
+        compose.onNodeWithTag("apply-photo-load").assertIsEnabled().performClick()
+        assertEquals(PhotoLoadPeriod.TODAY, requested?.period)
+        assertEquals(PhotoLoadKind.JPEG, requested?.kind)
+    }
+
+    @Test fun cancellingLoadConditionsDoesNotStartLoading() {
+        var requests = 0
+        compose.setContent { Z8Theme { TransferContent(connected().copy(page = CameraPage.HOME),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onLoadPhotos = { requests++ }) } }
+        compose.onNodeWithTag("open-photos").performClick()
+        compose.onNodeWithText("取消").performClick()
+        assertEquals(0, requests)
+        compose.onNodeWithText("选择加载范围").assertDoesNotExist()
+    }
+
+    @Test fun stoppingEnumerationMakesPublishedFilesSelectableAndDownloadable() {
+        var state by mutableStateOf(connected().copy(scanning = true, photosCurrent = false))
+        var downloads = 0
+        compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, { p -> state = state.copy(selected = setOf(p.key)) },
+            {}, {}, { downloads++ }, {}, {}, { null }, onPauseScan = { state = state.copy(scanning = false, scanPaused = true) }) } }
+        compose.onNodeWithContentDescription("选择 DSC_0001.NEF").assertIsNotEnabled()
+        compose.onNodeWithTag("pause-photo-load").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("选择 DSC_0001.NEF").performClick()
+        compose.onNodeWithText("下载 1 个原文件").assertIsEnabled().performClick()
+        assertEquals(1, downloads)
+        snapshot("v014-partial-download")
+    }
+
     @Test fun tappingFileOpensFullScreenInsteadOfSmallDialog() {
         compose.setContent { Z8Theme { TransferContent(connected(), {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }) } }
         compose.onNodeWithText("DSC_0001.NEF").performClick()

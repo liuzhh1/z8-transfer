@@ -27,6 +27,7 @@ import com.liuzh.z8transfer.core.DeletionPlan
 import com.liuzh.z8transfer.core.DeletionProgress
 import com.liuzh.z8transfer.core.DeletionEngine
 import com.liuzh.z8transfer.core.PhotoKind
+import com.liuzh.z8transfer.core.PhotoLoadOptions
 import com.liuzh.z8transfer.core.OriginalDestination
 import com.liuzh.z8transfer.core.proxyFrom
 import com.liuzh.z8transfer.core.stableHash
@@ -81,6 +82,10 @@ data class AppState(
     val switchingPage: Boolean = false,
     val photosCurrent: Boolean = false,
     val scanning: Boolean = false,
+    val scanPaused: Boolean = false,
+    val stoppingScan: Boolean = false,
+    val photoLoad: PhotoLoadOptions = PhotoLoadOptions(),
+    val photoLoadConfigured: Boolean = false,
     val examined: Int = 0,
     val photos: List<CameraPhoto> = emptyList(),
     val selected: Set<String> = emptySet(),
@@ -280,7 +285,7 @@ class AppController(context: Context) {
                 mutableState.update { it.copy(cameraName = source.displayName, diagnostics = source.diagnostics, connecting = false,
                     supportsDeletion = source.supportsDeletion, connectionLabel = source.connectionLabel,
                     remoteCapabilities = source.remoteControl?.capabilities ?: RemoteCapabilities(),
-                    remoteUnavailableReason = source.remoteUnavailableReason, remote = RemoteUiState(), remotePaused = false, photosCurrent = false,
+                    remoteUnavailableReason = source.remoteUnavailableReason, remote = RemoteUiState(), remotePaused = false, photosCurrent = false, scanPaused = false, stoppingScan = false,
                     deletionUnavailableReason = source.deletionUnavailableReason, error = null) }
                 if (!state.value.switchingPage) startRequestedPage()
             } catch (cancelled: CancellationException) {
@@ -341,7 +346,7 @@ class AppController(context: Context) {
         when (state.value.page) {
             CameraPage.HOME -> { startPageAfterWifi = false }
             CameraPage.REMOTE -> beginRemote()
-            CameraPage.PHOTOS -> { startPageAfterWifi = false; if (!state.value.photosCurrent) scanCamera(true) }
+            CameraPage.PHOTOS -> { startPageAfterWifi = false; if (!state.value.photosCurrent && !state.value.scanPaused) scanCamera(true) }
         }
     }
 
@@ -350,27 +355,58 @@ class AppController(context: Context) {
         scanGeneration++
         scanJob = null
         previous?.cancelAndJoin()
-        mutableState.update { it.copy(scanning = false) }
+        mutableState.update { it.copy(scanning = false, stoppingScan = false) }
     }
 
     fun refresh() { if (state.value.page == CameraPage.PHOTOS) scanCamera(false) }
+
+    fun loadPhotos(options: PhotoLoadOptions) {
+        val current = state.value
+        if (current.progress.running || current.deletion.running || current.switchingPage || current.stoppingScan) return
+        mutableState.update { it.copy(photoLoad = options, photoLoadConfigured = true, photosCurrent = false, scanPaused = false) }
+        if (current.page != CameraPage.PHOTOS) selectPage(CameraPage.PHOTOS)
+        else {
+            mutableState.update { it.copy(switchingPage = true) }
+            scope.launch {
+                try { cancelPhotoScan() }
+                finally { mutableState.update { it.copy(switchingPage = false) } }
+                scanCamera(false)
+            }
+        }
+    }
+
+    /** Keep published matches, wait for the active camera transaction to finish, then release the scan gate. */
+    fun pausePhotoScan() {
+        if (!state.value.scanning || state.value.stoppingScan || state.value.switchingPage) return
+        val previous = scanJob
+        val generation = ++scanGeneration
+        mutableState.update { it.copy(stoppingScan = true) }
+        scope.launch {
+            previous?.cancelAndJoin()
+            if (generation == scanGeneration) {
+                scanJob = null
+                mutableState.update { it.copy(scanning = false, stoppingScan = false, scanPaused = true, photosCurrent = false) }
+            }
+        }
+    }
 
     private fun scanCamera(preserveSelection: Boolean) {
         val source = transport ?: return
         if (state.value.page != CameraPage.PHOTOS || state.value.busy || !source.attached) return
         scanJob?.cancel()
         val generation = ++scanGeneration
+        val filter = state.value.photoLoad.resolve()
         fun currentScan() = generation == scanGeneration && source === transport &&
             state.value.page == CameraPage.PHOTOS && !state.value.switchingPage
         thumbnailCache.evictAll()
-        mutableState.update { it.copy(scanning = true, photosCurrent = false, examined = 0, photos = emptyList(),
+        mutableState.update { it.copy(scanning = true, scanPaused = false, stoppingScan = false, photosCurrent = false, examined = 0, photos = emptyList(),
             selected = if (preserveSelection) it.selected else emptySet(),
             downloaded = if (preserveSelection) it.downloaded else emptySet(), error = null) }
         scanJob = scope.launch {
             try {
-                source.scan(onBatch = { batch ->
+                source.scan(filter, onBatch = { batch ->
                     if (currentScan()) mutableState.update { old ->
-                        if (!currentScan()) old else old.copy(photos = (old.photos + batch).sortedWith(compareByDescending<CameraPhoto> { it.sortTime }.thenBy { it.name }))
+                        if (!currentScan()) old else old.copy(photos = (old.photos + batch.filter(filter::matches)).sortedWith(compareByDescending<CameraPhoto> { it.sortTime }.thenBy { it.name }))
                     }
                 }, onExamined = { count -> if (currentScan()) mutableState.update { it.copy(examined = count) } })
                 if (!currentScan()) return@launch
@@ -408,7 +444,7 @@ class AppController(context: Context) {
         scanGeneration++; scanJob?.cancel()
         thumbnailCache.evictAll()
         previewCache.evictAll()
-        mutableState.update { it.copy(cameraName = null, photosCurrent = false, remotePaused = false, scanning = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet()) }
+        mutableState.update { it.copy(cameraName = null, photosCurrent = false, remotePaused = false, scanning = false, scanPaused = false, stoppingScan = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet()) }
         cleanupJob = scope.launch { previous?.close() }
     }
 
@@ -428,7 +464,7 @@ class AppController(context: Context) {
         transport = null
         scanGeneration++; scanJob?.cancel()
         remoteJob?.cancel(); remoteSession = null
-        mutableState.update { it.copy(cameraName = null, photosCurrent = false, remote = RemoteUiState(), remotePaused = false, remoteCapabilities = RemoteCapabilities(), scanning = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet(),
+        mutableState.update { it.copy(cameraName = null, photosCurrent = false, remote = RemoteUiState(), remotePaused = false, remoteCapabilities = RemoteCapabilities(), scanning = false, scanPaused = false, stoppingScan = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet(),
             supportsDeletion = false, error = message) }
         cleanupJob = scope.launch { previous.close() }
     }

@@ -19,6 +19,8 @@ interface CameraTransport {
     val connectionLabel: String get() = "USB"
     val deletionUnavailableReason: String get() = "当前相机连接未声明支持删除"
     suspend fun scan(onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit)
+    suspend fun scan(filter: PhotoScanFilter, onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) =
+        scan({ batch -> batch.filter(filter::matches).takeIf { it.isNotEmpty() }?.let(onBatch) }, onExamined)
     suspend fun thumbnail(photo: CameraPhoto): ByteArray?
     suspend fun copyOriginal(photo: CameraPhoto, destination: OriginalDestination, progress: (Long) -> Unit)
     suspend fun deleteOriginal(photo: CameraPhoto) { error("当前连接不支持删除相机文件") }

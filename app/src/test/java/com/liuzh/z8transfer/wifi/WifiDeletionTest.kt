@@ -81,6 +81,28 @@ class WifiDeletionTest {
     private fun photo(source: WifiPtpTransport) = CameraPhoto(source.sessionId, "identity", 1, "card:1000", "CF", 77,
         "DCIM/100", "A.JPG", 100, 0, 0, PhotoKind.JPEG, parentHandle = 42)
 
+    @Test fun dateFilteredScanSkipsUnmatchedSizeQueriesAndDoesNotStopAtAnOlderFile() = runTest {
+        val card = le(26).putShort(3).putShort(2).putShort(0).putLong(1000).putLong(500).putInt(50).array() + string("CF") + string("card")
+        fun info(name: String, date: String, size: Int = 100) =
+            le(52).putInt(1).putShort(0x3801).putShort(0).putInt(size)
+                .putShort(0).putInt(0).putInt(0).putInt(0).putInt(0).putInt(0).putInt(0).putInt(-1).putShort(0).putInt(0).putInt(0).array() +
+                string(name) + string(date) + string(date)
+        val stores = le(8).putInt(1).putInt(1).array()
+        val handles = le(16).putInt(3).putInt(77).putInt(78).putInt(79).array()
+        val replies = data(1, stores) + data(2, card) + data(3, handles) +
+            data(4, info("LAST.JPG", "20261205T120000")) + data(5, info("OLD.JPG", "20261204T120000", -1)) +
+            data(6, info("FIRST.JPG", "20261205T100000"))
+        wireFixture(replies, setOf(0x9803)).use { f ->
+            val day = java.time.LocalDate.of(2026,12,5)
+            val filter = PhotoLoadOptions(PhotoLoadPeriod.CUSTOM, firstDay = day, lastDay = day).resolve()
+            val files = mutableListOf<CameraPhoto>()
+            f.source.scan(filter, { files += it }, {})
+            assertEquals(listOf("LAST.JPG", "FIRST.JPG"), files.map { it.name })
+            assertEquals(listOf(79,78,77), f.commands().filter { it.first == 0x1008 }.map { it.second.single() })
+            assertTrue(f.commands().none { it.first in setOf(0x9803,0x1009,0x100a) })
+        }
+    }
+
     @Test fun wifiParameterControlUsesDataOutAndReadbackWithoutFileCommands() = runTest {
         fun iso(value: Long) = com.liuzh.z8transfer.core.propertyBytes(0x500f,4,value,listOf(100,200))
         wireFixture(data(1,iso(100)) + data(2,iso(100)) + response(3) + data(4,iso(200)),

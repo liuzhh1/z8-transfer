@@ -10,6 +10,7 @@ import com.liuzh.z8transfer.core.CameraTransport
 import com.liuzh.z8transfer.core.ConnectionAttempt
 import com.liuzh.z8transfer.core.OriginalDestination
 import com.liuzh.z8transfer.core.PhotoKind
+import com.liuzh.z8transfer.core.PhotoScanFilter
 import com.liuzh.z8transfer.core.stableHash
 import com.liuzh.z8transfer.core.sameObject
 import com.liuzh.z8transfer.core.UNKNOWN_FILE_SIZE
@@ -46,7 +47,9 @@ class UsbMtpTransport private constructor(
     private val gate = Mutex()
     override val attached: Boolean get() = isAttached.get() && !closed.get()
 
-    override suspend fun scan(onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) =
+    override suspend fun scan(onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = scan(PhotoScanFilter(), onBatch, onExamined)
+
+    override suspend fun scan(filter: PhotoScanFilter, onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) =
         withContext(Dispatchers.IO) {
             gate.withLock {
                 requireAttached()
@@ -54,6 +57,7 @@ class UsbMtpTransport private constructor(
                 var examined = 0
                 val batch = mutableListOf<CameraPhoto>()
                 for (storageId in storageIds) {
+                    if (!filter.acceptsStorage(storageId)) continue
                     val storage = mtp.getStorageInfo(storageId)
                         ?: throw IOException("无法读取存储卡信息：${storageId.toUInt().toString(16)}")
                     val label = storage.description.ifBlank { "存储卡" }
@@ -71,7 +75,7 @@ class UsbMtpTransport private constructor(
                         val (parent, folder) = pending.removeFirst()
                         val handles = mtp.getObjectHandles(storageId, 0, parent)
                             ?: throw IOException("无法读取 $label/$folder，请重连后刷新")
-                        for (handle in handles) {
+                        for (handle in filter.handles(handles)) {
                             currentCoroutineContext().ensureActive()
                             requireAttached()
                             if (!seen.add(handle)) continue
@@ -83,7 +87,7 @@ class UsbMtpTransport private constructor(
                                 pending.add(handle to nested)
                             } else {
                                 val kind = PhotoKind.fromName(info.name)
-                                if (kind != null) {
+                                if (kind != null && filter.matches(info.name, info.dateCreated, info.dateModified)) {
                                     batch += CameraPhoto(
                                         sessionId, cameraIdentity, storageId, storageIdentity,
                                         label, handle, folder, info.name, if (info.compressedSizeLong == 0xffffffffL) UNKNOWN_FILE_SIZE else info.compressedSizeLong,

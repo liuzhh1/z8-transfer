@@ -99,7 +99,7 @@ fun Z8Screen(controller: AppController, onConnect: () -> Unit, onDownload: (Bool
         onMarkSelected = controller::markSelected, onRawJpegModeChange = controller::setRawJpegMode, onFtp = onFtp,
         onReconnect = controller::reconnect, ftpActive = ftpActive, onCancelConnection = controller::cancelConnection,
         onProfileConnect = onProfileConnect, onForgetProfile = controller::forgetWifiProfile,
-        cachedThumbnail = controller::cachedThumbnail)
+        cachedThumbnail = controller::cachedThumbnail, onLoadPhotos = controller::loadPhotos, onPauseScan = controller::pausePhotoScan)
 }
 
 @Composable
@@ -125,6 +125,7 @@ internal fun TransferContent(
     onCancelConnection: () -> Unit = {},
     onProfileConnect: ((WifiProfile) -> Unit)? = null, onForgetProfile: () -> Unit = {},
     cachedThumbnail: (CameraPhoto) -> Bitmap? = { null },
+    onLoadPhotos: ((PhotoLoadOptions) -> Unit)? = null, onPauseScan: (() -> Unit)? = null,
 ) {
     var category by rememberSaveable { mutableStateOf("全部") }
     var card by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -144,11 +145,19 @@ internal fun TransferContent(
     }
     var wifi by remember { mutableStateOf(false) }
     var usbExpanded by rememberSaveable { mutableStateOf(false) }
-    fun navigate(page: CameraPage) {
-        onPageChange(page)
-        if (page != CameraPage.HOME && !state.connected && !state.connecting && !ftpActive && onProfileConnect != null) {
+    var loadDialog by remember { mutableStateOf(false) }
+    fun connectForFeature() {
+        if (!state.connected && !state.connecting && !ftpActive && onProfileConnect != null) {
             state.savedWifiProfile?.let(onProfileConnect) ?: run { wifi = true }
         }
+    }
+    fun navigate(page: CameraPage) {
+        if (page == CameraPage.PHOTOS && state.page != CameraPage.PHOTOS && onLoadPhotos != null) {
+            loadDialog = true
+            return
+        }
+        onPageChange(page)
+        if (page != CameraPage.HOME) connectForFeature()
     }
     fun connectPreferred() {
         if (onProfileConnect == null) onConnect()
@@ -307,6 +316,9 @@ internal fun TransferContent(
                             "实验连接；若发送失败，请拔线重连并切回系统 MTP", fontSize = 10.sp, color = Muted)
                     }
                     if (state.connected && state.page == CameraPage.PHOTOS) {
+                        if (onLoadPhotos != null) TextButton(onClick = { loadDialog = true },
+                            enabled = !state.switchingPage && !state.stoppingScan && !state.progress.running && !state.deletion.running,
+                            modifier = Modifier.testTag("photo-load-options")) { Text("加载范围 · ${state.photoLoad.label}", fontSize = 12.sp) }
                         Row(Modifier.fillMaxWidth().padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("相机文件", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Text("${visible.size}/${state.photos.size}", color = Muted, fontSize = 11.sp)
@@ -336,7 +348,16 @@ internal fun TransferContent(
                         }) { Text("重置卡片、日期和搜索筛选", fontSize = 11.sp) }
                         if (state.scanning) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
-                            Text("读取列表中 · ${state.examined} 个项目", fontSize = 11.sp, color = Muted)
+                            Text("已检查 ${state.examined} 项 · 已找到 ${state.photos.size} 个文件", fontSize = 11.sp, color = Muted)
+                            if (onPauseScan != null) TextButton(onClick = onPauseScan, enabled = !state.stoppingScan,
+                                modifier = Modifier.testTag("pause-photo-load")) {
+                                Text(if (state.stoppingScan) "正在结束当前读取…" else "使用已加载文件（${state.photos.size}）", fontSize = 12.sp)
+                            }
+                        } else if (state.scanPaused) {
+                            Text("已停止继续加载 · 当前 ${state.photos.size} 个文件可选择下载", fontSize = 11.sp, color = Muted)
+                        }
+                        if (state.scanPaused || state.photoLoadConfigured && state.photoLoad != PhotoLoadOptions()) {
+                            Text("下载与 RAW/JPEG 配对仅使用当前已加载的文件。", fontSize = 10.sp, color = Muted)
                         }
                     }
                 }
@@ -385,6 +406,8 @@ internal fun TransferContent(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(if (state.scanning) "正在读取相机文件…" else "没有符合条件的文件", color = Muted)
                             if (!state.scanning) TextButton(onClick = {
+                                if (onLoadPhotos != null && state.photoLoad != PhotoLoadOptions() &&
+                                    category == "全部" && card == null && day == "所有日期" && query.isBlank()) onLoadPhotos(PhotoLoadOptions())
                                 category = "全部"; card = null; day = "所有日期"; query = ""
                             }) { Text("查看全部文件") }
                         }
@@ -458,6 +481,15 @@ internal fun TransferContent(
             }
         }
     }
+    if (loadDialog && onLoadPhotos != null) PhotoLoadDialog(
+        if (state.photoLoadConfigured) state.photoLoad else PhotoLoadOptions(period = PhotoLoadPeriod.TODAY), cards,
+        !state.switchingPage && !state.stoppingScan && !state.progress.running && !state.deletion.running,
+        onApply = { options ->
+            loadDialog = false
+            category = "全部"; card = null; day = "所有日期"; query = ""
+            onLoadPhotos(options)
+            connectForFeature()
+        }, onDismiss = { loadDialog = false })
     if (wifi) WifiConnectionDialog(!state.busy, state.savedWifiProfile?.endpoint ?: wifiEndpoint, onWifiSettings,
         onConnect = { endpoint -> wifi = false; onWifiConnect(endpoint) }, onDismiss = { wifi = false }, initialProfile = state.savedWifiProfile, onForget = onForgetProfile,
         onProfileConnect = onProfileConnect?.let { connect -> { profile -> wifi = false; connect(profile) } })

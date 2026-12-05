@@ -45,13 +45,16 @@ class WifiPtpTransport private constructor(
             gate.withLock { checkLive(); protocol.command(op, args) }
         } } else null
 
-    override suspend fun scan(onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = withContext(Dispatchers.IO) {
+    override suspend fun scan(onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = scan(PhotoScanFilter(), onBatch, onExamined)
+
+    override suspend fun scan(filter: PhotoScanFilter, onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = withContext(Dispatchers.IO) {
         gate.withLock {
             checkLive()
             val stores = PtpData(protocol.command(0x1004).requireOk().data).array32()
             var examined = 0
             val batch = mutableListOf<CameraPhoto>()
             for (storage in stores) {
+                if (!filter.acceptsStorage(storage)) continue
                 val p = PtpData(protocol.command(0x1005, intArrayOf(storage)).requireOk().data)
                 p.u16(); p.u16(); p.u16()
                 val capacity = p.u64(); p.u64(); p.u32()
@@ -64,14 +67,14 @@ class WifiPtpTransport private constructor(
                     currentCoroutineContext().ensureActive(); checkLive()
                     val (parent, folder) = directories.removeFirst()
                     val handles = PtpData(protocol.command(0x1007, intArrayOf(storage, 0, parent)).requireOk().data).array32()
-                    for (handle in handles) {
+                    for (handle in filter.handles(handles)) {
                         currentCoroutineContext().ensureActive(); checkLive()
                         if (handle == 0 || handle == -1 || !seen.add(handle)) continue
                         val info = objectInfo(handle)
                         check(info.storage == storage) { "相机返回了其他存储卡的文件，请重连" }
                         examined++
                         if (info.isDirectory) directories.add(handle to listOf(folder, info.name).filter(String::isNotEmpty).joinToString("/"))
-                        else batch += CameraPhoto(sessionId, identity, storage, "$volume:$capacity", label, handle,
+                        else if (filter.matches(info.name, info.created, info.modified)) batch += CameraPhoto(sessionId, identity, storage, "$volume:$capacity", label, handle,
                             folder, info.name, objectSize(handle, info.rawSize), info.created, info.modified,
                             PhotoKind.fromName(info.name)!!, info.thumbnail, info.rawSize, info.parent)
                         if (examined % 32 == 0) {

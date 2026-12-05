@@ -42,13 +42,16 @@ class UsbPtpTransport private constructor(
             gate.withLock { checkLive(); protocol.command(op, args) }
         } } else null
 
-    override suspend fun scan(onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = withContext(Dispatchers.IO) {
+    override suspend fun scan(onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = scan(PhotoScanFilter(), onBatch, onExamined)
+
+    override suspend fun scan(filter: PhotoScanFilter, onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = withContext(Dispatchers.IO) {
         gate.withLock {
             checkLive()
             val stores = PtpData(protocol.command(0x1004).requireOk().data).array32()
             var count = 0
             val batch = mutableListOf<CameraPhoto>()
             for (id in stores) {
+                if (!filter.acceptsStorage(id)) continue
                 val p = PtpData(protocol.command(0x1005, intArrayOf(id)).requireOk().data)
                 p.u16(); p.u16(); p.u16()
                 val capacity = p.u64(); p.u64(); p.u32()
@@ -61,13 +64,13 @@ class UsbPtpTransport private constructor(
                     currentCoroutineContext().ensureActive(); checkLive()
                     val (parent, folder) = directories.removeFirst()
                     val handles = PtpData(protocol.command(0x1007, intArrayOf(id, 0, parent)).requireOk().data).array32()
-                    for (handle in handles) {
+                    for (handle in filter.handles(handles)) {
                         currentCoroutineContext().ensureActive(); checkLive()
                         if (!seen.add(handle)) continue
                         val item = objectInfo(handle)
                         count++
                         if (item.isDirectory) directories.add(handle to listOf(folder, item.name).filter { it.isNotEmpty() }.joinToString("/"))
-                        else {
+                        else if (filter.matches(item.name, item.created, item.modified)) {
                             val size = objectSize(handle, item.rawSize)
                             batch += CameraPhoto(sessionId, identity, id, "$volume:$capacity", label, handle,
                                 folder, item.name, size, item.created, item.modified, PhotoKind.fromName(item.name)!!,

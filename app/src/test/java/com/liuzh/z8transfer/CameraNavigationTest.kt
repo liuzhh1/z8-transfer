@@ -187,6 +187,7 @@ class CameraNavigationTest {
         private val wire = Mutex()
         val scans = AtomicInteger(); val cancelledScans = AtomicInteger(); val starts = AtomicInteger(); val captures = AtomicInteger()
         var slowScan = false
+        var publishBeforeWait = false
         var failScan = false
         @Volatile var scanning = false
         var files = listOf(photo(1))
@@ -220,7 +221,10 @@ class CameraNavigationTest {
             scans.incrementAndGet(); scanning = true
             try {
                 if (failScan) error("card scan unavailable")
-                if (slowScan) awaitCancellation()
+                if (slowScan) {
+                    if (publishBeforeWait) { onBatch(files); onExamined(files.size) }
+                    awaitCancellation()
+                }
                 onBatch(files); onExamined(files.size)
             } finally {
                 scanning = false
@@ -256,6 +260,46 @@ class CameraNavigationTest {
         controller.selectPage(CameraPage.PHOTOS)
         await { it.photosCurrent }
         assertEquals(1,source.scans.get()); assertEquals(1,controller.state.value.photos.size)
+    }
+
+    @Test fun dateAndFormatAreAppliedDuringLoadingAndCanBeChanged() = runBlocking {
+        val time = java.time.LocalDate.now().atTime(12,0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val jpeg = Source.photo(1).copy(takenAt = time)
+        val raw = Source.photo(2).copy(takenAt = time, name = "DSC_2.NEF", kind = PhotoKind.RAW)
+        val old = Source.photo(3).copy(takenAt = time - 48 * 60 * 60 * 1000L)
+        source.files = listOf(jpeg, raw, old)
+        connect(); await { it.connected }
+        controller.loadPhotos(PhotoLoadOptions(PhotoLoadPeriod.TODAY, PhotoLoadKind.JPEG))
+        await { it.photosCurrent }
+        assertEquals(listOf(jpeg), controller.state.value.photos)
+        controller.loadPhotos(PhotoLoadOptions(PhotoLoadPeriod.TODAY, PhotoLoadKind.RAW))
+        await { it.photosCurrent }
+        assertEquals(listOf(raw), controller.state.value.photos)
+        controller.loadPhotos(PhotoLoadOptions())
+        await { it.photosCurrent }
+        assertEquals(3, controller.state.value.photos.size)
+        assertEquals(3, source.scans.get())
+    }
+
+    @Test fun publishedFilesCanBeDownloadedWithoutWaitingForTheRestOfTheScan() = runBlocking {
+        source.slowScan = true; source.publishBeforeWait = true
+        connect(); await { it.connected && it.storageReady }
+        controller.loadPhotos(PhotoLoadOptions())
+        await { it.scanning && it.photos.isNotEmpty() }
+        assertTrue(source.scanning)
+        controller.pausePhotoScan()
+        await { it.scanPaused && !it.busy }
+        assertFalse(source.scanning)
+        assertFalse(controller.state.value.photosCurrent)
+        assertEquals(listOf(Source.photo(1)), controller.state.value.photos)
+        controller.selectVisible(controller.state.value.photos)
+        assertTrue(controller.queueDownload())
+        val queued = controller.javaClass.getDeclaredField("queued").apply { isAccessible = true }.get(controller) as List<*>
+        assertEquals(listOf(Source.photo(1)), queued)
+        controller.failToStart("test cleanup")
+        source.slowScan = false
+        controller.refresh(); await { it.photosCurrent }
+        assertFalse(controller.state.value.scanPaused)
     }
     @Test fun remoteStartsAndShootsWithNoPhotoEnumeration() = runBlocking {
         connect(); await { it.connected }; controller.openRemote()
