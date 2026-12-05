@@ -117,12 +117,14 @@
     {
       "version": "v0.15.0",
       "title": "Z8 Transfer v0.15.0 · 照片浏览与相机式遥控",
-      "source_commit": "2ea4e2350f5c8802728140bfa4ea76df6958b77e",
+      "source_commit": "20d1f321dd5d4bea87603b2a944b6c15a1ae1f79",
       "apk_name": "Z8Transfer-v0.15.0.apk",
       "size_bytes": 29197313,
       "sha256": "a9efcae4cef939ad4a2a0144259e941d7fbfb30a7dc0403fcbcf041181110b6f",
       "notes": "v0.15.0.md",
-      "github_release_status": "pending"
+      "github_release_status": "published",
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.0",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.0/Z8Transfer-v0.15.0.apk"
     }
   ]
 }
