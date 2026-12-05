@@ -27,7 +27,7 @@ class MonitorLayoutTest {
         compose.onNodeWithContentDescription("相机实时取景").assertIsDisplayed()
         compose.onNodeWithTag("remote-shutter").assertIsDisplayed()
         assertTrue(compose.onNodeWithTag("live-view-frame").fetchSemanticsNode().boundsInRoot.height > 80)
-        compose.onNodeWithTag("remote-parameters").performScrollTo().performClick()
+        compose.onNodeWithTag("remote-parameters").assertIsDisplayed().performClick()
         compose.onNodeWithTag("shooting-parameters-panel").assertIsDisplayed()
         compose.onNodeWithContentDescription("相机实时取景").assertIsDisplayed()
         compose.onNodeWithTag("remote-shutter").assertIsDisplayed()
