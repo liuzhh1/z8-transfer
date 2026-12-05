@@ -7,6 +7,18 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -102,6 +114,7 @@ fun Z8Screen(controller: AppController, onConnect: () -> Unit, onDownload: (Bool
         cachedThumbnail = controller::cachedThumbnail, onLoadPhotos = controller::loadPhotos, onPauseScan = controller::pausePhotoScan)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TransferContent(
     state: AppState, onConnect: () -> Unit, onDisconnect: () -> Unit, onRefresh: () -> Unit,
@@ -199,7 +212,9 @@ internal fun TransferContent(
             state.photos.filter { (it.key in keys) != (it.key in state.selected) }.forEach(onToggle)
         }
     }
-    val immersive = state.connected && collapsed || viewing != null || state.remote.open
+    // One transition coordinates every chrome element. Keep the grid instance and its scroll state.
+    val chrome = updateTransition(collapsed, label = "photo-chrome")
+    val immersive = state.connected && chrome.currentState && chrome.targetState || viewing != null || state.remote.open
     LaunchedEffect(immersive) { onImmersiveChange(immersive) }
     DisposableEffect(Unit) { onDispose { onImmersiveChange(false) } }
     LaunchedEffect(state.cameraName) {
@@ -246,13 +261,39 @@ internal fun TransferContent(
         }
     }
     val hasDock = state.page == CameraPage.PHOTOS && (selected.isNotEmpty() || state.progress.running || state.deletion.running)
-    BoxWithConstraints(Modifier.fillMaxSize().background(Paper).then(if (!collapsed) Modifier.safeDrawingPadding() else Modifier)) {
-        val toolbarHeight = maxHeight * .62f
+    BoxWithConstraints(Modifier.fillMaxSize().background(Paper).imePadding()) {
+        val density = LocalDensity.current
+        val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+        // Visibility-independent insets prevent a second relayout when Android hides the bars.
+        val safe = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
+        val cutout = WindowInsets.displayCutout
+        val expandedTop = with(density) { safe.getTop(this).toDp() }
+        val expandedBottom = with(density) { (safe.getBottom(this) - WindowInsets.ime.getBottom(this)).coerceAtLeast(0).toDp() }
+        val expandedLeft = with(density) { safe.getLeft(this,direction).toDp() }
+        val expandedRight = with(density) { safe.getRight(this,direction).toDp() }
+        val cutoutTop = with(density) { cutout.getTop(this).toDp() }
+        val cutoutLeft = with(density) { cutout.getLeft(this,direction).toDp() }
+        val cutoutRight = with(density) { cutout.getRight(this,direction).toDp() }
+        val topInset by chrome.animateDp({ tween(280,easing=FastOutSlowInEasing) }, label="top-inset") { if (it) 0.dp else expandedTop }
+        val bottomInset by chrome.animateDp({ tween(280,easing=FastOutSlowInEasing) }, label="bottom-inset") { if (it) 0.dp else expandedBottom }
+        val leftInset by chrome.animateDp({ tween(280,easing=FastOutSlowInEasing) }, label="left-inset") { if (it) cutoutLeft else expandedLeft }
+        val rightInset by chrome.animateDp({ tween(280,easing=FastOutSlowInEasing) }, label="right-inset") { if (it) cutoutRight else expandedRight }
+        val gridTop by chrome.animateDp({ tween(280,easing=FastOutSlowInEasing) },label="grid-top") { if (it) 48.dp+cutoutTop else 2.dp }
+        val dockBottom by chrome.animateDp({ tween(280,easing=FastOutSlowInEasing) },label="dock-bottom") { if (it) 0.dp else 76.dp+expandedBottom }
+        val restoreTop by chrome.animateDp({ tween(280,easing=FastOutSlowInEasing) },label="restore-top") { if (it) cutoutTop+8.dp else expandedTop+8.dp }
+        val toolbarHeight = (maxHeight-expandedTop-expandedBottom).coerceAtLeast(0.dp) * .62f
         if (state.remote.open) RemoteCameraContent(state.remote, state.remoteCapabilities, onRemoteAction,
             onClose = { navigate(CameraPage.HOME) }, onBrowsePhotos = { navigate(CameraPage.PHOTOS) }, onStop = onCloseRemote)
         else {
-            Column(Modifier.fillMaxSize()) {
-                if (!collapsed) Column(Modifier.fillMaxWidth().heightIn(max = toolbarHeight)
+            Column(Modifier.fillMaxSize().absolutePadding(left=leftInset,top=topInset,right=rightInset,bottom=bottomInset)) {
+                chrome.AnimatedVisibility(visible = { !it },
+                    enter = expandVertically(expandFrom=Alignment.Top,animationSpec=tween(280,easing=FastOutSlowInEasing)) +
+                        slideInVertically(tween(280,easing=FastOutSlowInEasing)) { -it } + fadeIn(tween(220)),
+                    exit = shrinkVertically(shrinkTowards=Alignment.Top,animationSpec=tween(280,easing=FastOutSlowInEasing)) +
+                        slideOutVertically(tween(280,easing=FastOutSlowInEasing)) { -it } + fadeOut(tween(280,easing=LinearEasing)),
+                    modifier = Modifier.testTag("browser-toolbar-transition")) {
+                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().heightIn(max = toolbarHeight)
                     .verticalScroll(toolbarScroll).padding(horizontal = 18.dp).testTag("browser-tools")) {
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (state.page == CameraPage.HOME) "Z8 Transfer" else state.page.label,
@@ -361,9 +402,11 @@ internal fun TransferContent(
                         }
                     }
                 }
-                if (state.error != null && !collapsed) ErrorNotice(state.error, onDismissError)
-                if (ftpActive && !collapsed) TextButton(onClick = { onFtp?.invoke() }, modifier = Modifier.fillMaxWidth()) {
+                if (state.error != null) ErrorNotice(state.error, onDismissError)
+                if (ftpActive) TextButton(onClick = { onFtp?.invoke() }, modifier = Modifier.fillMaxWidth()) {
                     Text("FTP 收片正在运行 · 查看收片状态")
+                }
+                }
                 }
                 if (!state.connected && state.canReconnect && !state.connecting) {
                     OutlinedButton(onClick = onReconnect, enabled = !state.busy && !ftpActive,
@@ -418,11 +461,11 @@ internal fun TransferContent(
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                         contentPadding = PaddingValues(start = 4.dp, end = 4.dp,
-                            top = if (collapsed) 48.dp else 2.dp,
+                            top = gridTop,
                             bottom = if (hasDock && !state.progress.running && !state.deletion.running) 230.dp else if (hasDock) 144.dp else 16.dp)) {
                         items(visible, key = { it.key }) { file ->
                             FileTile(file, file.key in state.selected, file.key in state.downloaded, state.busy,
-                                state.scanning || state.progress.running || state.deletion.running || grid.isScrollInProgress, thumbnail,
+                                state.scanning || state.progress.running || state.deletion.running || grid.isScrollInProgress || chrome.isRunning, thumbnail,
                                 onSelect = { onToggle(file) }, onPreview = { viewing = visible to visible.indexOf(file) },
                                 compact = columns >= 4, marked = file.importKey in state.marked, cachedThumbnail = cachedThumbnail)
                         }
@@ -431,15 +474,24 @@ internal fun TransferContent(
                         GridPageHandle(grid, visible.size, columns)
                     }
                 }
-                if (!collapsed) AppNavigation(state.page, !state.switchingPage && !state.progress.running && !state.deletion.running, ::navigate, onFtp)
+                chrome.AnimatedVisibility(visible = { !it },
+                    enter = expandVertically(expandFrom=Alignment.Bottom,animationSpec=tween(280,easing=FastOutSlowInEasing)) +
+                        slideInVertically(tween(280,easing=FastOutSlowInEasing)) { it } + fadeIn(tween(220)),
+                    exit = shrinkVertically(shrinkTowards=Alignment.Bottom,animationSpec=tween(280,easing=FastOutSlowInEasing)) +
+                        slideOutVertically(tween(280,easing=FastOutSlowInEasing)) { it } + fadeOut(tween(280,easing=LinearEasing))) {
+                    AppNavigation(state.page, !state.switchingPage && !state.progress.running && !state.deletion.running, ::navigate, onFtp)
+                }
             }
-            if (collapsed) Surface(color = Ink.copy(alpha = 0.88f), shape = RoundedCornerShape(30.dp),
-                modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp)) {
+            chrome.AnimatedVisibility(visible = { it }, enter = fadeIn(tween(160,120)), exit = fadeOut(tween(100)),
+                modifier = Modifier.align(Alignment.TopEnd)) {
+            Surface(color = Ink.copy(alpha = 0.88f), shape = RoundedCornerShape(30.dp),
+                modifier = Modifier.padding(top=restoreTop,end=cutoutRight+8.dp)) {
                 TextButton(onClick = { collapsed = false }) { Text("展开工具栏", color = Color.White, fontSize = 11.sp) }
             }
+            }
             if (hasDock) Surface(color = Paper, shadowElevation = 8.dp, shape = RoundedCornerShape(19.dp),
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = if (collapsed) 0.dp else 76.dp)
-                    .navigationBarsPadding().padding(10.dp).testTag("selection-dock")) {
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom=dockBottom)
+                    .padding(start=cutoutLeft,end=cutoutRight).padding(10.dp).testTag("selection-dock")) {
                 Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp)) {
                     when {
                         state.deletion.running -> {
