@@ -1,6 +1,6 @@
 # 版本更新与测试安装包记录
 
-本页集中保存各版本更新、源码、验证记录及原始测试包 SHA-256。当前开发版本为 **v0.15.1**。
+本页集中保存各版本更新、源码、验证记录及原始测试包 SHA-256。当前开发版本为 **v0.15.2**。
 
 [项目首页](../../README.md) · [完整版本历史](../../CHANGELOG.md) · [页面与功能说明](../FEATURE_GUIDE.md) · [全部海报](../posters/README.md)
 
@@ -17,6 +17,7 @@ v0.15.1 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/re
 | 版本 | 主要更新 | 详细记录 | 对应源码 |
 | --- | --- | --- | --- |
 | v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
+| v0.15.2 | 工具栏与照片网格平滑过渡、保持浏览位置 | [更新与验证](v0.15.2.md) | [开发分支](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.15.2-smooth-toolbar) |
 | v0.15.1 | 参数遮挡与长文本修复、固定确认、展开设置和对焦说明 | [更新与验证](v0.15.1.md) | [0d88876](https://github.com/liuzhh1/z8-transfer/commit/0d888769699c89395d78d087659fab32da106835) |
 | v0.15.0 | 紧凑照片网格、浮现手柄、相机式遥控与吸附标尺、RGB 监看 | [更新与验证](v0.15.0.md) | [20d1f32](https://github.com/liuzhh1/z8-transfer/commit/20d1f321dd5d4bea87603b2a944b6c15a1ae1f79) |
 | v0.14.0 | 按条件加载照片 | [更新说明与校验](v0.14.0.md) | [165882e](https://github.com/liuzhh1/z8-transfer/commit/165882e1de0b105bb9a3089bf43c48451e6eca50) |
