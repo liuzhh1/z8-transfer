@@ -531,7 +531,7 @@ class ScreenTest {
         compose.onNodeWithTag("parameter-value-200").performClick()
         compose.waitForIdle()
         assertEquals(RemoteAction.ReadParameters,actions.last())
-        compose.onNodeWithTag("parameter-apply").performScrollTo().performClick()
+        compose.onNodeWithTag("parameter-apply").performClick()
         assertEquals(RemoteAction.SetParameter(ShootingSetting.ISO,200),actions.last())
         // The editor stays open, with separate draft and camera-confirmed values.
         compose.onNodeWithTag("parameter-confirmed-value").assertTextContains("100",substring=true)
@@ -585,7 +585,7 @@ class ScreenTest {
         compose.onNodeWithTag("parameter-group-VIDEO").performScrollTo().performClick()
         assertEquals(RemoteAction.ReadParameterGroup(ShootingGroup.VIDEO),actions.last())
         compose.onNodeWithTag("remote-shutter").assertIsNotEnabled()
-        compose.onNodeWithText("视频设置需先",substring=true).assertIsDisplayed()
+        compose.onNodeWithText("视频设置需先",substring=true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("parameter-group-COMMON").performScrollTo().performClick()
         compose.onNodeWithTag("remote-shutter").assertIsEnabled()
     }
@@ -602,9 +602,9 @@ class ScreenTest {
         compose.onNodeWithTag("parameter-COLOR_TEMPERATURE").performClick()
         compose.onNodeWithText("输入数值").performClick()
         compose.onNodeWithTag("parameter-range-input").performTextReplacement("10001")
-        compose.onNodeWithTag("parameter-range-apply").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("parameter-range-apply").assertIsNotEnabled()
         compose.onNodeWithTag("parameter-range-input").performScrollTo().performTextReplacement("7601")
-        compose.onNodeWithTag("parameter-range-apply").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("parameter-range-apply").assertIsEnabled().performClick()
         assertEquals(RemoteAction.SetParameter(ShootingSetting.COLOR_TEMPERATURE,7601),actions.last())
     }
     @Test fun stringSizePickerAndCoverageReportRemainReviewable() {

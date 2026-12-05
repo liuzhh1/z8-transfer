@@ -53,6 +53,9 @@ class NikonRemoteCamera(private val operations: Set<Int>, private val properties
         return buildString {
             append("本版接入 ${ShootingSetting.entries.size} 项设置/状态；机身声明其中 ${ShootingSetting.entries.count { it.codes.any(known::contains) }} 项。")
             append("发现 ${known.size} 个相机属性，未列出的属性不写入。\n")
+            append("AF 驱动 0x90c1：${if (0x90c1 in operations) "当前连接已声明" else "当前连接未声明"}。\n")
+            append("对焦区域移动 0x9205：${if (0x9205 in operations) "当前连接已声明，App 尚未适配坐标与执行" else "当前连接未声明，不能据此判断机身所有连接均不支持"}。\n")
+            append("AF-ON 触发一次机身 AF，沿用机身 AF 区域与主体识别；不保证持续 AF-C 跟踪。蓝牙控制尚未接入本 App。\n")
             ShootingGroup.entries.forEach { group ->
                 val items = ShootingSetting.entries.filter { it.group == group && it.codes.any(known::contains) }
                 append(group.title + "：" + items.joinToString("、") { it.title } + "\n")
@@ -129,7 +132,7 @@ class NikonRemoteCamera(private val operations: Set<Int>, private val properties
     override suspend fun focus() = gate.withLock { autofocus() }
 
     private suspend fun parameter(setting: ShootingSetting): ShootingParameter {
-        var lastReason = "当前连接未开放此参数"
+        var lastReason = setting.readOnlyNote?.takeUnless { it == "状态信息" }?.let { "本 App 尚未适配此项：$it" } ?: "当前连接的属性列表未声明此设置；不代表机身不支持"
         var readOnly: ShootingParameter? = null
         for (code in setting.codes) {
             if (properties != null && code !in properties && code !in vendorProperties) continue
@@ -246,7 +249,7 @@ class NikonRemoteCamera(private val operations: Set<Int>, private val properties
 fun remoteError(code: Int): String = when (code) {
     0x2019 -> "相机忙，请稍后重试"
     0x2005 -> "当前连接不支持此功能"
-    0x200a -> "相机未开放此参数"
+    0x200a -> "相机在当前连接 / 状态下拒绝读取此属性（0x200a）；不代表机身没有此功能"
     0x201b -> "相机不接受此参数的数据格式，请刷新或重新连接"
     0x201c -> "相机不接受此参数值，请刷新可用选项"
     0x201d -> "相机拒绝了请求参数，请刷新并检查机身模式和镜头"

@@ -100,7 +100,7 @@ data class ShootingParameter(val setting: ShootingSetting, val property: DeviceP
         (options.isNotEmpty() || property.textChoices.isNotEmpty() || manualRange != null)
     val currentLabel: String get() = property?.let { it.currentText ?: label(it.current) } ?: "不可用"
     val explanation: String? get() = reason ?: when {
-        property == null -> "当前连接未开放"
+        property == null -> "当前连接尚未读取到此设置"
         setting.readOnlyNote != null -> setting.readOnlyNote
         !property.writable -> "相机设为只读，请检查 P/A/S/M 模式、镜头和参数锁定"
         !editable -> "相机未提供已适配的可选档位，请在机身调节"

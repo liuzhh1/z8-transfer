@@ -59,6 +59,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
     onBrowsePhotos: (() -> Unit)? = null, onStop: () -> Unit = onClose) {
     var autofocus by rememberSaveable { mutableStateOf(capabilities.autofocus) }
     var showParameters by rememberSaveable { mutableStateOf(false) }
+    var expandedParameters by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<ShootingSetting?>(null) }
     var histogram by rememberSaveable { mutableStateOf(false) }
     var zebra by rememberSaveable { mutableStateOf(false) }
@@ -96,12 +97,14 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
     val quick = if (state.status.parameterGroup == ShootingGroup.COMMON) state.status.parameters else emptyList()
     val canCapture = capabilities.capture && !state.busy && !state.status.captureBlocked &&
         state.status.parameterGroup != ShootingGroup.VIDEO
-    BoxWithConstraints(Modifier.fillMaxSize().background(CameraBlack).safeDrawingPadding().testTag("remote-camera")) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(CameraBlack).imePadding().safeDrawingPadding().testTag("remote-camera")) {
         val landscape = maxWidth > maxHeight && maxWidth >= 600.dp
-        val panelHeight by animateDpAsState((maxHeight * if (selected == null) .40f else .32f)
-            .coerceAtMost(if (selected == null) 330.dp else 270.dp), label = "parameter-panel-height")
+        val reducedPortrait = !landscape && maxHeight < 560.dp
+        val focusSettings = showParameters && (expandedParameters || reducedPortrait)
+        val panelHeight by animateDpAsState((maxHeight * .45f)
+            .coerceAtMost(if (selected == null) 380.dp else 360.dp), label = "parameter-panel-height")
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Z 8", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Spacer(Modifier.width(10.dp))
                 Text(if (state.status.live && now-state.receivedAt < 2500) "● LIVE" else "● 暂停",
@@ -116,7 +119,13 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                 }
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
-                Column(Modifier.weight(1f).fillMaxHeight()) {
+                if (focusSettings) ShootingParametersPanel(state, onAction, selected, { selected = it },
+                    Modifier.weight(1f).fillMaxHeight(), expanded = true,
+                    onToggleExpanded = {
+                        if (!expandedParameters && reducedPortrait) showParameters = false
+                        else expandedParameters = !expandedParameters
+                    }) { selected = null; showParameters = false }
+                else Column(Modifier.weight(1f).fillMaxHeight()) {
                     Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black).testTag("live-view-frame"), contentAlignment = Alignment.Center) {
                         LiveViewMonitor(state.frame, histogram, zebra, peaking, grid, Modifier.fillMaxSize(), rgb, zebraThreshold, edgeThreshold)
                         if (state.frame == null) Text(if (capabilities.liveView) "等待相机实时画面…" else "当前连接不提供实时取景",
@@ -132,7 +141,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                             modifier = Modifier.background(Color.Black.copy(alpha = .8f)).padding(16.dp))
                     }
                     if (!fullscreen) {
-                        Row(Modifier.fillMaxWidth().height(40.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             MonitorChip("直方图", histogram, "monitor-toggle-histogram") { histogram = !histogram }
                             MonitorChip("斑马纹", zebra, "monitor-toggle-zebra") { zebra = !zebra }
@@ -144,10 +153,11 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                         if (!showParameters || landscape) CameraExposureStrip(quick, !state.busy && capabilities.parameters, ::openParameters)
                     }
                 }
-                if (landscape && !fullscreen) Column(Modifier.width(if (showParameters) 320.dp else 240.dp).fillMaxHeight()
+                if (landscape && !fullscreen && !focusSettings) Column(Modifier.width(if (showParameters) 320.dp else 240.dp).fillMaxHeight()
                     .background(CameraPanel)) {
                     if (showParameters) ShootingParametersPanel(state, onAction, selected, { selected = it },
-                        Modifier.weight(1f)) { selected = null; showParameters = false }
+                        Modifier.weight(1f), expanded = false,
+                        onToggleExpanded = { expandedParameters = true }) { selected = null; showParameters = false }
                     else Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.Center) {
                         Text("照片遥控", color = Color.White, fontSize = 18.sp)
                         Text("点按画面下方参数调节\n滑动刻度选档，确认后同步相机", color = CameraMuted,
@@ -158,11 +168,12 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                         compact = true, menu = null)
                 }
             }
-            if (!landscape || fullscreen) {
-                if (showParameters && !fullscreen) ShootingParametersPanel(state, onAction, selected, { selected = it },
-                    Modifier.height(panelHeight)) { selected = null; showParameters = false }
+            if (!landscape || fullscreen || focusSettings) {
+                if (showParameters && !fullscreen && !focusSettings) ShootingParametersPanel(state, onAction, selected, { selected = it },
+                    Modifier.height(panelHeight), expanded = false,
+                    onToggleExpanded = { expandedParameters = true }) { selected = null; showParameters = false }
                 RemoteShutterControls(state, capabilities, autofocus, { autofocus = it }, canCapture, onAction,
-                    compact = fullscreen, menu = if (!showParameters && !fullscreen) {
+                    compact = fullscreen || focusSettings, menu = if (!showParameters && !fullscreen) {
                         { ParameterMenuButton(capabilities.parameters && !state.busy) { openParameters() } }
                     } else null)
             }
@@ -200,10 +211,10 @@ private fun MonitorChip(label: String, selected: Boolean, tag: String, onClick: 
 
 @Composable
 private fun CameraExposureStrip(parameters: List<ShootingParameter>, enabled: Boolean, onSelect: (ShootingSetting?) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(CameraBlack).height(58.dp)) {
+    Row(Modifier.fillMaxWidth().background(CameraBlack).height(IntrinsicSize.Min)) {
         listOf(ShootingSetting.MODE, ShootingSetting.SHUTTER, ShootingSetting.APERTURE, ShootingSetting.ISO, ShootingSetting.EXPOSURE).forEach { setting ->
             val item = parameters.firstOrNull { it.setting == setting }
-            Column(Modifier.weight(1f).fillMaxHeight().clickable(enabled = enabled && (item == null || item.editable)) { onSelect(setting) }
+            Column(Modifier.weight(1f).heightIn(min = 58.dp).clickable(enabled = enabled && (item == null || item.editable)) { onSelect(setting) }
                 .testTag("quick-${setting.name}").padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
                 Text(if (setting == ShootingSetting.MODE) "模式" else setting.title, color = CameraMuted, fontSize = 9.sp)
@@ -245,7 +256,8 @@ private fun RemoteShutterControls(state: RemoteUiState, capabilities: RemoteCapa
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 TextButton(onClick = { onAction(RemoteAction.Focus) }, enabled = capabilities.autofocus && !state.busy,
-                    contentPadding = PaddingValues(4.dp)) { Text("AF-ON", color = Color.White, fontSize = 12.sp) }
+                    contentPadding = PaddingValues(4.dp),
+                    modifier = Modifier.semantics { contentDescription = "触发一次机身自动对焦，沿用机身 AF 设置" }) { Text("AF-ON", color = Color.White, fontSize = 12.sp) }
                 if (capabilities.autofocus && !compact) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("先对焦", color = CameraMuted, fontSize = 10.sp)
                     Checkbox(autofocus, onAutofocus, enabled = !state.busy,

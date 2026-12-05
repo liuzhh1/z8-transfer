@@ -70,7 +70,7 @@ class CameraUiRefinementTest {
         assertTrue(actions.isEmpty())
         compose.onNodeWithTag("parameter-draft-value").assertTextEquals("400")
         compose.onNodeWithTag("parameter-confirmed-value").assertTextContains("100",substring=true)
-        compose.onNodeWithTag("parameter-apply").performScrollTo().performClick()
+        compose.onNodeWithTag("parameter-apply").performClick()
         assertEquals(listOf(RemoteAction.SetParameter(ShootingSetting.ISO,400)),actions)
         compose.runOnIdle { remote=remote.copy(pending=true) }
         compose.onNodeWithTag("parameter-ruler").assertIsDisplayed()
