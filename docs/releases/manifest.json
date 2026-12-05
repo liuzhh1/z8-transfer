@@ -100,7 +100,8 @@
       "size_bytes": 29826596,
       "sha256": "135ad164a583631663f7575e47f94922e524f61c923eda345525c22473ed3051",
       "notes": "v0.13.0.md",
-      "github_release_status": "pending"
+      "github_release_status": "published",
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.13.0"
     },
     {
       "version": "v0.14.0",
@@ -110,6 +111,17 @@
       "size_bytes": 29033473,
       "sha256": "abca84bfac85802f1e64360b4df121cac932a77a4ad6e532231039b8d2a9ea03",
       "notes": "v0.14.0.md",
+      "github_release_status": "published",
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.14.0"
+    },
+    {
+      "version": "v0.15.0",
+      "title": "Z8 Transfer v0.15.0 · 照片浏览与相机式遥控",
+      "source_commit": "67981d11321e23cb656facad727a81006dd34714",
+      "apk_name": "Z8Transfer-v0.15.0.apk",
+      "size_bytes": 29197313,
+      "sha256": "a9efcae4cef939ad4a2a0144259e941d7fbfb30a7dc0403fcbcf041181110b6f",
+      "notes": "v0.15.0.md",
       "github_release_status": "pending"
     }
   ]
