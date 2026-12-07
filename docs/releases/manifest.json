@@ -161,6 +161,18 @@
       "github_release_status": "published",
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.0",
       "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.0/Z8Transfer-v0.16.0.apk"
+    },
+    {
+      "version": "v0.16.1",
+      "title": "Z8 Transfer v0.16.1 · 遥控闪动与参数初始化修复",
+      "source_commit": "0d8485e681166b4a8f2d1eed4a20be9d709d53f8",
+      "apk_name": "Z8Transfer-v0.16.1.apk",
+      "size_bytes": 29711492,
+      "sha256": "567b58bab8ea1691cc8337e8c672c21a6d45bc14277c4bfa58375f01506401c4",
+      "notes": "v0.16.1.md",
+      "github_release_status": "published",
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.1",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.1/Z8Transfer-v0.16.1.apk"
     }
   ]
 }

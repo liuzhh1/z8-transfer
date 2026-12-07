@@ -6,7 +6,7 @@
 
 ## GitHub 发布状态
 
-v0.16.0 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.0)，含 [原始 APK 附件](https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.0/Z8Transfer-v0.16.0.apk)；附件大小与 SHA-256 已核对。
+v0.16.1 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.1)，含 [原始 APK 附件](https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.1/Z8Transfer-v0.16.1.apk)；附件大小与 SHA-256 已核对。
 
 截至 2026-12-05 已核验 [v0.14.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.14.0) 与 [v0.13.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.13.0) 开发测试发布页及同名 APK 附件。v0.15.0 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.0)，含 [原始 APK 附件](https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.0/Z8Transfer-v0.15.0.apk)，大小及 SHA-256 与本次交付一致。其余历史版本附件状态以实际发布页为准。
 
@@ -17,7 +17,7 @@ v0.16.0 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/re
 | 版本 | 主要更新 | 详细记录 | 对应源码 |
 | --- | --- | --- | --- |
 | v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
-| v0.16.1 | 修复取景选点闪动、手势响应和参数初始空白 | [更新与验证](v0.16.1.md) | [开发分支](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.16.1-remote-stability) |
+| v0.16.1 | 修复取景选点闪动、手势响应和参数初始空白 | [更新与验证](v0.16.1.md) | [0d8485e](https://github.com/liuzhh1/z8-transfer/commit/0d8485e681166b4a8f2d1eed4a20be9d709d53f8) |
 | v0.16.0 | 实时取景触摸选点与 AF、机身区域显示 | [更新与验证](v0.16.0.md) | [8d90b8b](https://github.com/liuzhh1/z8-transfer/commit/8d90b8bddfcfb74043831bdf7749dc4921fee1bf) |
 | v0.15.2 | 工具栏与照片网格平滑过渡、保持浏览位置 | [更新与验证](v0.15.2.md) | [bd3cf10](https://github.com/liuzhh1/z8-transfer/commit/bd3cf10fd574f1ae4fdc892abb3efb4bbf381f8e) |
 | v0.15.1 | 参数遮挡与长文本修复、固定确认、展开设置和对焦说明 | [更新与验证](v0.15.1.md) | [0d88876](https://github.com/liuzhh1/z8-transfer/commit/0d888769699c89395d78d087659fab32da106835) |
