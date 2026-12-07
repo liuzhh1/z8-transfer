@@ -14,6 +14,7 @@ sealed interface RemoteAction {
     data object Start : RemoteAction
     data object Pause : RemoteAction
     data object Focus : RemoteAction
+    data class FocusAt(val point: FocusPoint, val geometry: LiveViewGeometry, val autofocus: Boolean = true) : RemoteAction
     data class Capture(val autofocus: Boolean) : RemoteAction
     data object ReadParameters : RemoteAction
     data class ReadParameterGroup(val group: ShootingGroup) : RemoteAction
@@ -23,7 +24,8 @@ sealed interface RemoteAction {
 data class RemoteStatus(val busy: Boolean = false, val live: Boolean = false,
     val message: String = "", val error: String? = null, val captureBlocked: Boolean = false,
     val parameters: List<ShootingParameter> = emptyList(), val parametersLoaded: Boolean = false,
-    val parameterGroup: ShootingGroup = ShootingGroup.COMMON, val parameterCoverage: String? = null)
+    val parameterGroup: ShootingGroup = ShootingGroup.COMMON, val parameterCoverage: String? = null,
+    val focusRequest: FocusRequest? = null)
 class CaptureUncertainException(message: String, cause: Throwable) : IOException(message, cause)
 
 /** One foreground session serializes frame polling, focus and shutter. No shutter is replayed. */
@@ -52,10 +54,15 @@ class RemoteSession(private val camera: RemoteCamera) {
             if (group != null && (group != status.parameterGroup ||
                     action == RemoteAction.ReadParameters || action is RemoteAction.ReadParameterGroup))
                 status = status.copy(parameters = emptyList(), parametersLoaded = false, parameterGroup = group)
+            if (action is RemoteAction.FocusAt) status = status.copy(focusRequest =
+                FocusRequest(action.point,action.geometry,FocusRequestPhase.SENDING))
+            else if (action == RemoteAction.Start || action == RemoteAction.Pause || group != null || action is RemoteAction.Capture)
+                status = status.copy(focusRequest = null)
             publish(status.copy(busy = true, error = null, message = when (action) {
                 RemoteAction.Start -> "正在开启实时取景…"
                 RemoteAction.Pause -> "正在暂停取景…"
                 RemoteAction.Focus -> "正在自动对焦…"
+                is RemoteAction.FocusAt -> if (action.autofocus) "正在选点并自动对焦…" else "正在移动对焦点…"
                 is RemoteAction.Capture -> "正在发送拍照指令…"
                 RemoteAction.ReadParameters -> "正在读取相机拍摄参数…"
                 is RemoteAction.ReadParameterGroup -> "正在读取${action.group.title}参数…"
@@ -66,7 +73,13 @@ class RemoteSession(private val camera: RemoteCamera) {
                 when (action) {
                     RemoteAction.Start -> { camera.startLiveView(); publish(status.copy(live = true, message = "实时画面传输中")) }
                     RemoteAction.Pause -> { camera.stopLiveView(); publish(status.copy(live = false, message = "实时取景已暂停")) }
-                    RemoteAction.Focus -> { camera.focus(); publish(status.copy(message = "对焦指令已完成")) }
+                    RemoteAction.Focus -> { camera.focus(); publish(status.copy(message = "AF 指令已完成，请检查取景画面确认焦点")) }
+                    is RemoteAction.FocusAt -> {
+                        check(status.live) { "请先开启实时取景再点选" }
+                        camera.focusAt(action.point,action.geometry,action.autofocus)
+                        publish(status.copy(focusRequest = status.focusRequest?.copy(phase = FocusRequestPhase.ACCEPTED),
+                            message = if (action.autofocus) "选点与 AF 指令已完成，合焦请以画面为准" else "选点指令已接受，未触发 AF"))
+                    }
                     RemoteAction.ReadParameters -> publish(status.copy(parameters = camera.readParameters(),
                         parametersLoaded = true, parameterCoverage = camera.parameterCoverage, message = "已读取相机拍摄参数"))
                     is RemoteAction.ReadParameterGroup -> publish(status.copy(parameters = camera.readParameterGroup(action.group),
@@ -85,6 +98,7 @@ class RemoteSession(private val camera: RemoteCamera) {
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
+                if (action is RemoteAction.FocusAt) status = status.copy(focusRequest = status.focusRequest?.copy(phase = FocusRequestPhase.FAILED))
                 if (error is ParameterVerificationException) status = status.copy(parameters = error.actual, parametersLoaded = true)
                 else if (group != null) status = status.copy(parameters = emptyList(), parametersLoaded = false)
                 publish(status.copy(message = if (error is CaptureUncertainException) "拍照结果未确认" else "操作未完成", error = error.message ?: "相机遥控失败",
@@ -110,7 +124,7 @@ class RemoteSession(private val camera: RemoteCamera) {
                     catch (error: Exception) {
                         if (++failures >= 3) {
                             runCatching { camera.stopLiveView() }.onFailure { if (it is CancellationException) throw it }
-                            publish(status.copy(live = false, error = error.message ?: "实时画面传输中断"))
+                            publish(status.copy(live = false, focusRequest = null, error = error.message ?: "实时画面传输中断"))
                         }
                     }
                     delay((125L - (System.nanoTime() - before) / 1_000_000).coerceAtLeast(20))

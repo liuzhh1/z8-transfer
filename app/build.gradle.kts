@@ -11,8 +11,8 @@ android {
         applicationId = "com.liuzh.z8transfer"
         minSdk = 29
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.15.2"
+        versionCode = 20
+        versionName = "0.16.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

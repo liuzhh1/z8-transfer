@@ -58,6 +58,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
     onAction: (RemoteAction) -> Unit, onClose: () -> Unit,
     onBrowsePhotos: (() -> Unit)? = null, onStop: () -> Unit = onClose) {
     var autofocus by rememberSaveable { mutableStateOf(capabilities.autofocus) }
+    var tapAutofocus by rememberSaveable { mutableStateOf(capabilities.autofocus) }
     var showParameters by rememberSaveable { mutableStateOf(false) }
     var expandedParameters by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<ShootingSetting?>(null) }
@@ -97,6 +98,8 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
     val quick = if (state.status.parameterGroup == ShootingGroup.COMMON) state.status.parameters else emptyList()
     val canCapture = capabilities.capture && !state.busy && !state.status.captureBlocked &&
         state.status.parameterGroup != ShootingGroup.VIDEO
+    val fresh = state.status.live && state.frame != null && now-state.receivedAt in 0..2499
+    val touchEnabled = fresh && !state.busy && capabilities.focusPoint && state.liveViewInfo != null
     BoxWithConstraints(Modifier.fillMaxSize().background(CameraBlack).imePadding().safeDrawingPadding().testTag("remote-camera")) {
         val landscape = maxWidth > maxHeight && maxWidth >= 600.dp
         val reducedPortrait = !landscape && maxHeight < 560.dp
@@ -128,6 +131,10 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                 else Column(Modifier.weight(1f).fillMaxHeight()) {
                     Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black).testTag("live-view-frame"), contentAlignment = Alignment.Center) {
                         LiveViewMonitor(state.frame, histogram, zebra, peaking, grid, Modifier.fillMaxSize(), rgb, zebraThreshold, edgeThreshold)
+                        state.frame?.let { frame -> LiveViewFocusLayer(frame.width,frame.height,state.liveViewInfo,
+                            state.status.focusRequest,touchEnabled,fresh) { point ->
+                            state.liveViewInfo?.let { onAction(RemoteAction.FocusAt(point,it.geometry,tapAutofocus && capabilities.autofocus)) }
+                        } }
                         if (state.frame == null) Text(if (capabilities.liveView) "等待相机实时画面…" else "当前连接不提供实时取景",
                             color = CameraMuted, fontSize = 12.sp)
                         TextButton(onClick = { fullscreen = !fullscreen; showParameters = false },
@@ -139,6 +146,21 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                             modifier = Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = .7f)).padding(8.dp))
                         if (state.closing) Text("正在结束相机控制…", color = Color.White,
                             modifier = Modifier.background(Color.Black.copy(alpha = .8f)).padding(16.dp))
+                    }
+                    Row(Modifier.fillMaxWidth().background(CameraPanel).horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (capabilities.focusPoint) TextButton(onClick = { tapAutofocus = !tapAutofocus },
+                            enabled = capabilities.autofocus && !state.busy,
+                            modifier = Modifier.testTag("touch-focus-mode"), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Text(if (tapAutofocus && capabilities.autofocus) "点按：选点＋AF" else "点按：仅选点",color = CameraYellow,fontSize = 11.sp)
+                        }
+                        Text(when {
+                            !capabilities.focusPoint -> "当前连接未提供选点；可用 AF-ON 时沿用机身区域"
+                            !fresh -> "等待实时画面，选点暂停"
+                            state.liveViewInfo == null -> "坐标格式暂未识别，仍可使用 AF-ON"
+                            state.busy -> "相机处理中…"
+                            else -> "黄框：请求位置 · 白框：机身区域，均不代表已合焦"
+                        },color = CameraMuted,fontSize = 10.sp,modifier = Modifier.padding(vertical = 8.dp).testTag("touch-focus-hint"))
                     }
                     if (!fullscreen) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
@@ -177,7 +199,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                         { ParameterMenuButton(capabilities.parameters && !state.busy) { openParameters() } }
                     } else null)
             }
-            if (!fullscreen) Text(state.status.error ?: state.status.message.ifBlank { "照片保存在相机存储卡 · 监看基于预览画面" },
+            if (!fullscreen || state.status.focusRequest != null || state.status.error != null) Text(state.status.error ?: state.status.message.ifBlank { "照片保存在相机存储卡 · 监看基于预览画面" },
                 color = if (state.status.error != null) Color(0xFFFFA294) else CameraMuted, fontSize = 10.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
                     .semantics { contentDescription = "相机状态" })

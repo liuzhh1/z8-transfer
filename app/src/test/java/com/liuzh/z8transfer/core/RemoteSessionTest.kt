@@ -13,6 +13,10 @@ class RemoteSessionTest {
         var bytes: ByteArray? = byteArrayOf(1)
         var captureError: Exception? = null
         var parameterError: Exception? = null
+        var pointError: Exception? = null
+        override suspend fun focusAt(point: FocusPoint,geometry: LiveViewGeometry,autofocus: Boolean) {
+            calls += "point:$autofocus"; delay(250); pointError?.let { throw it }
+        }
         override suspend fun readParameters(): List<ShootingParameter> {
             calls += "read"; parameterError?.let { throw it }
             return listOf(ShootingParameter(ShootingSetting.ISO,DeviceProperty(0x500f,4,true,100,listOf(100,200))))
@@ -115,6 +119,35 @@ class RemoteSessionTest {
         assertEquals(ShootingGroup.QUALITY,status.parameterGroup); assertEquals("capability report",status.parameterCoverage)
         session.submit(RemoteAction.SetTextParameter(ShootingSetting.IMAGE_SIZE,"6192x4128")); runCurrent()
         assertEquals("6192x4128",status.parameters.single().currentLabel); assertTrue(status.parametersLoaded); assertFalse(status.busy)
+        job.cancelAndJoin()
+    }
+    @Test fun pointRequestsBlockDuplicateActionsReportAcceptanceAndKeepStreaming() = runTest {
+        val c = Camera(); val session = RemoteSession(c); var status = RemoteStatus()
+        val job = launch { session.run({status=it},{},{},{throw it}) }; runCurrent()
+        val g = checkNotNull(liveViewInfo(focusFrame(),liveViewJpeg(focusFrame()))).geometry
+        val action = RemoteAction.FocusAt(FocusPoint(.25f,.75f),g)
+        assertTrue(session.submit(action)); advanceTimeBy(130); runCurrent()
+        assertEquals(FocusRequestPhase.SENDING,status.focusRequest?.phase); assertTrue(status.busy)
+        assertFalse(session.submit(action)); assertFalse(session.submit(RemoteAction.Capture(false)))
+        advanceTimeBy(300); runCurrent()
+        assertEquals(FocusRequestPhase.ACCEPTED,status.focusRequest?.phase)
+        assertTrue(status.message.contains("合焦请以画面为准")); assertTrue(status.live)
+        assertFalse(status.busy); assertTrue(c.calls.none { it == "capture" })
+        assertEquals(1,c.calls.count { it.startsWith("point:") })
+        session.submit(RemoteAction.Pause); advanceTimeBy(130); runCurrent(); assertNull(status.focusRequest)
+        job.cancelAndJoin()
+    }
+    @Test fun pointFailureDoesNotStopMonitorOrBlockShutterAndCanBeExplicitlyRetried() = runTest {
+        val c = Camera().apply { pointError = IOException("机身拒绝选点") }
+        val session = RemoteSession(c); var status = RemoteStatus()
+        val job = launch { session.run({status=it},{},{},{throw it}) }; runCurrent()
+        val g = checkNotNull(liveViewInfo(focusFrame(),liveViewJpeg(focusFrame()))).geometry
+        val action = RemoteAction.FocusAt(FocusPoint(.5f,.5f),g,false)
+        session.submit(action); advanceTimeBy(500); runCurrent()
+        assertEquals(FocusRequestPhase.FAILED,status.focusRequest?.phase); assertEquals("机身拒绝选点",status.error)
+        assertTrue(status.live); assertFalse(status.captureBlocked)
+        c.pointError = null; session.submit(action); advanceTimeBy(500); runCurrent()
+        assertEquals(FocusRequestPhase.ACCEPTED,status.focusRequest?.phase); assertNull(status.error)
         job.cancelAndJoin()
     }
 }

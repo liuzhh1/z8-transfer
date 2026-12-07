@@ -41,6 +41,22 @@ class CameraNavigationTest {
             .invoke(controller,open)
     }
     private suspend fun await(predicate: (AppState) -> Boolean): AppState = withTimeout(5000) { controller.state.first(predicate) }
+    @Test fun liveFrameRotationAndPointMetadataStayTogetherThroughController() = runBlocking {
+        val bitmap = android.graphics.Bitmap.createBitmap(600,400,android.graphics.Bitmap.Config.ARGB_8888)
+        source.frameBytes = java.io.ByteArrayOutputStream().also {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,it)
+        }.toByteArray()
+        val geometry = LiveViewGeometry(600,400,6000,4000,3000,2000,3000,2000,90)
+        source.frameInfo = LiveViewInfo(geometry)
+        connect(); await { it.connected }; controller.openRemote()
+        val state = await { it.remote.frame != null && !it.remote.busy }
+        assertEquals(400,state.remote.frame!!.width); assertEquals(600,state.remote.frame!!.height)
+        assertEquals(geometry,state.remote.liveViewInfo!!.geometry)
+        controller.remoteAction(RemoteAction.FocusAt(FocusPoint(.25f,.25f),geometry,false))
+        await { it.remote.status.focusRequest?.phase == FocusRequestPhase.ACCEPTED && !it.remote.busy }
+        assertEquals(listOf(FocusPoint(.25f,.25f)),source.pointCalls)
+        assertEquals(0,source.captures.get()); assertEquals(0,source.scans.get())
+    }
     @Test fun cancellingConnectionReleasesResourcesAndDoesNotPublishLateSuccess() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val released = CompletableDeferred<Unit>()
@@ -197,8 +213,12 @@ class CameraNavigationTest {
         val copies = AtomicInteger()
         val parameterReads = java.util.concurrent.atomic.AtomicInteger()
         val parameterWrites = java.util.concurrent.atomic.AtomicInteger()
+        var frameBytes: ByteArray? = null
+        var frameInfo: LiveViewInfo? = null
+        val pointCalls = mutableListOf<FocusPoint>()
         override val remoteControl = object : RemoteCamera {
-            override val capabilities = RemoteCapabilities(true,true,true,true)
+            override val capabilities = RemoteCapabilities(true,true,true,true,true)
+            override val liveViewInfo: LiveViewInfo? get() = frameInfo
             override suspend fun readParameters(): List<ShootingParameter> {
                 parameterReads.incrementAndGet()
                 return listOf(ShootingParameter(ShootingSetting.ISO,DeviceProperty(0x500f,4,true,100,listOf(100,200))))
@@ -209,8 +229,11 @@ class CameraNavigationTest {
             }
             override suspend fun startLiveView() = wire.withLock { check(!scanning); starts.incrementAndGet(); Unit }
             override suspend fun stopLiveView() = Unit
-            override suspend fun frame(): ByteArray? = null
+            override suspend fun frame(): ByteArray? = frameBytes
             override suspend fun focus() = Unit
+            override suspend fun focusAt(point: FocusPoint,geometry: LiveViewGeometry,autofocus: Boolean) {
+                check(geometry == frameInfo?.geometry); pointCalls += point
+            }
             override suspend fun capture(autofocus: Boolean, onAccepted: () -> Unit): CaptureReceipt {
                 check(!scanning); captures.incrementAndGet(); files = files + photo(2); onAccepted()
                 return CaptureReceipt(true,"saved")
