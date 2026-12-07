@@ -161,5 +161,18 @@ class WifiDeletionTest {
             assertEquals(listOf(0x9201 to emptyList<Int>(),0x9203 to emptyList(),0x9207 to listOf(-1,0),0x9202 to emptyList()),f.commands())
         }
     }
+    @Test fun wirelessPointSelectionUsesFullImageCoordinatesBeforeAfWithoutShutter() = runTest {
+        val bytes = focusFrame()
+        wireFixture(response(1) + data(2,bytes) + response(3) + response(4) + response(5),
+            setOf(0x9201,0x9202,0x9203,0x9205,0x90c1,0x9207)).use { f ->
+            val remote = f.source.remoteControl!!
+            assertTrue(remote.capabilities.focusPoint)
+            remote.startLiveView(); remote.frame()
+            remote.focusAt(FocusPoint(.25f,.75f),checkNotNull(remote.liveViewInfo).geometry,true)
+            remote.close()
+            assertEquals(listOf(0x9201 to emptyList<Int>(),0x9203 to emptyList(),0x9205 to listOf(2250,2500),
+                0x90c1 to emptyList(),0x9202 to emptyList()),f.commands())
+        }
+    }
 
 }

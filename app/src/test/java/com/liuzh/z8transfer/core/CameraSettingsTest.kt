@@ -28,7 +28,7 @@ class CameraSettingsTest {
         val camera=NikonRemoteCamera(setOf(0x1014,0x9205),emptySet()) { _,_-> error("Undeclared properties must not be probed") }
         val focus=camera.readParameterGroup(ShootingGroup.FOCUS)
         assertTrue(focus.first().explanation!!.contains("不代表机身不支持"))
-        assertTrue(camera.parameterCoverage.contains("0x9205：当前连接已声明，App 尚未适配"))
+        assertTrue(camera.parameterCoverage.contains("0x9205：当前连接已声明；识别实时帧坐标后启用点选"))
         assertTrue(camera.parameterCoverage.contains("不保证持续 AF-C"))
         assertTrue(remoteError(0x200a).contains("当前连接 / 状态"))
     }

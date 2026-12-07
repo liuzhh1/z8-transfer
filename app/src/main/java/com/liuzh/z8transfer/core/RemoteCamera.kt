@@ -8,17 +8,21 @@ import java.io.IOException
 
 /** Camera operations advertised by this connection; capabilities are never inferred from model name. */
 data class RemoteCapabilities(val liveView: Boolean = false, val capture: Boolean = false, val autofocus: Boolean = false,
-    val parameters: Boolean = false) {
+    val parameters: Boolean = false, val focusPoint: Boolean = false) {
     val available: Boolean get() = liveView || capture
 }
 data class CaptureReceipt(val ready: Boolean, val message: String)
 interface RemoteCamera {
     val capabilities: RemoteCapabilities
     val parameterCoverage: String? get() = null
+    val liveViewInfo: LiveViewInfo? get() = null
     suspend fun startLiveView()
     suspend fun stopLiveView()
     suspend fun frame(): ByteArray?
     suspend fun focus()
+    suspend fun focusAt(point: FocusPoint, geometry: LiveViewGeometry, autofocus: Boolean) {
+        error("本 App 尚未适配当前连接的触摸选点")
+    }
     suspend fun capture(autofocus: Boolean, onAccepted: () -> Unit = {}): CaptureReceipt
     suspend fun readParameters(): List<ShootingParameter> = emptyList()
     suspend fun readParameterGroup(group: ShootingGroup): List<ShootingParameter> = readParameters().filter { it.setting.group == group }
@@ -33,18 +37,24 @@ interface RemoteCamera {
  */
 class NikonRemoteCamera(private val operations: Set<Int>, private val properties: Set<Int>? = null,
     private val dataCommand: (suspend (Int, IntArray, ByteArray) -> PtpReply)? = null,
+    private val clockNanos: () -> Long = System::nanoTime,
     private val command: suspend (Int, IntArray) -> PtpReply) : RemoteCamera {
     override val capabilities = RemoteCapabilities(
         liveView = setOf(0x9201, 0x9202, 0x9203).all(operations::contains),
         capture = 0x9207 in operations || 0x100e in operations,
         autofocus = 0x90c1 in operations,
         parameters = 0x1014 in operations,
+        focusPoint = 0x9205 in operations && setOf(0x9201,0x9202,0x9203).all(operations::contains),
     )
     private val gate = Mutex()
     private var controlOwned = false
     private var live = false
     private var startAttempted = false
     private var recovering = false
+    override var liveViewInfo: LiveViewInfo? = null
+        private set
+    private var frameAtNanos = 0L
+    private var frameDiagnostics = "尚未收到实时帧"
     private var vendorProperties: Set<Int> = emptySet()
     private var vendorPropertiesRead = false
     private var discoveryNotes = emptyList<String>()
@@ -54,7 +64,9 @@ class NikonRemoteCamera(private val operations: Set<Int>, private val properties
             append("本版接入 ${ShootingSetting.entries.size} 项设置/状态；机身声明其中 ${ShootingSetting.entries.count { it.codes.any(known::contains) }} 项。")
             append("发现 ${known.size} 个相机属性，未列出的属性不写入。\n")
             append("AF 驱动 0x90c1：${if (0x90c1 in operations) "当前连接已声明" else "当前连接未声明"}。\n")
-            append("对焦区域移动 0x9205：${if (0x9205 in operations) "当前连接已声明，App 尚未适配坐标与执行" else "当前连接未声明，不能据此判断机身所有连接均不支持"}。\n")
+            append("对焦区域移动 0x9205：${if (0x9205 in operations) "当前连接已声明；识别实时帧坐标后启用点选" else "当前连接未声明，不能据此判断机身所有连接均不支持"}。\n")
+            append("实时坐标：${liveViewInfo?.geometry ?: "尚无可识别的坐标，保留实时监看"}。\n")
+            append("实时帧诊断：$frameDiagnostics。\n")
             append("AF-ON 触发一次机身 AF，沿用机身 AF 区域与主体识别；不保证持续 AF-C 跟踪。蓝牙控制尚未接入本 App。\n")
             ShootingGroup.entries.forEach { group ->
                 val items = ShootingSetting.entries.filter { it.group == group && it.codes.any(known::contains) }
@@ -89,6 +101,7 @@ class NikonRemoteCamera(private val operations: Set<Int>, private val properties
     }
     private suspend fun start() {
         check(capabilities.liveView) { "当前连接未开放实时取景" }
+        liveViewInfo = null
         prepare(); ready()
         startAttempted = true
         val reply = send(0x9201)
@@ -99,6 +112,7 @@ class NikonRemoteCamera(private val operations: Set<Int>, private val properties
     override suspend fun startLiveView() = gate.withLock { if (!live) start(); recovering = false }
     override suspend fun stopLiveView() = gate.withLock { stop() }
     private suspend fun stop() {
+        liveViewInfo = null
         if (!startAttempted) return
         // NotLiveView means there is already nothing to stop.
         val reply = send(0x9202)
@@ -118,6 +132,9 @@ class NikonRemoteCamera(private val operations: Set<Int>, private val properties
             else -> {
                 reply.ok("读取实时画面")
                 val jpeg = liveViewJpeg(reply.data)
+                liveViewInfo = liveViewInfo(reply.data, jpeg)
+                frameDiagnostics = liveViewFocusDiagnostics(reply.data,jpeg)
+                frameAtNanos = clockNanos()
                 recovering = false
                 jpeg
             }
@@ -130,6 +147,30 @@ class NikonRemoteCamera(private val operations: Set<Int>, private val properties
         ready(40)
     }
     override suspend fun focus() = gate.withLock { autofocus() }
+
+    override suspend fun focusAt(point: FocusPoint, geometry: LiveViewGeometry, autofocus: Boolean) = gate.withLock {
+        check(capabilities.focusPoint) { "当前连接未声明触摸选点操作；不代表机身没有此功能" }
+        require(point.valid) { "对焦位置无效" }
+        fun validateFrame() {
+            check(live && liveViewInfo?.geometry == geometry && clockNanos() - frameAtNanos in 0..2_500_000_000L) {
+                "取景坐标已变化或画面过期，请等待新画面后重新点选"
+            }
+        }
+        validateFrame()
+        check(!autofocus || capabilities.autofocus) { "当前连接未声明 AF 驱动，可选择仅移动对焦点" }
+        prepare(); ready(); validateFrame()
+        val (x,y) = geometry.cameraPoint(point)
+        // One explicit coordinate command; no retry, shutter, mode change or inferred capability.
+        try { send(0x9205,x,y).ok("移动对焦点") }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: IOException) { throw IOException("选点未确认：${error.message}。请核对机身；不会自动重发",error) }
+        if (autofocus) {
+            try { this.autofocus() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { throw IOException("选点指令已接受，但自动对焦未完成：${error.message}",error) }
+        }
+        Unit
+    }
 
     private suspend fun parameter(setting: ShootingSetting): ShootingParameter {
         var lastReason = setting.readOnlyNote?.takeUnless { it == "状态信息" }?.let { "本 App 尚未适配此项：$it" } ?: "当前连接的属性列表未声明此设置；不代表机身不支持"

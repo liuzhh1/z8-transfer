@@ -508,14 +508,22 @@ class AppController(context: Context) {
                         bounds.outWidth.toLong() * bounds.outHeight <= 24_000_000) { "相机实时画面尺寸无效" }
                     var sample = 1
                     while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
-                    val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+                    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
                         BitmapFactory.Options().apply { inSampleSize = sample }) ?: error("实时画面无法解码")
+                    val info = camera.liveViewInfo
+                    val rotation = info?.geometry?.rotation ?: 0
+                    val image = if (rotation == 0) decoded else {
+                        val matrix = android.graphics.Matrix().apply { postRotate(rotation.toFloat()) }
+                        Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,matrix,true).also {
+                            if (it !== decoded) decoded.recycle()
+                        }
+                    }
                     frames++; windowFrames++
                     val now = SystemClock.elapsedRealtime()
                     val elapsed = now - windowStart
                     if (source === transport && state.value.remote.open && !state.value.remote.closing) {
                         mutableState.update { current -> current.copy(remote = current.remote.copy(frame = image,
-                            frameNumber = frames, receivedAt = now,
+                            frameNumber = frames, receivedAt = now, liveViewInfo = info,
                             fps = if (elapsed >= 1000) windowFrames * 1000.0 / elapsed else current.remote.fps)) }
                     }
                     if (elapsed >= 1000) { windowFrames = 0; windowStart = now }
