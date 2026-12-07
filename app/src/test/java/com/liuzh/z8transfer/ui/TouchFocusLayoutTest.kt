@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.liuzh.z8transfer.RemoteUiState
@@ -73,5 +74,29 @@ class TouchFocusLayoutTest {
         compose.runOnIdle { current=initial; caps=capabilities.copy(focusPoint=false) }
         compose.onNodeWithTag("live-view-focus").performTouchInput { click(center) }
         assertTrue(actions.isEmpty())
+    }
+    @Test fun incomingFramesDoNotFlashTheHintOrCancelAFingerAlreadyOnTheImage() {
+        val actions=mutableListOf<RemoteAction>()
+        var current by mutableStateOf(state())
+        compose.setContent { Z8Theme { RemoteCameraContent(current,capabilities,{actions+=it},{}) } }
+        compose.onNodeWithTag("live-view-focus").performTouchInput { down(center) }
+        repeat(8) {
+            compose.runOnIdle { current=current.copy(receivedAt=SystemClock.elapsedRealtime()+125,frameNumber=current.frameNumber+1) }
+            compose.onNodeWithTag("touch-focus-hint").assertTextContains("黄框",substring=true)
+            compose.onNodeWithTag("live-view-focus")
+                .assertContentDescriptionEquals("点按实时画面选择对焦点")
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"机身对焦区域已显示"))
+        }
+        compose.onNodeWithTag("live-view-focus").performTouchInput { up() }
+        assertEquals(1,actions.filterIsInstance<RemoteAction.FocusAt>().size)
+    }
+    @Test fun exposureStripShowsLoadingThenRetainsCommonValuesWhenChangingGroups() {
+        val iso=ShootingParameter(ShootingSetting.ISO,DeviceProperty(0x500f,4,true,3200,listOf(3200,6400)))
+        var current by mutableStateOf(state())
+        compose.setContent { Z8Theme { RemoteCameraContent(current,capabilities,{},{}) } }
+        compose.onNodeWithTag("quick-ISO").assertTextContains("读取中…",substring=true)
+        compose.runOnIdle { current=current.copy(status=current.status.copy(quickParameters=listOf(iso),
+            parameterGroup=ShootingGroup.FOCUS,parametersLoaded=true)) }
+        compose.onNodeWithTag("quick-ISO").assertTextContains("3200",substring=true)
     }
 }

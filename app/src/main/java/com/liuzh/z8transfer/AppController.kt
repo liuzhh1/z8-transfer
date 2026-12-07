@@ -8,10 +8,13 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import com.liuzh.z8transfer.core.NikonFocusMetadata
 import com.liuzh.z8transfer.core.FocusRegion
+import com.liuzh.z8transfer.core.FocusRequest
+import com.liuzh.z8transfer.core.FocusRequestPhase
 import com.liuzh.z8transfer.core.RemoteCapabilities
 import com.liuzh.z8transfer.core.RemoteStatus
 import com.liuzh.z8transfer.core.RemoteAction
 import com.liuzh.z8transfer.core.RemoteSession
+import com.liuzh.z8transfer.core.ShootingGroup
 import com.liuzh.z8transfer.core.CameraPage
 import com.liuzh.z8transfer.core.ConnectionAttempt
 import com.liuzh.z8transfer.core.WifiProfile
@@ -494,11 +497,24 @@ class AppController(context: Context) {
             var frames = 0L
             var windowFrames = 0L
             var windowStart = SystemClock.elapsedRealtime()
+            var initialParametersRequested = false
+            fun queueInitialParameters(): Boolean {
+                if (initialParametersRequested || !camera.capabilities.parameters) return false
+                val current = state.value.remote
+                if (current.status.parametersLoaded || current.status.parameterGroup != ShootingGroup.COMMON) {
+                    initialParametersRequested = true
+                    return false
+                }
+                if (!session.submit(RemoteAction.ReadParameters)) return false
+                initialParametersRequested = true
+                return true
+            }
             try {
                 session.run(onState = { status ->
                     if (source !== transport) throw CancellationException("遥控连接已结束")
+                    val initialRead = !camera.capabilities.liveView && !status.busy && queueInitialParameters()
                     if (source === transport && state.value.remote.open) mutableState.update { current ->
-                        current.copy(remote = current.remote.copy(status = status, pending = false))
+                        current.copy(remote = current.remote.copy(status = status, pending = initialRead))
                     }
                     if (!source.attached && source === transport) invalidateConnection(source)
                 }, onFrame = { bytes ->
@@ -522,8 +538,10 @@ class AppController(context: Context) {
                     val now = SystemClock.elapsedRealtime()
                     val elapsed = now - windowStart
                     if (source === transport && state.value.remote.open && !state.value.remote.closing) {
+                        // Deliver a first image promptly, then read common parameters exactly once in this session.
+                        val initialRead = queueInitialParameters()
                         mutableState.update { current -> current.copy(remote = current.remote.copy(frame = image,
-                            frameNumber = frames, receivedAt = now, liveViewInfo = info,
+                            frameNumber = frames, receivedAt = now, liveViewInfo = info, pending = current.remote.pending || initialRead,
                             fps = if (elapsed >= 1000) windowFrames * 1000.0 / elapsed else current.remote.fps)) }
                     }
                     if (elapsed >= 1000) { windowFrames = 0; windowStart = now }
@@ -542,10 +560,14 @@ class AppController(context: Context) {
     fun remoteAction(action: RemoteAction) {
         val current = state.value.remote
         if (!current.open || current.busy || action is RemoteAction.Capture && current.status.captureBlocked) return
-        mutableState.update { it.copy(remote = it.remote.copy(pending = true)) }
+        val request = (action as? RemoteAction.FocusAt)?.let { FocusRequest(it.point,it.geometry,FocusRequestPhase.SENDING) }
+        mutableState.update { it.copy(remote = it.remote.copy(pending = true,
+            status = if (request == null) it.remote.status else it.remote.status.copy(focusRequest = request))) }
         if (remoteSession?.submit(action) == true) {
             if (action is RemoteAction.Capture) remoteCaptured.set(true)
-        } else mutableState.update { it.copy(remote = it.remote.copy(pending = false)) }
+        } else mutableState.update { it.copy(remote = it.remote.copy(pending = false,
+            status = if (request != null && it.remote.status.focusRequest == request)
+                it.remote.status.copy(focusRequest = current.status.focusRequest) else it.remote.status)) }
     }
 
     fun closeRemote() {

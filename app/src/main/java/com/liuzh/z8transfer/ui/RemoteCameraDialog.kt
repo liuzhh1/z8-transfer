@@ -87,18 +87,20 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
         onDispose { view.keepScreenOn = previous }
     }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(state.status.live, state.receivedAt) {
-        while (state.status.live) { now = SystemClock.elapsedRealtime(); delay(500) }
+    LaunchedEffect(state.status.live) {
+        while (state.status.live) { now = SystemClock.elapsedRealtime(); delay(250) }
     }
     fun openParameters(setting: ShootingSetting? = null) {
         selected = setting; showParameters = true
         if (!state.status.parametersLoaded || state.status.parameterGroup != ShootingGroup.COMMON)
             onAction(RemoteAction.ReadParameters)
     }
-    val quick = if (state.status.parameterGroup == ShootingGroup.COMMON) state.status.parameters else emptyList()
+    val quick = state.status.quickParameters.ifEmpty {
+        if (state.status.parameterGroup == ShootingGroup.COMMON) state.status.parameters else emptyList()
+    }
     val canCapture = capabilities.capture && !state.busy && !state.status.captureBlocked &&
         state.status.parameterGroup != ShootingGroup.VIDEO
-    val fresh = state.status.live && state.frame != null && now-state.receivedAt in 0..2499
+    val fresh = liveFrameIsFresh(state.status.live,state.frame != null,state.receivedAt,now)
     val touchEnabled = fresh && !state.busy && capabilities.focusPoint && state.liveViewInfo != null
     BoxWithConstraints(Modifier.fillMaxSize().background(CameraBlack).imePadding().safeDrawingPadding().testTag("remote-camera")) {
         val landscape = maxWidth > maxHeight && maxWidth >= 600.dp
@@ -110,9 +112,9 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Z 8", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Spacer(Modifier.width(10.dp))
-                Text(if (state.status.live && now-state.receivedAt < 2500) "● LIVE" else "● 暂停",
+                Text(if (fresh) "● LIVE" else "● 暂停",
                     color = if (state.status.live) CameraYellow else CameraMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                Text(String.format(Locale.ROOT, "%.1f fps", if (state.status.live && now-state.receivedAt < 2500) state.fps else 0.0),
+                Text(String.format(Locale.ROOT, "%.1f fps", if (fresh) state.fps else 0.0),
                     color = CameraMuted, fontSize = 10.sp)
                 TextButton(onClick = onClose, enabled = !state.closing) {
                     Text(if (onBrowsePhotos == null) "返回照片" else "返回首页", color = Color.White, fontSize = 11.sp)
@@ -141,7 +143,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                             modifier = Modifier.align(Alignment.TopEnd).testTag("monitor-fullscreen")) {
                             Text(if (fullscreen) "恢复控件" else "全屏监看", color = Color.White, fontSize = 11.sp)
                         }
-                        if (state.frame != null && (!state.status.live || now-state.receivedAt >= 2500)) Text(
+                        if (state.frame != null && !fresh) Text(
                             if (state.status.live) "画面暂未更新" else "取景已暂停 · 保留最后一帧", color = Color.White, fontSize = 11.sp,
                             modifier = Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = .7f)).padding(8.dp))
                         if (state.closing) Text("正在结束相机控制…", color = Color.White,
@@ -172,7 +174,9 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                             TextButton(onClick = { monitorSettings = true }, contentPadding = PaddingValues(horizontal = 7.dp),
                                 modifier = Modifier.testTag("monitor-settings")) { Text("设置", color = CameraMuted, fontSize = 11.sp) }
                         }
-                        if (!showParameters || landscape) CameraExposureStrip(quick, !state.busy && capabilities.parameters, ::openParameters)
+                        if (!showParameters || landscape) CameraExposureStrip(quick, !state.busy && capabilities.parameters,
+                            loading = capabilities.parameters && quick.isEmpty() && !state.status.parametersLoaded && state.status.error == null,
+                            onSelect = ::openParameters)
                     }
                 }
                 if (landscape && !fullscreen && !focusSettings) Column(Modifier.width(if (showParameters) 320.dp else 240.dp).fillMaxHeight()
@@ -232,7 +236,8 @@ private fun MonitorChip(label: String, selected: Boolean, tag: String, onClick: 
 }
 
 @Composable
-private fun CameraExposureStrip(parameters: List<ShootingParameter>, enabled: Boolean, onSelect: (ShootingSetting?) -> Unit) {
+private fun CameraExposureStrip(parameters: List<ShootingParameter>, enabled: Boolean, loading: Boolean,
+    onSelect: (ShootingSetting?) -> Unit) {
     Row(Modifier.fillMaxWidth().background(CameraBlack).height(IntrinsicSize.Min)) {
         listOf(ShootingSetting.MODE, ShootingSetting.SHUTTER, ShootingSetting.APERTURE, ShootingSetting.ISO, ShootingSetting.EXPOSURE).forEach { setting ->
             val item = parameters.firstOrNull { it.setting == setting }
@@ -240,7 +245,7 @@ private fun CameraExposureStrip(parameters: List<ShootingParameter>, enabled: Bo
                 .testTag("quick-${setting.name}").padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
                 Text(if (setting == ShootingSetting.MODE) "模式" else setting.title, color = CameraMuted, fontSize = 9.sp)
-                Text(item?.currentLabel?.substringBefore(" · ") ?: "—", color = Color.White, maxLines = 1,
+                Text(item?.currentLabel?.substringBefore(" · ") ?: if (loading) "读取中…" else "—", color = Color.White, maxLines = 1,
                     fontWeight = FontWeight.Medium, fontSize = if (setting == ShootingSetting.EXPOSURE) 12.sp else 15.sp)
             }
         }

@@ -17,6 +17,16 @@ internal fun focusFrame(header: Int = 1024, rotation: Int = 0, centerX: Int = 30
 }
 
 class LiveViewFocusTest {
+    @Test fun newFramesRemainFreshWhenTheyArriveAheadOfTheUiTicker() {
+        for (tick in 0L..2000L step 250) for (offset in 0L..200L step 25)
+            assertTrue(liveFrameIsFresh(true,true,tick+offset,tick))
+    }
+    @Test fun actualStallsAndPausedOrMissingFramesStillDisableSelection() {
+        assertTrue(liveFrameIsFresh(true,true,1000,3499))
+        assertFalse(liveFrameIsFresh(true,true,1000,3500))
+        assertFalse(liveFrameIsFresh(false,true,1000,1000))
+        assertFalse(liveFrameIsFresh(true,false,1000,1000))
+    }
     private fun info(data: ByteArray) = liveViewInfo(data,liveViewJpeg(data))
     @Test fun modernAndLegacyHeadersExposeCropAndReturnedAreaWithoutClaimingFocus() {
         for (header in listOf(64,128,384,1024)) {
