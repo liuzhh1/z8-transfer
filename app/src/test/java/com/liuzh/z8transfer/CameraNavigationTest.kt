@@ -52,10 +52,57 @@ class CameraNavigationTest {
         val state = await { it.remote.frame != null && !it.remote.busy }
         assertEquals(400,state.remote.frame!!.width); assertEquals(600,state.remote.frame!!.height)
         assertEquals(geometry,state.remote.liveViewInfo!!.geometry)
+        assertEquals(1,source.parameterReads.get())
+        assertEquals(100L,state.remote.status.quickParameters.single().property!!.current)
         controller.remoteAction(RemoteAction.FocusAt(FocusPoint(.25f,.25f),geometry,false))
         await { it.remote.status.focusRequest?.phase == FocusRequestPhase.ACCEPTED && !it.remote.busy }
         assertEquals(listOf(FocusPoint(.25f,.25f)),source.pointCalls)
         assertEquals(0,source.captures.get()); assertEquals(0,source.scans.get())
+    }
+    private fun provideRemoteFrames() {
+        val image=android.graphics.Bitmap.createBitmap(60,40,android.graphics.Bitmap.Config.ARGB_8888)
+        source.frameBytes=java.io.ByteArrayOutputStream().also {
+            image.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,it)
+        }.toByteArray()
+        source.frameInfo=LiveViewInfo(LiveViewGeometry(60,40,6000,4000,6000,4000,3000,2000))
+    }
+    @Test fun firstImageAppearsBeforeAutomaticParametersFinishAndTheyLoadOnlyOnce() = runBlocking {
+        provideRemoteFrames(); val barrier=CompletableDeferred<Unit>(); source.parameterBarrier=barrier
+        connect(); await { it.connected }; controller.openRemote()
+        val first=await { it.remote.frame != null && source.parameterReads.get()==1 }
+        assertTrue(first.remote.busy); assertTrue(first.remote.status.quickParameters.isEmpty())
+        barrier.complete(Unit)
+        await { it.remote.status.quickParameters.isNotEmpty() && !it.remote.busy && it.remote.frameNumber>=3 }
+        assertEquals(1,source.parameterReads.get()); assertEquals(0,source.scans.get())
+    }
+    @Test fun initialParameterFailureKeepsVideoRunningAndRequiresExplicitRetry() = runBlocking {
+        provideRemoteFrames(); source.parameterError=java.io.IOException("parameters unavailable")
+        connect(); await { it.connected }; controller.openRemote()
+        await { it.remote.status.error=="parameters unavailable" && !it.remote.busy && it.remote.frameNumber>=3 }
+        assertEquals(1,source.parameterReads.get()); assertTrue(controller.state.value.remote.status.live)
+        source.parameterError=null
+        controller.remoteAction(RemoteAction.ReadParameters)
+        await { it.remote.status.parametersLoaded && !it.remote.busy }
+        assertEquals(2,source.parameterReads.get()); assertEquals(0,source.scans.get())
+    }
+    @Test fun captureOnlySessionAlsoLoadsInitialParametersWithoutWaitingForAFrame() = runBlocking {
+        source.remoteLiveView=false
+        connect(); await { it.connected }; controller.openRemote()
+        await { it.remote.status.parametersLoaded && !it.remote.busy }
+        assertEquals(1,source.parameterReads.get()); assertEquals(0,source.starts.get())
+    }
+    @Test fun pointFeedbackIsPublishedImmediatelyWhileCameraIsStillProcessing() = runBlocking {
+        provideRemoteFrames(); val barrier=CompletableDeferred<Unit>(); source.pointBarrier=barrier
+        connect(); await { it.connected }; controller.openRemote()
+        val ready=await { it.remote.frame != null && it.remote.status.parametersLoaded && !it.remote.busy }
+        val action=RemoteAction.FocusAt(FocusPoint(.4f,.6f),checkNotNull(ready.remote.liveViewInfo).geometry,false)
+        controller.remoteAction(action)
+        assertEquals(FocusRequestPhase.SENDING,controller.state.value.remote.status.focusRequest?.phase)
+        assertTrue(controller.state.value.remote.busy)
+        controller.remoteAction(action)
+        barrier.complete(Unit)
+        await { it.remote.status.focusRequest?.phase==FocusRequestPhase.ACCEPTED && !it.remote.busy }
+        assertEquals(1,source.pointCalls.size); assertEquals(0,source.captures.get())
     }
     @Test fun cancellingConnectionReleasesResourcesAndDoesNotPublishLateSuccess() = runBlocking {
         val started = CompletableDeferred<Unit>()
@@ -213,14 +260,19 @@ class CameraNavigationTest {
         val copies = AtomicInteger()
         val parameterReads = java.util.concurrent.atomic.AtomicInteger()
         val parameterWrites = java.util.concurrent.atomic.AtomicInteger()
+        var parameterBarrier: CompletableDeferred<Unit>? = null
+        var parameterError: Exception? = null
+        var pointBarrier: CompletableDeferred<Unit>? = null
+        var remoteLiveView = true
         var frameBytes: ByteArray? = null
         var frameInfo: LiveViewInfo? = null
         val pointCalls = mutableListOf<FocusPoint>()
         override val remoteControl = object : RemoteCamera {
-            override val capabilities = RemoteCapabilities(true,true,true,true,true)
+            override val capabilities get() = RemoteCapabilities(remoteLiveView,true,true,true,true)
             override val liveViewInfo: LiveViewInfo? get() = frameInfo
             override suspend fun readParameters(): List<ShootingParameter> {
                 parameterReads.incrementAndGet()
+                parameterBarrier?.await(); parameterError?.let { throw it }
                 return listOf(ShootingParameter(ShootingSetting.ISO,DeviceProperty(0x500f,4,true,100,listOf(100,200))))
             }
             override suspend fun setParameter(setting: ShootingSetting, value: Long): List<ShootingParameter> {
@@ -233,6 +285,7 @@ class CameraNavigationTest {
             override suspend fun focus() = Unit
             override suspend fun focusAt(point: FocusPoint,geometry: LiveViewGeometry,autofocus: Boolean) {
                 check(geometry == frameInfo?.geometry); pointCalls += point
+                pointBarrier?.await()
             }
             override suspend fun capture(autofocus: Boolean, onAccepted: () -> Unit): CaptureReceipt {
                 check(!scanning); captures.incrementAndGet(); files = files + photo(2); onAccepted()

@@ -38,6 +38,10 @@ data class LiveViewInfo(val geometry: LiveViewGeometry, val area: FocusRegion? =
 enum class FocusRequestPhase { SENDING, ACCEPTED, FAILED }
 data class FocusRequest(val point: FocusPoint, val geometry: LiveViewGeometry, val phase: FocusRequestPhase)
 
+/** UI ticker and frame delivery are independent. A new frame can be newer than the last tick. */
+fun liveFrameIsFresh(live: Boolean, hasFrame: Boolean, receivedAt: Long, now: Long): Boolean =
+    live && hasFrame && (now - receivedAt).coerceAtLeast(0) < 2500
+
 /** The same centered ContentScale.Fit rectangle used by the monitor. */
 data class PreviewBounds(val left: Float, val top: Float, val width: Float, val height: Float) {
     fun point(x: Float, y: Float): FocusPoint? {

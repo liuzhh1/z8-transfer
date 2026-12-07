@@ -4,9 +4,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.selects.onTimeout
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -25,7 +26,8 @@ data class RemoteStatus(val busy: Boolean = false, val live: Boolean = false,
     val message: String = "", val error: String? = null, val captureBlocked: Boolean = false,
     val parameters: List<ShootingParameter> = emptyList(), val parametersLoaded: Boolean = false,
     val parameterGroup: ShootingGroup = ShootingGroup.COMMON, val parameterCoverage: String? = null,
-    val focusRequest: FocusRequest? = null)
+    val focusRequest: FocusRequest? = null,
+    val quickParameters: List<ShootingParameter> = emptyList())
 class CaptureUncertainException(message: String, cause: Throwable) : IOException(message, cause)
 
 /** One foreground session serializes frame polling, focus and shutter. No shutter is replayed. */
@@ -38,10 +40,15 @@ class RemoteSession(private val camera: RemoteCamera) {
         pending.set(false); return false
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     suspend fun run(onState: (RemoteStatus) -> Unit, onFrame: suspend (ByteArray) -> Unit,
         onAccepted: () -> Unit, onCleanupFailure: (Exception) -> Unit) {
         var status = RemoteStatus()
-        fun publish(value: RemoteStatus) { status = value; onState(value) }
+        fun publish(value: RemoteStatus) {
+            status = if (value.parametersLoaded && value.parameterGroup == ShootingGroup.COMMON)
+                value.copy(quickParameters = value.parameters) else value
+            onState(status)
+        }
         suspend fun execute(action: RemoteAction) {
             if (action is RemoteAction.Capture && status.captureBlocked) { pending.set(false); return }
             val group = when (action) {
@@ -110,9 +117,11 @@ class RemoteSession(private val camera: RemoteCamera) {
             else publish(status.copy(message = "当前连接支持遥控拍照，未开放实时取景"))
             var failures = 0
             var emptyFrames = 0
+            var nextAction: RemoteAction? = null
             while (true) {
                 currentCoroutineContext().ensureActive()
-                val action = if (status.live) actions.tryReceive().getOrNull() else actions.receive()
+                val action = nextAction ?: if (status.live) actions.tryReceive().getOrNull() else actions.receive()
+                nextAction = null
                 if (action != null) { execute(action); failures = 0; emptyFrames = 0 }
                 if (status.live) {
                     val before = System.nanoTime()
@@ -127,7 +136,11 @@ class RemoteSession(private val camera: RemoteCamera) {
                             publish(status.copy(live = false, focusRequest = null, error = error.message ?: "实时画面传输中断"))
                         }
                     }
-                    delay((125L - (System.nanoTime() - before) / 1_000_000).coerceAtLeast(20))
+                    // Wake for a user command instead of making it wait for the next 8 Hz frame tick.
+                    nextAction = select {
+                        actions.onReceive { it }
+                        onTimeout((125L - (System.nanoTime() - before) / 1_000_000).coerceAtLeast(20)) { null }
+                    }
                 }
             }
         } finally {

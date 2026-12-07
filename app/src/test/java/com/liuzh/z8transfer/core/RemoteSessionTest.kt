@@ -150,4 +150,33 @@ class RemoteSessionTest {
         assertEquals(FocusRequestPhase.ACCEPTED,status.focusRequest?.phase); assertNull(status.error)
         job.cancelAndJoin()
     }
+    @Test fun userCommandWakesTheFrameWaitWithoutWaitingForAnotherTick() = runTest {
+        val c = Camera(); val session = RemoteSession(c)
+        val job = launch { session.run({},{},{},{throw it}) }; runCurrent()
+        assertTrue(session.submit(RemoteAction.Focus)); runCurrent()
+        assertTrue("AF should run without advancing the 125 ms frame clock",c.calls.contains("focus"))
+        assertEquals(1,c.calls.count { it=="focus" }); job.cancelAndJoin()
+    }
+    @Test fun exposureCacheSurvivesOtherGroupsAndManualRefresh() = runTest {
+        val c=Camera(); val session=RemoteSession(c); var status=RemoteStatus()
+        val job=launch { session.run({status=it},{},{},{throw it}) }; runCurrent()
+        session.submit(RemoteAction.ReadParameters); runCurrent()
+        assertEquals(100L,status.quickParameters.single().property!!.current)
+        session.submit(RemoteAction.ReadParameterGroup(ShootingGroup.FOCUS)); runCurrent()
+        assertEquals(ShootingGroup.FOCUS,status.parameterGroup)
+        assertEquals(100L,status.quickParameters.single().property!!.current)
+        session.submit(RemoteAction.ReadParameters); runCurrent()
+        assertEquals(100L,status.quickParameters.single().property!!.current)
+        job.cancelAndJoin()
+    }
+    @Test fun commandsAtTheFrameTimeoutBoundaryAreNeitherLostNorRepeated() = runTest {
+        val c=Camera(); val session=RemoteSession(c)
+        val job=launch { session.run({},{},{},{throw it}) }; runCurrent()
+        repeat(12) { index ->
+            advanceTimeBy(125)
+            assertTrue(session.submit(RemoteAction.Focus)); runCurrent()
+            assertEquals(index+1,c.calls.count { it=="focus" })
+        }
+        job.cancelAndJoin()
+    }
 }

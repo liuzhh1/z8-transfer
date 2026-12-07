@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.liuzh.z8transfer.core.*
 
@@ -22,13 +23,19 @@ internal fun LiveViewFocusLayer(imageWidth: Int, imageHeight: Int, info: LiveVie
     request: FocusRequest?, enabled: Boolean, fresh: Boolean, onPoint: (FocusPoint) -> Unit) {
     val callback by rememberUpdatedState(onPoint)
     val pulse = remember { Animatable(1f) }
-    LaunchedEffect(request?.point,request?.phase) {
+    LaunchedEffect(request?.point) {
         if (request != null) { pulse.snapTo(1.25f); pulse.animateTo(1f,tween(180)) }
     }
     val activeRequest = request?.takeIf { fresh && it.geometry == info?.geometry }
     Canvas(Modifier.fillMaxSize().testTag("live-view-focus")
         .semantics {
             contentDescription = if (enabled) "点按实时画面选择对焦点" else "实时画面选点暂不可用"
+            stateDescription = when (activeRequest?.phase) {
+                FocusRequestPhase.SENDING -> "选点指令发送中"
+                FocusRequestPhase.ACCEPTED -> "选点指令已接受"
+                FocusRequestPhase.FAILED -> "选点失败"
+                null -> if (fresh && info?.area != null) "机身对焦区域已显示" else "机身对焦区域未显示"
+            }
             if (enabled) onClick("选择画面中心对焦点") { callback(FocusPoint(.5f,.5f)); true }
         }
         .pointerInput(enabled,imageWidth,imageHeight,info?.geometry) {
