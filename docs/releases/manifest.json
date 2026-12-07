@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_on": "2026-12-05",
+  "verified_on": "2026-12-07",
   "packages": [
     {
       "version": "v0.4.0",
@@ -149,6 +149,18 @@
       "github_release_status": "published",
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.2",
       "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.2/Z8Transfer-v0.15.2.apk"
+    },
+    {
+      "version": "v0.16.0",
+      "title": "Z8 Transfer v0.16.0 · 实时取景点选对焦",
+      "source_commit": "8d90b8bddfcfb74043831bdf7749dc4921fee1bf",
+      "apk_name": "Z8Transfer-v0.16.0.apk",
+      "size_bytes": 29328385,
+      "sha256": "d98fa2dfcf3c5550f6ee1ff59e121c3e625edd3b33bdc0527a1d4ec5ecb64470",
+      "notes": "v0.16.0.md",
+      "github_release_status": "published",
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.0",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.0/Z8Transfer-v0.16.0.apk"
     }
   ]
 }
