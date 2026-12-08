@@ -341,6 +341,22 @@
       "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
       "notes": "v0.17.4.md",
       "github_release_status": "not_published"
+    },
+    {
+      "version": "v0.17.5",
+      "channel": "beta",
+      "title": "Z8 Transfer v0.17.5 Beta · 单击调参与自动应用",
+      "source_commit": "3a174c0ecbcf0f2559d796653e1fa1a507d68ba5",
+      "apk_name": "Z8Transfer-v0.17.5-beta-full.apk",
+      "application_id": "com.liuzh.z8transfer.wifi",
+      "version_code": 27,
+      "debuggable": false,
+      "size_bytes": 3389249,
+      "sha256": "46358ceca4e170fde8214d4bfd1eef7ea7aac0932a193082b2bd8097e6c89f18",
+      "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
+      "notes": "v0.17.5.md",
+      "github_release_status": "prepared",
+      "github_prerelease": true
     }
   ]
 }
