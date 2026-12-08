@@ -57,6 +57,7 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
     expanded: Boolean = false, onToggleExpanded: () -> Unit = {},
     backgroundOpacity: Float = 1f, editorStyle: ParameterEditorStyle = ParameterEditorStyle.RULER,
     onEditorStyle: (ParameterEditorStyle) -> Unit = {}, onOpacity: (Float) -> Unit = {},
+    quickAccess: Boolean = false,
     onClose: () -> Unit) {
     var coverage by remember { mutableStateOf(false) }
     var appearance by rememberSaveable { mutableStateOf(false) }
@@ -75,8 +76,9 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                         .testTag("parameter-panel-title"))
                 TextButton(onClick = { keyboard?.hide(); appearance = true }, modifier = Modifier.testTag("parameter-appearance"),
                     contentPadding = PaddingValues(6.dp)) { Text("设置", color = CameraMuted, fontSize = 11.sp) }
-                TextButton(onClick = { keyboard?.hide(); if (selected != null) onSelect(null) else onClose() },
-                    contentPadding = PaddingValues(6.dp)) { Text(if (selected != null) "返回参数" else "返回取景", color = CameraYellow, fontSize = 11.sp) }
+                TextButton(onClick = { keyboard?.hide(); if (selected != null && !quickAccess) onSelect(null) else onClose() },
+                    modifier = Modifier.testTag("parameter-close"),
+                    contentPadding = PaddingValues(6.dp)) { Text(if (quickAccess) "收起" else if (selected != null) "返回参数" else "返回取景", color = CameraYellow, fontSize = 11.sp) }
             }
             if (selected == null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onToggleExpanded, modifier = Modifier.testTag("parameter-expand"),

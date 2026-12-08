@@ -39,11 +39,11 @@ class ParameterLayoutRegressionTest {
                     RemoteCapabilities(true,true,true,true),{ actions+=it },{}) } }
             }
         }
-        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("quick-ISO").performTouchInput { longClick() }
         compose.onNodeWithTag("shooting-parameters-panel").assertIsDisplayed()
         compose.onNodeWithTag("live-view-frame").assertIsDisplayed()
         compose.onNodeWithTag("parameter-apply").assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithText("返回参数").assertIsDisplayed()
+        compose.onNodeWithText("收起").assertIsDisplayed()
         compose.onNodeWithTag("remote-shutter").assertIsDisplayed()
         compose.onNodeWithTag("parameter-ruler").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("parameter-value-200").performScrollTo().performClick()
@@ -77,7 +77,7 @@ class ParameterLayoutRegressionTest {
         compose.setContent { Z8Theme { RemoteCameraContent(
             RemoteUiState(open = true, status = RemoteStatus(parameters = listOf(iso), parametersLoaded = true)),
             RemoteCapabilities(true,true,true,true), { actions += it }, {}) } }
-        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("quick-ISO").performTouchInput { longClick() }
         compose.onNodeWithTag("parameter-style-DIAL").assertDoesNotExist()
         compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithTag("parameter-style-DIAL").performClick()
@@ -96,7 +96,7 @@ class ParameterLayoutRegressionTest {
         compose.onNodeWithTag("parameter-opacity").assertDoesNotExist()
         compose.onNodeWithTag("parameter-control-surface").assert(SemanticsMatcher.expectValue(
             androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "控件透明度 65%"))
-        val frame = compose.onNodeWithTag("live-view-frame").fetchSemanticsNode().boundsInRoot
+        val frame = compose.onNodeWithTag("parameter-overlay-bounds").fetchSemanticsNode().boundsInRoot
         val panel = compose.onNodeWithTag("shooting-parameters-panel").fetchSemanticsNode().boundsInRoot
         assertTrue(panel.left >= frame.left && panel.right <= frame.right)
         assertTrue(panel.top >= frame.top && panel.bottom <= frame.bottom)
@@ -113,7 +113,7 @@ class ParameterLayoutRegressionTest {
         compose.setContent { Z8Theme { RemoteCameraContent(
             RemoteUiState(open=true,status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)),
             RemoteCapabilities(true,true,true,true), { actions += it }, {}) } }
-        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("quick-ISO").performTouchInput { longClick() }
         compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithTag("parameter-style-DIAL").performClick()
         compose.onNodeWithTag("parameter-settings-done").performClick()
@@ -151,7 +151,7 @@ class ParameterLayoutRegressionTest {
         compose.setContent { Z8Theme { RemoteCameraContent(
             RemoteUiState(open=true, frame=frame, status=RemoteStatus(parameters=listOf(iso), parametersLoaded=true)),
             RemoteCapabilities(true,true,true,true), {}, {}) } }
-        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("quick-ISO").performTouchInput { longClick() }
         compose.onNodeWithTag("parameter-dial").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("remote-shutter").assertIsDisplayed()
         capture("half-circle-transparency")
@@ -160,8 +160,8 @@ class ParameterLayoutRegressionTest {
         val screenshot = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
         compose.runOnIdle { view.draw(android.graphics.Canvas(screenshot)) }
         // Sample the empty top corner and the arc interior, away from labels and ticks.
-        val outside = screenshot.getPixel((dial.left + dial.width * .02f).toInt(), (dial.top + dial.height * .12f).toInt())
-        val inside = screenshot.getPixel(dial.center.x.toInt(), (dial.top + dial.height * .85f).toInt())
+        val outside = screenshot.getPixel((dial.left + dial.width * .18f).toInt(), (dial.top + dial.height * .12f).toInt())
+        val inside = screenshot.getPixel((dial.left + dial.width * .62f).toInt(), (dial.top + dial.height * .65f).toInt())
         assertTrue(android.graphics.Color.green(outside) > 100)
         assertTrue(android.graphics.Color.green(inside) in 90 until android.graphics.Color.green(outside))
     }
@@ -177,7 +177,7 @@ class ParameterLayoutRegressionTest {
                     RemoteCapabilities(true,true,true,true), {}, {}) } }
             }
         }
-        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("quick-ISO").performTouchInput { longClick() }
         compose.onNodeWithTag("parameter-apply").assertIsDisplayed()
         compose.onNodeWithTag("remote-shutter").assertIsDisplayed()
         compose.onNodeWithTag("parameter-dial").performScrollTo().assertIsDisplayed()
@@ -189,7 +189,7 @@ class ParameterLayoutRegressionTest {
         compose.setContent { Z8Theme { RemoteCameraContent(
             RemoteUiState(open=true,status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)),
             RemoteCapabilities(true,true,true,true),{actions+=it},{}) } }
-        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("quick-ISO").performTouchInput { longClick() }
         compose.onNodeWithTag("parameter-style-DIAL").assertDoesNotExist()
         compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithTag("parameter-style-DIAL").performClick()
@@ -209,7 +209,7 @@ class ParameterLayoutRegressionTest {
         compose.setContent { if (mounted) Z8Theme { RemoteCameraContent(
             RemoteUiState(open=true,status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)),
             RemoteCapabilities(true,true,true,true),{},{}) } }
-        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("quick-ISO").performTouchInput { longClick() }
         compose.onNodeWithTag("parameter-style-DIAL").assertDoesNotExist()
         compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithTag("parameter-style-DIAL").performClick()
@@ -219,7 +219,7 @@ class ParameterLayoutRegressionTest {
         compose.runOnIdle { mounted=false }
         compose.waitForIdle()
         compose.runOnIdle { mounted=true }
-        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("quick-ISO").performTouchInput { longClick() }
         compose.onNodeWithTag("parameter-dial").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithText("控件透明度 65%").assertIsDisplayed()

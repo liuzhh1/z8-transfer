@@ -64,7 +64,7 @@ class CameraUiRefinementTest {
         var remote by mutableStateOf(RemoteUiState(open=true,frame=scene(), status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)))
         val actions = mutableListOf<RemoteAction>()
         compose.setContent { Z8Theme { RemoteCameraContent(remote,RemoteCapabilities(true,true,true,true), { actions += it }, {}) } }
-        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("quick-ISO").performTouchInput { longClick() }
         compose.onNodeWithTag("parameter-ruler").assertIsDisplayed().performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
         compose.waitForIdle()
         assertTrue(actions.isEmpty())
