@@ -134,11 +134,16 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(Color.Black).testTag("live-view-frame"), contentAlignment = Alignment.Center) {
-                        LiveViewMonitor(state.frame, histogram, zebra, peaking, grid, Modifier.fillMaxSize(), rgb, zebraThreshold, edgeThreshold, frameNumber = state.frameNumber, receivedAt = state.receivedAt, frameFresh = fresh)
-                        state.frame?.let { frame -> LiveViewFocusLayer(frame.width,frame.height,state.liveViewInfo,
-                            state.status.focusRequest,touchEnabled,fresh) { point ->
-                            state.liveViewInfo?.let { onAction(RemoteAction.FocusAt(point,it.geometry,tapAutofocus && capabilities.autofocus)) }
-                        } }
+                        val frame = state.frame?.let { MonitorFrame(it, state.frameNumber, state.receivedAt, state.liveViewInfo) }
+                        LiveViewMonitor(frame, histogram, zebra, peaking, grid, Modifier.fillMaxSize(), rgb,
+                            zebraThreshold, edgeThreshold, fresh = fresh, now = now) { display ->
+                            LiveViewFocusLayer(display.width, display.height, display.info, state.status.focusRequest,
+                                touchEnabled && display.info != null, fresh) { point ->
+                                display.info?.let {
+                                    onAction(RemoteAction.FocusAt(point, it.geometry, tapAutofocus && capabilities.autofocus))
+                                }
+                            }
+                        }
                         if (state.frame == null) Text(if (capabilities.liveView) "等待相机实时画面…" else "当前连接不提供实时取景",
                             color = CameraMuted, fontSize = 12.sp)
                         TextButton(onClick = { fullscreen = !fullscreen; showParameters = false },

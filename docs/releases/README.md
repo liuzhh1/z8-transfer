@@ -1,6 +1,6 @@
-# 版本更新与测试安装包记录
+# 版本更新与安装包记录
 
-本页集中保存各版本更新、源码、验证记录及原始测试包 SHA-256。当前开发版本为 **v0.17.5 Beta**。
+本页集中保存各版本更新、源码、验证记录及安装包 SHA-256。主分支为 **v0.17.6**，见[完整功能说明](v0.17.6.md)。公开安装包以 GitHub Releases 的附件为准。
 
 [项目首页](../../README.md) · [完整版本历史](../../CHANGELOG.md) · [页面与功能说明](../FEATURE_GUIDE.md) · [全部海报](../posters/README.md)
 
@@ -30,6 +30,7 @@ v0.16.1 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/re
 | 版本 | 主要更新 | 详细记录 | 对应源码 |
 | --- | --- | --- | --- |
 | v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
+| v0.17.6 | 调参设置入口调整、连续监看与参数可用性核查 | [完整功能](v0.17.6.md) | [主线](https://github.com/liuzhh1/z8-transfer/tree/main) |
 | v0.17.5 | 单击调参、自动应用队列、连接复用 | [更新与验证](v0.17.5.md) | [主线](https://github.com/liuzhh1/z8-transfer/tree/main) |
 | v0.17.4 | 底部长按调参、固定布局与展开收起动画 | [更新与验证](v0.17.4.md) | [开发分支](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.17.3-half-circle-dial) |
 | v0.17.3 | 半圆拨盘、连续转动、松手吸附与透明合成 | [更新与验证](v0.17.3.md) | [开发分支](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.17.3-half-circle-dial) |

@@ -51,6 +51,9 @@ import kotlin.math.roundToInt
 
 internal enum class ParameterEditorStyle { RULER, DIAL }
 
+private fun ShootingParameter.hasScaleEditor(): Boolean =
+    editable && property?.type != 0xffff && setting.usesRuler()
+
 @Composable
 internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteAction) -> Unit,
     selected: ShootingSetting?, onSelect: (ShootingSetting?) -> Unit, modifier: Modifier = Modifier,
@@ -59,13 +62,11 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
     onEditorStyle: (ParameterEditorStyle) -> Unit = {}, onOpacity: (Float) -> Unit = {},
     onClose: () -> Unit) {
     var coverage by remember { mutableStateOf(false) }
-    var appearance by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
     val group = state.status.parameterGroup
-    val editingScale = state.status.parameters.any {
-        it.setting == selected && it.editable && it.property?.type != 0xffff && it.setting.usesRuler()
-    }
+    val editingScale = state.status.parameters.firstOrNull { it.setting == selected }?.hasScaleEditor() == true
+    var appearance by remember(selected, editingScale) { mutableStateOf(false) }
     Surface(modifier.fillMaxWidth().testTag("shooting-parameters-panel"),
         color = if (editingScale) Color.Transparent else CameraPanel, contentColor = Color.White) {
         Column(Modifier.fillMaxSize().padding(horizontal = if (editingScale) 0.dp else 10.dp)) {
@@ -73,8 +74,6 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                 Text(selected?.title ?: "i  拍摄参数", fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f).clickable(enabled = selected != null, onClick = onToggleExpanded)
                         .testTag("parameter-panel-title"))
-                TextButton(onClick = { keyboard?.hide(); appearance = true }, modifier = Modifier.testTag("parameter-appearance"),
-                    contentPadding = PaddingValues(6.dp)) { Text("设置", color = CameraMuted, fontSize = 11.sp) }
                 TextButton(onClick = { keyboard?.hide(); if (selected != null) onSelect(null) else onClose() },
                     contentPadding = PaddingValues(6.dp)) { Text(if (selected != null) "返回参数" else "返回取景", color = CameraYellow, fontSize = 11.sp) }
             }
@@ -123,7 +122,10 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                     parameter == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(if (state.busy) "正在读取相机档位…" else "参数暂不可用，请刷新", color = CameraMuted)
                     }
-                    parameter.editable && parameter.property?.type != 0xffff && parameter.setting.usesRuler() -> RulerParameterEditor(parameter, state, onAction, editorStyle, backgroundOpacity) { appearance = true }
+                    parameter.hasScaleEditor() -> RulerParameterEditor(parameter, state, onAction, editorStyle, backgroundOpacity) {
+                        keyboard?.hide()
+                        appearance = true
+                    }
                     else -> LazyColumn(Modifier.fillMaxSize().testTag("parameter-options")) {
                         if (parameter.property?.type == 0xffff) items(parameter.property.textChoices, key = { it }) { text ->
                             ParameterChoice(text, parameter.property.currentText == text, !state.busy, "parameter-text-$text") {
@@ -140,7 +142,7 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
 
         }
     }
-    if (appearance) AlertDialog(onDismissRequest = { appearance = false }, containerColor = CameraPanel,
+    if (editingScale && appearance) AlertDialog(onDismissRequest = { appearance = false }, containerColor = CameraPanel,
         titleContentColor = Color.White, textContentColor = Color.White,
         title = { Text("调参控件设置") }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("parameter-control-settings")) {
@@ -175,7 +177,7 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
 private fun ParameterHelp(group: ShootingGroup) {
     Text(when (group) {
         ShootingGroup.EXPOSURE -> "M 模式固定 ISO 时，补偿主要改变曝光指示。"
-        ShootingGroup.FOCUS -> "AF-ON 只发送一次机身自动对焦指令，沿用机身的 AF-S / AF-C / MF、AF 区域和主体识别设置；不会自动改为中央点，也不等于持续按住机身 AF-ON。本版尚未适配触屏移动对焦点，不代表 Z8 不支持。"
+        ShootingGroup.FOCUS -> "AF-ON 触发一次机身自动对焦，沿用机身对焦设置。连接支持选点且取景画面有效时，可返回取景点按选点，或点按选点并触发 AF。"
         ShootingGroup.RELEASE -> "连拍 / 自拍可能一次产生多张照片。"
         ShootingGroup.COLOR -> "色温需配合机身白平衡模式使用。"
         ShootingGroup.VIDEO -> "视频设置需先在机身切到视频模式；本版不提供录像开始/停止。请切回照片模式后拍照。"

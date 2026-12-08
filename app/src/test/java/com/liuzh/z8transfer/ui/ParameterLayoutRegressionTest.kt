@@ -75,6 +75,32 @@ class ParameterLayoutRegressionTest {
         compose.onNodeWithTag("live-view-frame").assertIsDisplayed()
     }
 
+    @Test fun appearanceSettingsAreOnlyAvailableInsideTheScaleEditor() {
+        val mode = ShootingParameter(ShootingSetting.MODE, DeviceProperty(0x500e, 4, true, 1, listOf(1, 2, 3, 4)))
+        compose.setContent { Z8Theme { RemoteCameraContent(
+            RemoteUiState(open = true, status = RemoteStatus(parameters = listOf(mode, iso), parametersLoaded = true)),
+            RemoteCapabilities(true, true, true, true), {}, {}) } }
+
+        compose.onNodeWithTag("remote-parameters").performClick()
+        compose.onNodeWithTag("parameter-appearance").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-expand").performClick()
+        compose.onNodeWithTag("parameter-appearance").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-MODE").performClick()
+        compose.onNodeWithTag("parameter-value-1").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-appearance").assertDoesNotExist()
+
+        compose.onNodeWithTag("quick-APERTURE").performClick()
+        compose.onNodeWithText("参数暂不可用，请刷新").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-appearance").assertDoesNotExist()
+        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("parameter-ruler").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-appearance").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("parameter-control-settings").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-settings-done").performClick()
+        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("parameter-appearance").assertDoesNotExist()
+    }
+
     @Test fun dialAndOpacityStayInsideLiveViewAndWriteAutomatically() {
         compose.activity.getSharedPreferences("parameter-overlay", 0).edit().clear().commit()
         val actions = mutableListOf<RemoteAction>()
