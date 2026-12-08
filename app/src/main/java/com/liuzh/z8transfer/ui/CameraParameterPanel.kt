@@ -18,7 +18,6 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.geometry.Size
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -40,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -71,12 +72,18 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
     val group = state.status.parameterGroup
-    Surface(modifier.fillMaxWidth().testTag("shooting-parameters-panel"), color = CameraPanel.copy(alpha = backgroundOpacity), contentColor = Color.White) {
+    val editingScale = state.status.parameters.any {
+        it.setting == selected && it.editable && it.property?.type != 0xffff && it.setting.usesRuler()
+    }
+    Surface(modifier.fillMaxWidth().testTag("shooting-parameters-panel"),
+        color = if (editingScale) Color.Transparent else CameraPanel, contentColor = Color.White) {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(CameraPanel).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(selected?.title ?: "i  拍摄参数", fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f).clickable(enabled = selected != null, onClick = onToggleExpanded)
                         .testTag("parameter-panel-title"))
+                TextButton(onClick = { keyboard?.hide(); appearance = true }, modifier = Modifier.testTag("parameter-appearance"),
+                    contentPadding = PaddingValues(6.dp)) { Text("设置", color = CameraMuted, fontSize = 11.sp) }
                 TextButton(onClick = { keyboard?.hide(); if (selected != null) onSelect(null) else onClose() },
                     contentPadding = PaddingValues(6.dp)) { Text(if (selected != null) "返回参数" else "返回取景", color = CameraYellow, fontSize = 11.sp) }
             }
@@ -99,25 +106,6 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                         Text(next.title, color = if (next == group) CameraBlack else Color.White, fontSize = 11.sp)
                     }
                 }
-            }
-            if (selected?.usesRuler() == true) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-                    ParameterEditorStyle.entries.forEachIndexed { index, style ->
-                        SegmentedButton(selected = editorStyle == style, onClick = { onEditorStyle(style) },
-                            shape = SegmentedButtonDefaults.itemShape(index, 2),
-                            modifier = Modifier.testTag("parameter-style-${style.name}")) {
-                            Text(if (style == ParameterEditorStyle.RULER) "标尺" else "拨盘", fontSize = 11.sp)
-                        }
-                    }
-                }
-                TextButton(onClick = { appearance = !appearance }, modifier = Modifier.testTag("parameter-appearance")) {
-                    Text("透明度", color = CameraYellow, fontSize = 11.sp)
-                }
-            }
-            if (appearance) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("背景 ${(backgroundOpacity * 100).roundToInt()}%", color = Color.White, fontSize = 11.sp)
-                Slider(backgroundOpacity, onOpacity, valueRange = .15f..1f,
-                    modifier = Modifier.weight(1f).testTag("parameter-opacity"))
             }
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = CameraYellow, trackColor = CameraPanel)
             else Spacer(Modifier.height(2.dp))
@@ -142,7 +130,7 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                     parameter == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(if (state.busy) "正在读取相机档位…" else "参数暂不可用，请刷新", color = CameraMuted)
                     }
-                    parameter.editable && parameter.property?.type != 0xffff && parameter.setting.usesRuler() -> RulerParameterEditor(parameter, state.busy, onAction, editorStyle)
+                    parameter.editable && parameter.property?.type != 0xffff && parameter.setting.usesRuler() -> RulerParameterEditor(parameter, state.busy, onAction, editorStyle, backgroundOpacity)
                     else -> LazyColumn(Modifier.fillMaxSize().testTag("parameter-options")) {
                         if (parameter.property?.type == 0xffff) items(parameter.property.textChoices, key = { it }) { text ->
                             ParameterChoice(text, parameter.property.currentText == text, !state.busy, "parameter-text-$text") {
@@ -159,6 +147,28 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
 
         }
     }
+    if (appearance) AlertDialog(onDismissRequest = { appearance = false }, containerColor = CameraPanel,
+        titleContentColor = Color.White, textContentColor = Color.White,
+        title = { Text("调参控件设置") }, text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).testTag("parameter-control-settings")) {
+                Text("调节方式", fontSize = 13.sp)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    ParameterEditorStyle.entries.forEachIndexed { index, style ->
+                        SegmentedButton(selected = editorStyle == style, onClick = { onEditorStyle(style) },
+                            shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            modifier = Modifier.testTag("parameter-style-${style.name}")) {
+                            Text(if (style == ParameterEditorStyle.RULER) "标尺" else "拨盘")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Text("控件透明度 ${((1f - backgroundOpacity) * 100).roundToInt()}%", fontSize = 13.sp)
+                Slider(1f - backgroundOpacity, { onOpacity(1f - it) }, valueRange = 0f.. .85f,
+                    modifier = Modifier.testTag("parameter-opacity"))
+            }
+        }, confirmButton = { TextButton(onClick = { appearance = false }, modifier = Modifier.testTag("parameter-settings-done")) {
+            Text("完成", color = CameraYellow)
+        } })
     if (coverage) AlertDialog(onDismissRequest = { coverage = false }, title = { Text("相机控制能力") },
         text = { Text(state.status.parameterCoverage.orEmpty().substringBefore("属性编号："),
             modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) },
@@ -207,7 +217,7 @@ private fun ParameterChoice(label: String, selected: Boolean, enabled: Boolean, 
 
 @Composable
 private fun RulerParameterEditor(parameter: ShootingParameter, busy: Boolean, onAction: (RemoteAction) -> Unit,
-    editorStyle: ParameterEditorStyle) {
+    editorStyle: ParameterEditorStyle, controlOpacity: Float) {
     val scale = remember(parameter) { ParameterScale(parameter) }
     val actual = parameter.property?.current ?: scale.valueAt(0)
     var draft by rememberSaveable(parameter.setting, actual) { mutableLongStateOf(actual) }
@@ -217,7 +227,7 @@ private fun RulerParameterEditor(parameter: ShootingParameter, busy: Boolean, on
     val keyboard = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("parameter-editor-scroll")) {
-            Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(CameraPanel).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("相机当前  ${parameter.currentLabel}", color = CameraMuted, fontSize = 11.sp,
                         modifier = Modifier.testTag("parameter-confirmed-value"))
@@ -236,14 +246,20 @@ private fun RulerParameterEditor(parameter: ShootingParameter, busy: Boolean, on
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                         focusedBorderColor = CameraYellow, unfocusedBorderColor = CameraMuted, cursorColor = CameraYellow,
                         focusedLabelColor = CameraYellow, unfocusedLabelColor = CameraMuted),
-                    modifier = Modifier.fillMaxWidth().testTag("parameter-range-input"))
-            } else if (editorStyle == ParameterEditorStyle.DIAL)
-                CameraValueDial(parameter, scale, draft, !busy, { draft = it }, { scrolling = it })
-            else CameraValueRuler(parameter, scale, draft, !busy, { draft = it }, { scrolling = it })
+                    modifier = Modifier.fillMaxWidth().background(CameraPanel).testTag("parameter-range-input"))
+            } else Box(Modifier.fillMaxWidth().testTag("parameter-control-surface").semantics {
+                stateDescription = "控件透明度 ${((1f - controlOpacity) * 100).roundToInt()}%"
+            }) {
+                if (editorStyle == ParameterEditorStyle.DIAL)
+                    CameraValueDial(parameter, scale, draft, !busy, { draft = it }, { scrolling = it }, controlOpacity)
+                else Box(Modifier.background(CameraPanel.copy(alpha = controlOpacity))) {
+                    CameraValueRuler(parameter, scale, draft, !busy, { draft = it }, { scrolling = it })
+                }
+            }
             Spacer(Modifier.height(8.dp))
         }
         HorizontalDivider(color = CameraMuted.copy(alpha = .2f))
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(CameraPanel).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (busy) "正在等待相机确认…" else if (draft == actual && !numericInput)
                 if (editorStyle == ParameterEditorStyle.DIAL) "转动拨盘选择档位" else "滑动标尺，松手吸附档位"
                 else "待应用 · 确认后同步相机",
@@ -262,13 +278,17 @@ private fun RulerParameterEditor(parameter: ShootingParameter, busy: Boolean, on
 
 @Composable
 private fun CameraValueDial(parameter: ShootingParameter, scale: ParameterScale, value: Long, enabled: Boolean,
-    onValue: (Long) -> Unit, onScrolling: (Boolean) -> Unit) {
+    onValue: (Long) -> Unit, onScrolling: (Boolean) -> Unit, opacity: Float) {
     val haptic = LocalHapticFeedback.current
     val latestValue by rememberUpdatedState(value)
     val update by rememberUpdatedState(onValue)
     val moving by rememberUpdatedState(onScrolling)
     DisposableEffect(Unit) { onDispose { moving(false) } }
-    Canvas(Modifier.fillMaxWidth().height(136.dp).testTag("parameter-dial")
+    val labelPaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = android.graphics.Paint.Align.CENTER
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+    } }
+    Canvas(Modifier.fillMaxWidth().height(176.dp).testTag("parameter-dial")
         .semantics {
             contentDescription = "${parameter.setting.title}拨盘"
             progressBarRangeInfo = ProgressBarRangeInfo(scale.indexOf(value).toFloat(), 0f..(scale.count - 1).coerceAtLeast(0).toFloat(), (scale.count - 2).coerceAtLeast(0))
@@ -292,7 +312,7 @@ private fun CameraValueDial(parameter: ShootingParameter, scale: ParameterScale,
                     var delta = atan2(current.y, current.x) - atan2(previous.y, previous.x)
                     if (delta > PI) delta -= (2 * PI).toFloat()
                     if (delta < -PI) delta += (2 * PI).toFloat()
-                    remainder += delta / .18f
+                    remainder += delta / .48f
                     val steps = remainder.toInt()
                     if (steps != 0) {
                         remainder -= steps
@@ -308,21 +328,44 @@ private fun CameraValueDial(parameter: ShootingParameter, scale: ParameterScale,
         }) {
         val radius = minOf(size.width, size.height) / 2 - 8.dp.toPx()
         val center = Offset(size.width / 2, size.height / 2)
-        drawCircle(CameraMuted.copy(alpha = .15f), radius, center)
-        drawCircle(CameraMuted.copy(alpha = .5f), radius, center, style = Stroke(1.dp.toPx()))
+        drawCircle(CameraPanel.copy(alpha = opacity), radius, center)
+        drawCircle(Color.White.copy(alpha = .25f), radius, center, style = Stroke(1.dp.toPx()))
+        drawCircle(Color.White.copy(alpha = .12f), radius - 4.dp.toPx(), center, style = Stroke(1.dp.toPx()))
         val index = scale.indexOf(value)
-        for (tick in 0 until 40) {
-            val angle = tick * 2 * PI / 40 - PI / 2 + index * .18
-            val outer = Offset(center.x + cos(angle).toFloat() * radius, center.y + sin(angle).toFloat() * radius)
-            val innerRadius = radius - (if (tick % 5 == 0) 12.dp.toPx() else 6.dp.toPx())
-            val inner = Offset(center.x + cos(angle).toFloat() * innerRadius, center.y + sin(angle).toFloat() * innerRadius)
-            drawLine(CameraMuted, inner, outer, 1.dp.toPx())
+        // Each major tick is one camera-advertised stop; the pointer stays fixed at twelve o'clock.
+        for (relative in -5..5) {
+            val stopIndex = index + relative
+            if (stopIndex !in 0 until scale.count) continue
+            val angle = -PI / 2 + relative * .48
+            for (minor in 0..3) {
+                if (stopIndex == scale.count - 1 && minor > 0) continue
+                val tickAngle = angle + minor * .12
+                val major = minor == 0
+                val outerRadius = radius - 8.dp.toPx()
+                val innerRadius = outerRadius - (if (major) 14.dp.toPx() else 6.dp.toPx())
+                val tone = if (relative == 0 && major) CameraYellow else Color.White.copy(alpha = if (major) .9f else .4f)
+                drawLine(tone,
+                    Offset(center.x + cos(tickAngle).toFloat() * innerRadius, center.y + sin(tickAngle).toFloat() * innerRadius),
+                    Offset(center.x + cos(tickAngle).toFloat() * outerRadius, center.y + sin(tickAngle).toFloat() * outerRadius),
+                    if (major) 1.6.dp.toPx() else .7.dp.toPx())
+            }
+            if (relative % 2 == 0) {
+                val labelRadius = radius - 34.dp.toPx()
+                labelPaint.textSize = 9.sp.toPx()
+                labelPaint.color = if (relative == 0) android.graphics.Color.rgb(255,207,69) else android.graphics.Color.WHITE
+                val label = parameter.label(scale.valueAt(stopIndex))
+                val maxLabelWidth = 40.dp.toPx()
+                val measured = labelPaint.measureText(label)
+                if (measured > maxLabelWidth) labelPaint.textSize *= maxLabelWidth / measured
+                val x = center.x + cos(angle).toFloat() * labelRadius
+                val y = center.y + sin(angle).toFloat() * labelRadius - (labelPaint.ascent() + labelPaint.descent()) / 2
+                drawIntoCanvas { it.nativeCanvas.drawText(label, x, y, labelPaint) }
+            }
         }
+        drawCircle(CameraBlack.copy(alpha = opacity), radius * .26f, center)
+        drawCircle(Color.White.copy(alpha = .18f), radius * .26f, center, style = Stroke(1.dp.toPx()))
         drawLine(CameraYellow, Offset(center.x, center.y - radius - 4.dp.toPx()),
             Offset(center.x, center.y - radius + 14.dp.toPx()), 3.dp.toPx())
-        drawArc(CameraYellow, -90f, if (scale.count <= 1) 0f else 360f * index / (scale.count - 1), false,
-            topLeft = center - Offset(radius * .55f, radius * .55f),
-            size = Size(radius * 1.1f, radius * 1.1f), style = Stroke(3.dp.toPx()))
     }
 }
 
