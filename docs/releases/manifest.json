@@ -245,6 +245,42 @@
       "github_prerelease": true,
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.1",
       "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.1/Z8Transfer-v0.17.1-beta.apk"
+    },
+    {
+      "version": "v0.17.2",
+      "channel": "release",
+      "title": "Z8 Transfer v0.17.2 · 调参控件设置",
+      "source_commit": "48dd48c4abed4e169d50610107c7d0dc6284b27f",
+      "apk_name": "Z8Transfer-v0.17.2-release.apk",
+      "application_id": "com.liuzh.z8transfer",
+      "version_code": 24,
+      "debuggable": false,
+      "size_bytes": 3372849,
+      "sha256": "b859931a9997eb3224ef7e222a94d5073759619d46bd2fe59bfd48329d64588d",
+      "certificate_sha256": "c827f2d9b8b337b461024804efec0d510dec757017faa7a7ab0a2c2d3755eb4b",
+      "notes": "v0.17.2.md",
+      "github_release_status": "published",
+      "github_prerelease": true,
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.2",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-release.apk"
+    },
+    {
+      "version": "v0.17.2",
+      "channel": "beta",
+      "title": "Z8 Transfer v0.17.2 · 调参控件设置",
+      "source_commit": "48dd48c4abed4e169d50610107c7d0dc6284b27f",
+      "apk_name": "Z8Transfer-v0.17.2-beta.apk",
+      "application_id": "com.liuzh.z8transfer.wifi",
+      "version_code": 24,
+      "debuggable": false,
+      "size_bytes": 3372865,
+      "sha256": "2dcbf1a620f45bdd76c5a459ee3267e02821887e62b89a0111f53bc0802c5027",
+      "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
+      "notes": "v0.17.2.md",
+      "github_release_status": "published",
+      "github_prerelease": true,
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.2",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-beta.apk"
     }
   ]
 }
