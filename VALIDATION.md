@@ -1,3 +1,26 @@
+# Z8 Transfer v0.17.3 半圆参数拨盘回归
+
+日期：2026-12-08；基于 `221af68` 的 v0.17.2 主线，版本 `0.17.3` / versionCode `25`。
+
+接入已保存的半圆拨盘组件与布局修改，替换旧圆形拨盘，保留确认写入与回读流程。固定金色指针、旋转刻度和切线标签，连续角度拖动、边界限制、触觉反馈与松手弹簧吸附；弧外保持透明，弧内按透明度合成。调参叠层位于取景区域内，快门独立保留。
+
+完整任务 `:app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleBeta :app:lintRelease :app:lintBeta` 成功。**325 项测试通过，0 失败 / 0 错误 / 0 跳过**；Debug、Release、Beta 的 Lint 均 0 错误、5 项提示（1 项既有 API 属性兼容、3 项 SharedPreferences KTX 建议、1 项 Canvas 旋转 KTX 建议）。
+
+新增与更新回归覆盖连续移动但尚未跨档、松手吸附、拖动中禁止确认、真实触摸跨档后仅确认时写相机、真实档位边界、透明背景像素合成、440 dp 高度和 1.8 倍字体下确认及快门可见。保留原传输、FTP、遥控、监看和横屏布局回归。透明合成测试首次采样落在横向测试图像的留黑区，改用覆盖采样区域的纵向测试图像后通过；未放宽透明度断言。
+
+两份 APK 通过签名、版本、包名、不可调试 Manifest、无测试 Activity 和 16 KiB 对齐校验。额外检查最终 DEX 包含 `arc-snap` 与半圆拨盘文案，确认交付包已包含新组件。Release 与 Beta 证书均与 v0.17.2 相同，可覆盖对应通道原包，无需新的签名备份。
+
+JDK 21 / Gradle 8.13 / SDK 36 / Robolectric API 35，缓存依赖离线构建。未连接真实 Z8 或用户手机，不能以模拟 UI 和协议测试替代实机手感、相机响应或固件参数可写性验证。当前拨盘用于拍摄参数，不包含相机变焦控制。
+
+| 通道 | 文件名 | 字节数 | SHA-256 | 证书 SHA-256 |
+| --- | --- | --- | --- | --- |
+| release | `Z8Transfer-v0.17.3-release.apk` | 3,372,849 | `84c3120153aba3501ee46c1eeb1f43e01457a54f22f709861e58a6abcd5ddcfa` | `c827f2d9b8b337b461024804efec0d510dec757017faa7a7ab0a2c2d3755eb4b` |
+| beta | `Z8Transfer-v0.17.3-beta.apk` | 3,372,865 | `5cff2338c6c32d994f9dcf74ac638417cc0f21947371bd76a18738015064cc1b` | `513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e` |
+
+[本版说明](docs/releases/v0.17.3.md)
+
+---
+
 # Z8 Transfer v0.17.2 调参控件设置回归
 
 日期：2026-12-08；基于 `1d1eab6` 的 v0.17.1 主线，版本 `0.17.2` / versionCode `24`。

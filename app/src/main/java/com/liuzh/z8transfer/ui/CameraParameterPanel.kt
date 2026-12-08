@@ -15,13 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.drawscope.Stroke
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.PI
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,8 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -251,7 +242,7 @@ private fun RulerParameterEditor(parameter: ShootingParameter, busy: Boolean, on
                 stateDescription = "控件透明度 ${((1f - controlOpacity) * 100).roundToInt()}%"
             }) {
                 if (editorStyle == ParameterEditorStyle.DIAL)
-                    CameraValueDial(parameter, scale, draft, !busy, { draft = it }, { scrolling = it }, controlOpacity)
+                    ArcParameterDial(parameter, scale, draft, !busy, { draft = it }, { scrolling = it }, controlOpacity)
                 else Box(Modifier.background(CameraPanel.copy(alpha = controlOpacity))) {
                     CameraValueRuler(parameter, scale, draft, !busy, { draft = it }, { scrolling = it })
                 }
@@ -273,99 +264,6 @@ private fun RulerParameterEditor(parameter: ShootingParameter, busy: Boolean, on
                 Text("确认", fontSize = 12.sp)
             }
         }
-    }
-}
-
-@Composable
-private fun CameraValueDial(parameter: ShootingParameter, scale: ParameterScale, value: Long, enabled: Boolean,
-    onValue: (Long) -> Unit, onScrolling: (Boolean) -> Unit, opacity: Float) {
-    val haptic = LocalHapticFeedback.current
-    val latestValue by rememberUpdatedState(value)
-    val update by rememberUpdatedState(onValue)
-    val moving by rememberUpdatedState(onScrolling)
-    DisposableEffect(Unit) { onDispose { moving(false) } }
-    val labelPaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = android.graphics.Paint.Align.CENTER
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-    } }
-    Canvas(Modifier.fillMaxWidth().height(176.dp).testTag("parameter-dial")
-        .semantics {
-            contentDescription = "${parameter.setting.title}拨盘"
-            progressBarRangeInfo = ProgressBarRangeInfo(scale.indexOf(value).toFloat(), 0f..(scale.count - 1).coerceAtLeast(0).toFloat(), (scale.count - 2).coerceAtLeast(0))
-            setProgress { target ->
-                if (!enabled || scale.count == 0) false else {
-                    onValue(scale.valueAt(target.roundToInt().coerceIn(0, scale.count - 1))); true
-                }
-            }
-        }
-        .pointerInput(parameter.setting, scale, enabled) {
-            if (!enabled || scale.count == 0) return@pointerInput
-            var remainder = 0f
-            var dragIndex = scale.indexOf(latestValue)
-            detectDragGestures(onDragStart = { remainder = 0f; dragIndex = scale.indexOf(latestValue); moving(true) },
-                onDragEnd = { moving(false) }, onDragCancel = { moving(false) }) { change, amount ->
-                change.consume()
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val previous = change.position - amount - center
-                val current = change.position - center
-                if (previous.getDistance() > 20.dp.toPx() && current.getDistance() > 20.dp.toPx()) {
-                    var delta = atan2(current.y, current.x) - atan2(previous.y, previous.x)
-                    if (delta > PI) delta -= (2 * PI).toFloat()
-                    if (delta < -PI) delta += (2 * PI).toFloat()
-                    remainder += delta / .48f
-                    val steps = remainder.toInt()
-                    if (steps != 0) {
-                        remainder -= steps
-                        val index = (dragIndex + steps).coerceIn(0, scale.count - 1)
-                        if (index != dragIndex) {
-                            dragIndex = index
-                            update(scale.valueAt(index))
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                    }
-                }
-            }
-        }) {
-        val radius = minOf(size.width, size.height) / 2 - 8.dp.toPx()
-        val center = Offset(size.width / 2, size.height / 2)
-        drawCircle(CameraPanel.copy(alpha = opacity), radius, center)
-        drawCircle(Color.White.copy(alpha = .25f), radius, center, style = Stroke(1.dp.toPx()))
-        drawCircle(Color.White.copy(alpha = .12f), radius - 4.dp.toPx(), center, style = Stroke(1.dp.toPx()))
-        val index = scale.indexOf(value)
-        // Each major tick is one camera-advertised stop; the pointer stays fixed at twelve o'clock.
-        for (relative in -5..5) {
-            val stopIndex = index + relative
-            if (stopIndex !in 0 until scale.count) continue
-            val angle = -PI / 2 + relative * .48
-            for (minor in 0..3) {
-                if (stopIndex == scale.count - 1 && minor > 0) continue
-                val tickAngle = angle + minor * .12
-                val major = minor == 0
-                val outerRadius = radius - 8.dp.toPx()
-                val innerRadius = outerRadius - (if (major) 14.dp.toPx() else 6.dp.toPx())
-                val tone = if (relative == 0 && major) CameraYellow else Color.White.copy(alpha = if (major) .9f else .4f)
-                drawLine(tone,
-                    Offset(center.x + cos(tickAngle).toFloat() * innerRadius, center.y + sin(tickAngle).toFloat() * innerRadius),
-                    Offset(center.x + cos(tickAngle).toFloat() * outerRadius, center.y + sin(tickAngle).toFloat() * outerRadius),
-                    if (major) 1.6.dp.toPx() else .7.dp.toPx())
-            }
-            if (relative % 2 == 0) {
-                val labelRadius = radius - 34.dp.toPx()
-                labelPaint.textSize = 9.sp.toPx()
-                labelPaint.color = if (relative == 0) android.graphics.Color.rgb(255,207,69) else android.graphics.Color.WHITE
-                val label = parameter.label(scale.valueAt(stopIndex))
-                val maxLabelWidth = 40.dp.toPx()
-                val measured = labelPaint.measureText(label)
-                if (measured > maxLabelWidth) labelPaint.textSize *= maxLabelWidth / measured
-                val x = center.x + cos(angle).toFloat() * labelRadius
-                val y = center.y + sin(angle).toFloat() * labelRadius - (labelPaint.ascent() + labelPaint.descent()) / 2
-                drawIntoCanvas { it.nativeCanvas.drawText(label, x, y, labelPaint) }
-            }
-        }
-        drawCircle(CameraBlack.copy(alpha = opacity), radius * .26f, center)
-        drawCircle(Color.White.copy(alpha = .18f), radius * .26f, center, style = Stroke(1.dp.toPx()))
-        drawLine(CameraYellow, Offset(center.x, center.y - radius - 4.dp.toPx()),
-            Offset(center.x, center.y - radius + 14.dp.toPx()), 3.dp.toPx())
     }
 }
 

@@ -108,6 +108,82 @@ class ParameterLayoutRegressionTest {
         compose.activity.getSharedPreferences("parameter-overlay", 0).edit().clear().commit()
     }
 
+    @Test fun dialMovesBeforeCrossingAStop() {
+        val actions = mutableListOf<RemoteAction>()
+        compose.setContent { Z8Theme { RemoteCameraContent(
+            RemoteUiState(open=true,status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)),
+            RemoteCapabilities(true,true,true,true), { actions += it }, {}) } }
+        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("parameter-appearance").performClick()
+        compose.onNodeWithTag("parameter-style-DIAL").performClick()
+        compose.onNodeWithTag("parameter-settings-done").performClick()
+        compose.onNodeWithTag("parameter-dial").performScrollTo()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("parameter-dial").performScrollTo().performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(width * .5f, height * .25f))
+            moveBy(androidx.compose.ui.geometry.Offset(width * .04f, 0f))
+            moveBy(androidx.compose.ui.geometry.Offset(width * .012f, 0f))
+        }
+        compose.waitForIdle()
+        val description = compose.onNodeWithTag("parameter-dial").fetchSemanticsNode().config[
+            androidx.compose.ui.semantics.SemanticsProperties.StateDescription]
+        val stopAngle = ARC_STOP_RADIANS * 180f / kotlin.math.PI.toFloat()
+        val dragAngle = description.substringAfter("盘面角度 ").toFloat()
+        assertTrue(dragAngle > stopAngle && dragAngle < stopAngle * 1.5f)
+        compose.onNodeWithTag("parameter-draft-value").assertTextEquals("200")
+        compose.onNodeWithTag("parameter-apply").assertIsNotEnabled()
+        assertTrue(actions.isEmpty())
+        compose.onNodeWithTag("parameter-dial").performTouchInput { up() }
+        compose.waitForIdle()
+        val snapped = compose.onNodeWithTag("parameter-dial").fetchSemanticsNode().config[
+            androidx.compose.ui.semantics.SemanticsProperties.StateDescription]
+        assertEquals(stopAngle, snapped.substringAfter("盘面角度 ").toFloat(), .01f)
+        compose.onNodeWithTag("parameter-apply").assertIsEnabled()
+    }
+
+    @Test fun halfCircleTransparencyCompositesOverLiveView() {
+        compose.activity.getSharedPreferences("parameter-overlay", 0).edit()
+            .putString("style", ParameterEditorStyle.DIAL.name).putFloat("opacity", .35f).commit()
+        val frame = android.graphics.Bitmap.createBitmap(720, 1280, android.graphics.Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.rgb(80, 180, 210))
+        }
+        compose.setContent { Z8Theme { RemoteCameraContent(
+            RemoteUiState(open=true, frame=frame, status=RemoteStatus(parameters=listOf(iso), parametersLoaded=true)),
+            RemoteCapabilities(true,true,true,true), {}, {}) } }
+        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("parameter-dial").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("remote-shutter").assertIsDisplayed()
+        capture("half-circle-transparency")
+        val dial = compose.onNodeWithTag("parameter-dial").fetchSemanticsNode().boundsInRoot
+        val view = compose.activity.window.decorView
+        val screenshot = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        compose.runOnIdle { view.draw(android.graphics.Canvas(screenshot)) }
+        // Sample the empty top corner and the arc interior, away from labels and ticks.
+        val outside = screenshot.getPixel((dial.left + dial.width * .02f).toInt(), (dial.top + dial.height * .12f).toInt())
+        val inside = screenshot.getPixel(dial.center.x.toInt(), (dial.top + dial.height * .85f).toInt())
+        assertTrue(android.graphics.Color.green(outside) > 100)
+        assertTrue(android.graphics.Color.green(inside) in 90 until android.graphics.Color.green(outside))
+    }
+
+    @Test fun halfCircleWithLargeTextKeepsConfirmationAndShutterVisible() {
+        compose.activity.getSharedPreferences("parameter-overlay", 0).edit()
+            .putString("style", ParameterEditorStyle.DIAL.name).commit()
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.8f)) {
+                Box(Modifier.height(440.dp)) { Z8Theme { RemoteCameraContent(
+                    RemoteUiState(open=true, status=RemoteStatus(parameters=listOf(iso), parametersLoaded=true)),
+                    RemoteCapabilities(true,true,true,true), {}, {}) } }
+            }
+        }
+        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("parameter-apply").assertIsDisplayed()
+        compose.onNodeWithTag("remote-shutter").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-dial").performScrollTo().assertIsDisplayed()
+        capture("half-circle-large-text")
+    }
+
     @Test fun dialDragUsesRealTouchAndSendsOnlyConfirmedValue() {
         val actions=mutableListOf<RemoteAction>()
         compose.setContent { Z8Theme { RemoteCameraContent(
@@ -119,9 +195,8 @@ class ParameterLayoutRegressionTest {
         compose.onNodeWithTag("parameter-style-DIAL").performClick()
         compose.onNodeWithTag("parameter-settings-done").performClick()
         compose.onNodeWithTag("parameter-dial").performScrollTo().performTouchInput {
-            val radius=height*.35f
-            swipe(center+androidx.compose.ui.geometry.Offset(radius,0f),
-                center+androidx.compose.ui.geometry.Offset(0f,radius),durationMillis=350)
+            swipe(androidx.compose.ui.geometry.Offset(width * .25f, height * .3f),
+                androidx.compose.ui.geometry.Offset(width * .8f, height * .3f), durationMillis=350)
         }
         compose.onNodeWithTag("parameter-draft-value").assertTextEquals("400")
         assertTrue(actions.isEmpty())

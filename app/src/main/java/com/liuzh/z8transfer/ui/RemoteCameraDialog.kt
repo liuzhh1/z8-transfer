@@ -150,8 +150,9 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                         if (state.closing) Text("正在结束相机控制…", color = Color.White,
                             modifier = Modifier.background(Color.Black.copy(alpha = .8f)).padding(16.dp))
                         if (showParameters && !fullscreen) ShootingParametersPanel(state, onAction, selected, { selected = it },
-                            Modifier.align(Alignment.BottomEnd).widthIn(max = 440.dp).fillMaxWidth()
-                                .height(if (selected != null && (maxHeight < 320.dp || fontScale > 1.3f)) maxHeight * .95f
+                            Modifier.align(if (selected?.usesRuler() == true) Alignment.Center else Alignment.BottomEnd)
+                                .widthIn(max = if (editorStyle == ParameterEditorStyle.DIAL && selected != null) 600.dp else 440.dp).fillMaxWidth()
+                                .height(if (selected != null && (editorStyle == ParameterEditorStyle.DIAL || maxHeight < 320.dp || fontScale > 1.3f)) maxHeight * .95f
                                     else panelHeight.coerceAtMost(maxHeight * if (expandedParameters || selected != null) .95f else .78f)),
                             expanded = expandedParameters, onToggleExpanded = { expandedParameters = !expandedParameters },
                             backgroundOpacity = overlayOpacity, editorStyle = editorStyle,
