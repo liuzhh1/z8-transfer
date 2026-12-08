@@ -1,3 +1,24 @@
+# Z8 Transfer v0.17.1 参数叠层与拨盘回归
+
+日期：2026-12-08；基于 `da06ce6` 的 v0.17.0 主线。版本 `0.17.1` / versionCode `23`。
+
+合入用户压缩包内的 `RemoteCameraDialog.kt`、`CameraParameterPanel.kt`、`ParameterLayoutRegressionTest.kt`。定向回归先复现两处问题：小屏 / 1.8 倍字体时标尺在滚动区域内被遮挡，点击未能选档；横屏 / 1.5 倍字体时侧栏说明和快门挤占参数入口，使其实际高度为零。现在小屏编辑面板使用更大的取景内高度，编辑内容可纵向滚动；横屏侧栏随字体调整宽度，说明独立滚动，参数入口固定保留。修改保持面板在取景区域内。
+
+完整任务 `:app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleBeta :app:lintRelease :app:lintBeta` 成功。**319 项测试通过，0 失败 / 0 错误 / 0 跳过**；三个通道 Lint 均 0 错误、4 项警告（1 项旧 API 属性兼容提示、3 项 SharedPreferences KTX 建议）。新增测试验证拨盘与透明度边界、真实拖动只更新草稿而不立即写相机、确认后发送正确参数，以及 UI 重建后偏好恢复。原有传输恢复、FTP、对焦与监看回归通过。
+
+两份 APK 的包名、版本、签名和 16 KiB 对齐检查通过；最终 Manifest 确认不可调试且没有测试 Activity。签名证书与 v0.17.0 相同，Beta 可以覆盖旧测试包，Release 可以覆盖 v0.17.0 私有签名正式包。没有生成新私钥，无需新的签名备份。
+
+JDK 21 / Gradle 8.13 / SDK 36 / Robolectric API 35，使用缓存依赖离线构建。没有连接真实 Z8 或用户手机；模拟 UI 和协议测试不替代实机手感、延迟或机身参数可写性验证。
+
+| 通道 | 文件名 | 字节数 | SHA-256 | 证书 SHA-256 |
+| --- | --- | --- | --- | --- |
+| release | `Z8Transfer-v0.17.1-release.apk` | 3,372,849 | `20cffd49b93338000fbaf2c789a7736b762a2dba5b02ea5f0100f8d9b379cdc8` | `c827f2d9b8b337b461024804efec0d510dec757017faa7a7ab0a2c2d3755eb4b` |
+| beta | `Z8Transfer-v0.17.1-beta.apk` | 3,372,861 | `dc0e3e351c4ee10d67fecf0c346bda8c5fc25af787effbd1a7162dd72b9c08d1` | `513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e` |
+
+[本版说明](docs/releases/v0.17.1.md)
+
+---
+
 # Z8 Transfer v0.17.0 传输恢复与分发加固
 
 日期：2026-12-08。基于 `8b70fea` 的 v0.16.1 主线；版本 `0.17.0` / `22`。
