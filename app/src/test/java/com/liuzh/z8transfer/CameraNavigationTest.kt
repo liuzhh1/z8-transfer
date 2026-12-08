@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Exercise the real controller's connection/navigation path with a camera whose scan can remain unfinished. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], application = android.app.Application::class)
 class CameraNavigationTest {
     private lateinit var controller: AppController
     private lateinit var source: Source
@@ -40,7 +40,11 @@ class CameraNavigationTest {
         controller.javaClass.declaredMethods.single { it.name == "connectCamera" }.apply { isAccessible = true }
             .invoke(controller,open)
     }
-    private suspend fun await(predicate: (AppState) -> Boolean): AppState = withTimeout(5000) { controller.state.first(predicate) }
+    private suspend fun await(predicate: (AppState) -> Boolean): AppState = try {
+        withTimeout(5000) { controller.state.first(predicate) }
+    } catch (error: TimeoutCancellationException) {
+        throw AssertionError("Controller did not reach the expected state: ${controller.state.value}", error)
+    }
     @Test fun liveFrameRotationAndPointMetadataStayTogetherThroughController() = runBlocking {
         val bitmap = android.graphics.Bitmap.createBitmap(600,400,android.graphics.Bitmap.Config.ARGB_8888)
         source.frameBytes = java.io.ByteArrayOutputStream().also {

@@ -1,6 +1,6 @@
 # 版本更新与测试安装包记录
 
-本页集中保存各版本更新、源码、验证记录及原始测试包 SHA-256。当前开发版本为 **v0.17.1**。
+本页集中保存各版本更新、源码、验证记录及原始测试包 SHA-256。当前开发版本为 **v0.17.2**。
 
 [项目首页](../../README.md) · [完整版本历史](../../CHANGELOG.md) · [页面与功能说明](../FEATURE_GUIDE.md) · [全部海报](../posters/README.md)
 
@@ -22,6 +22,7 @@ v0.16.1 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/re
 | 版本 | 主要更新 | 详细记录 | 对应源码 |
 | --- | --- | --- | --- |
 | v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
+| v0.17.2 | 调参设置弹窗、控件透明度与档位拨盘 | [更新与验证](v0.17.2.md) | 待发布 |
 | v0.17.1 | 参数叠层、拨盘与透明度、响应式布局修复 | [更新与验证](v0.17.1.md) | [5428ba2](https://github.com/liuzhh1/z8-transfer/commit/5428ba238802f1c8a0c9b986f38ed32e4f8bb506) |
 | v0.17.0 | 私有签名、恢复队列与分段续传、发布日志和性能加固 | [更新与验证](v0.17.0.md) | [017cbce](https://github.com/liuzhh1/z8-transfer/commit/017cbce6fa6fd0c01019160b07687400a38f55d8) |
 | v0.16.1 | 修复取景选点闪动、手势响应和参数初始空白 | [更新与验证](v0.16.1.md) | [0d8485e](https://github.com/liuzhh1/z8-transfer/commit/0d8485e681166b4a8f2d1eed4a20be9d709d53f8) |

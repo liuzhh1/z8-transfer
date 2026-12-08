@@ -78,7 +78,10 @@ class ParameterLayoutRegressionTest {
             RemoteUiState(open = true, status = RemoteStatus(parameters = listOf(iso), parametersLoaded = true)),
             RemoteCapabilities(true,true,true,true), { actions += it }, {}) } }
         compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("parameter-style-DIAL").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithTag("parameter-style-DIAL").performClick()
+        compose.onNodeWithTag("parameter-settings-done").performClick()
         compose.onNodeWithTag("parameter-dial").performScrollTo().assertIsDisplayed()
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
         compose.waitForIdle()
@@ -87,13 +90,19 @@ class ParameterLayoutRegressionTest {
         compose.onNodeWithTag("parameter-apply").performClick()
         assertEquals(listOf(RemoteAction.SetParameter(ShootingSetting.ISO, 200)), actions)
         compose.onNodeWithTag("parameter-appearance").performClick()
-        compose.onNodeWithTag("parameter-opacity").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(.35f) }
-        compose.onNodeWithText("背景 35%").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-opacity").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(.65f) }
+        compose.onNodeWithText("控件透明度 65%").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-settings-done").performClick()
+        compose.onNodeWithTag("parameter-opacity").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-control-surface").assert(SemanticsMatcher.expectValue(
+            androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "控件透明度 65%"))
         val frame = compose.onNodeWithTag("live-view-frame").fetchSemanticsNode().boundsInRoot
         val panel = compose.onNodeWithTag("shooting-parameters-panel").fetchSemanticsNode().boundsInRoot
         assertTrue(panel.left >= frame.left && panel.right <= frame.right)
         assertTrue(panel.top >= frame.top && panel.bottom <= frame.bottom)
+        compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithTag("parameter-style-RULER").performClick()
+        compose.onNodeWithTag("parameter-settings-done").performClick()
         compose.onNodeWithTag("parameter-ruler").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("parameter-draft-value").assertTextEquals("200")
         compose.activity.getSharedPreferences("parameter-overlay", 0).edit().clear().commit()
@@ -105,7 +114,10 @@ class ParameterLayoutRegressionTest {
             RemoteUiState(open=true,status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)),
             RemoteCapabilities(true,true,true,true),{actions+=it},{}) } }
         compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("parameter-style-DIAL").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithTag("parameter-style-DIAL").performClick()
+        compose.onNodeWithTag("parameter-settings-done").performClick()
         compose.onNodeWithTag("parameter-dial").performScrollTo().performTouchInput {
             val radius=height*.35f
             swipe(center+androidx.compose.ui.geometry.Offset(radius,0f),
@@ -123,16 +135,21 @@ class ParameterLayoutRegressionTest {
             RemoteUiState(open=true,status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)),
             RemoteCapabilities(true,true,true,true),{},{}) } }
         compose.onNodeWithTag("quick-ISO").performClick()
-        compose.onNodeWithTag("parameter-style-DIAL").performClick()
+        compose.onNodeWithTag("parameter-style-DIAL").assertDoesNotExist()
         compose.onNodeWithTag("parameter-appearance").performClick()
-        compose.onNodeWithTag("parameter-opacity").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(.35f) }
+        compose.onNodeWithTag("parameter-style-DIAL").performClick()
+        compose.onNodeWithTag("parameter-settings-done").performClick()
+        compose.onNodeWithTag("parameter-appearance").performClick()
+        compose.onNodeWithTag("parameter-opacity").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(.65f) }
         compose.runOnIdle { mounted=false }
         compose.waitForIdle()
         compose.runOnIdle { mounted=true }
         compose.onNodeWithTag("quick-ISO").performClick()
         compose.onNodeWithTag("parameter-dial").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("parameter-appearance").performClick()
-        compose.onNodeWithText("背景 35%").assertIsDisplayed()
+        compose.onNodeWithText("控件透明度 65%").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-settings-done").performClick()
+        compose.onNodeWithTag("parameter-opacity").assertDoesNotExist()
     }
 
     private fun capture(name:String) {

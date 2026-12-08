@@ -1,3 +1,24 @@
+# Z8 Transfer v0.17.2 调参控件设置回归
+
+日期：2026-12-08；基于 `1d1eab6` 的 v0.17.1 主线，版本 `0.17.2` / versionCode `24`。
+
+合入用户更新的 `CameraParameterPanel.kt`、`ParameterLayoutRegressionTest.kt`：调参设置集中于弹窗，透明度仅作用于控件，拨盘使用相机实际档位标签与固定指针。保留原响应式布局和确认写入逻辑。导航测试使用普通 Application 隔离其自行创建的控制器，避免 Z8Application 启动时额外创建控制器而干扰初始化；没有修改 App 导航和下载运行逻辑。
+
+完整任务 `:app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleBeta :app:lintRelease :app:lintBeta` 成功。**319 项测试通过，0 失败 / 0 错误 / 0 跳过**；三个通道 Lint 均 0 错误、4 项提示（1 项旧 API 属性兼容、3 项 SharedPreferences KTX 建议）。覆盖设置弹窗关闭后不常驻、控件透明度、样式切换、真实拨盘拖动、确认前不写相机、UI 重建后恢复偏好，以及原有布局、传输、FTP、遥控和监看回归。
+
+两份 APK 的签名、版本、包名、不可调试 Manifest 和 16 KiB 对齐检查通过，不包含测试 Activity。Release 与 Beta 证书均沿用上一版，可覆盖对应通道旧包；无需新的签名备份。
+
+JDK 21 / Gradle 8.13 / SDK 36 / Robolectric API 35，缓存依赖离线构建。未连接真实 Z8 或用户手机，不能以模拟测试替代实机手感、延迟或机身参数可写性验证。
+
+| 通道 | 文件名 | 字节数 | SHA-256 | 证书 SHA-256 |
+| --- | --- | --- | --- | --- |
+| release | `Z8Transfer-v0.17.2-release.apk` | 3,372,849 | `b859931a9997eb3224ef7e222a94d5073759619d46bd2fe59bfd48329d64588d` | `c827f2d9b8b337b461024804efec0d510dec757017faa7a7ab0a2c2d3755eb4b` |
+| beta | `Z8Transfer-v0.17.2-beta.apk` | 3,372,865 | `2dcbf1a620f45bdd76c5a459ee3267e02821887e62b89a0111f53bc0802c5027` | `513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e` |
+
+[本版说明](docs/releases/v0.17.2.md)
+
+---
+
 # Z8 Transfer v0.17.1 参数叠层与拨盘回归
 
 日期：2026-12-08；基于 `da06ce6` 的 v0.17.0 主线。版本 `0.17.1` / versionCode `23`。
