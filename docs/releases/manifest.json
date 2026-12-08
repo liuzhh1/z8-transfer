@@ -311,6 +311,36 @@
       "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
       "notes": "v0.17.3.md",
       "github_release_status": "not_published"
+    },
+    {
+      "version": "v0.17.4",
+      "channel": "release",
+      "title": "Z8 Transfer v0.17.4 · 底部长按调参",
+      "source_commit": "a5d11c8d3f411ab90756261e188009670392e54e",
+      "apk_name": "Z8Transfer-v0.17.4-release.apk",
+      "application_id": "com.liuzh.z8transfer",
+      "version_code": 26,
+      "debuggable": false,
+      "size_bytes": 3389233,
+      "sha256": "7b9ed46b24df5a72471d938ad33fb1bff2b42c3a381832155066ef6f822d9b64",
+      "certificate_sha256": "c827f2d9b8b337b461024804efec0d510dec757017faa7a7ab0a2c2d3755eb4b",
+      "notes": "v0.17.4.md",
+      "github_release_status": "not_published"
+    },
+    {
+      "version": "v0.17.4",
+      "channel": "beta",
+      "title": "Z8 Transfer v0.17.4 · 底部长按调参",
+      "source_commit": "a5d11c8d3f411ab90756261e188009670392e54e",
+      "apk_name": "Z8Transfer-v0.17.4-beta.apk",
+      "application_id": "com.liuzh.z8transfer.wifi",
+      "version_code": 26,
+      "debuggable": false,
+      "size_bytes": 3389249,
+      "sha256": "68e6f07a7a91ec0fcdff2521749fe4d77084161b19a5b2da3404ee104f42d8d6",
+      "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
+      "notes": "v0.17.4.md",
+      "github_release_status": "not_published"
     }
   ]
 }
