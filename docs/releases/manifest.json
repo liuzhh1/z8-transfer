@@ -281,6 +281,36 @@
       "github_prerelease": true,
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.2",
       "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-beta.apk"
+    },
+    {
+      "version": "v0.17.3",
+      "channel": "release",
+      "title": "Z8 Transfer v0.17.3 · 半圆参数拨盘",
+      "source_commit": "a6c29e097ce42839b5f96fea0607ab2811ce4540",
+      "apk_name": "Z8Transfer-v0.17.3-release.apk",
+      "application_id": "com.liuzh.z8transfer",
+      "version_code": 25,
+      "debuggable": false,
+      "size_bytes": 3372849,
+      "sha256": "84c3120153aba3501ee46c1eeb1f43e01457a54f22f709861e58a6abcd5ddcfa",
+      "certificate_sha256": "c827f2d9b8b337b461024804efec0d510dec757017faa7a7ab0a2c2d3755eb4b",
+      "notes": "v0.17.3.md",
+      "github_release_status": "not_published"
+    },
+    {
+      "version": "v0.17.3",
+      "channel": "beta",
+      "title": "Z8 Transfer v0.17.3 · 半圆参数拨盘",
+      "source_commit": "a6c29e097ce42839b5f96fea0607ab2811ce4540",
+      "apk_name": "Z8Transfer-v0.17.3-beta.apk",
+      "application_id": "com.liuzh.z8transfer.wifi",
+      "version_code": 25,
+      "debuggable": false,
+      "size_bytes": 3372865,
+      "sha256": "5cff2338c6c32d994f9dcf74ac638417cc0f21947371bd76a18738015064cc1b",
+      "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
+      "notes": "v0.17.3.md",
+      "github_release_status": "not_published"
     }
   ]
 }
