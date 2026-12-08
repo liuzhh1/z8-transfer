@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_on": "2026-12-07",
+  "verified_on": "2026-12-08",
   "packages": [
     {
       "version": "v0.4.0",
@@ -173,6 +173,42 @@
       "github_release_status": "published",
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.1",
       "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.1/Z8Transfer-v0.16.1.apk"
+    },
+    {
+      "version": "v0.17.0",
+      "channel": "release",
+      "title": "Z8 Transfer v0.17.0 · 传输恢复与分发加固",
+      "source_commit": "017cbce6fa6fd0c01019160b07687400a38f55d8",
+      "apk_name": "Z8Transfer-v0.17.0-release.apk",
+      "application_id": "com.liuzh.z8transfer",
+      "version_code": 22,
+      "debuggable": false,
+      "size_bytes": 3340081,
+      "sha256": "299b198de5e1da757743ef8110b2b7ed196a7c1a5ac188def1d5972eb80695ae",
+      "certificate_sha256": "c827f2d9b8b337b461024804efec0d510dec757017faa7a7ab0a2c2d3755eb4b",
+      "notes": "v0.17.0.md",
+      "github_release_status": "published",
+      "github_prerelease": true,
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.0",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-release.apk"
+    },
+    {
+      "version": "v0.17.0",
+      "channel": "beta",
+      "title": "Z8 Transfer v0.17.0 · 传输恢复与分发加固",
+      "source_commit": "017cbce6fa6fd0c01019160b07687400a38f55d8",
+      "apk_name": "Z8Transfer-v0.17.0-beta.apk",
+      "application_id": "com.liuzh.z8transfer.wifi",
+      "version_code": 22,
+      "debuggable": false,
+      "size_bytes": 3340097,
+      "sha256": "99f664580e217d55e10c98610374218febf05af99d60e671b55cfc6e6d5e1ddd",
+      "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
+      "notes": "v0.17.0.md",
+      "github_release_status": "published",
+      "github_prerelease": true,
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.0",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-beta.apk"
     }
   ]
 }
