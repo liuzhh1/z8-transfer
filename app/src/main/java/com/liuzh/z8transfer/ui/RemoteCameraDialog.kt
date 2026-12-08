@@ -132,7 +132,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                     }) { selected = null; showParameters = false }
                 else Column(Modifier.weight(1f).fillMaxHeight()) {
                     Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black).testTag("live-view-frame"), contentAlignment = Alignment.Center) {
-                        LiveViewMonitor(state.frame, histogram, zebra, peaking, grid, Modifier.fillMaxSize(), rgb, zebraThreshold, edgeThreshold)
+                        LiveViewMonitor(state.frame, histogram, zebra, peaking, grid, Modifier.fillMaxSize(), rgb, zebraThreshold, edgeThreshold, frameNumber = state.frameNumber, receivedAt = state.receivedAt, frameFresh = fresh)
                         state.frame?.let { frame -> LiveViewFocusLayer(frame.width,frame.height,state.liveViewInfo,
                             state.status.focusRequest,touchEnabled,fresh) { point ->
                             state.liveViewInfo?.let { onAction(RemoteAction.FocusAt(point,it.geometry,tapAutofocus && capabilities.autofocus)) }

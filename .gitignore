@@ -7,3 +7,8 @@ local.properties
 *.jks
 *.keystore
 !signing/wifi-test.keystore
+
+# Private release identity and local signing secrets
+signing/release.properties
+*.p12
+*.pfx

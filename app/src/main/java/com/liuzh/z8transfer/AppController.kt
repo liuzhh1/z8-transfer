@@ -24,6 +24,9 @@ import android.os.SystemClock
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.util.LruCache
+import com.liuzh.z8transfer.core.mergePhotoBatch
+import com.liuzh.z8transfer.storage.reservePreviewBudget
+import com.liuzh.z8transfer.storage.DownloadQueue
 import com.liuzh.z8transfer.core.CameraPhoto
 import com.liuzh.z8transfer.core.CameraTransport
 import com.liuzh.z8transfer.core.DeletionPlan
@@ -72,6 +75,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 data class AppState(
     val storageReady: Boolean = false,
+    val pendingDownloadCount: Int = 0,
     val cameraName: String? = null,
     val diagnostics: String = "",
     val connecting: Boolean = false,
@@ -123,6 +127,7 @@ class AppController(context: Context) {
     private val wifiProfileGate = Mutex()
     private val preferences = app.getSharedPreferences("download-preferences", Context.MODE_PRIVATE)
     private val engine = TransferEngine(store)
+    private val downloadQueue = DownloadQueue(app)
     @Volatile private var transport: CameraTransport? = null
     private var lastConnection: (suspend (ConnectionAttempt) -> CameraTransport)? = null
     private var connectionAttempt: ConnectionAttempt? = null
@@ -166,7 +171,7 @@ class AppController(context: Context) {
         scope.launch {
             runCatching { store.cleanupIncomplete() }.onFailure {
                 showError("未完成副本清理失败：${it.message}。请关闭 App 后重试")
-            }.onSuccess { mutableState.update { it.copy(storageReady = true) } }
+            }.onSuccess { mutableState.update { it.copy(storageReady = true, pendingDownloadCount = downloadQueue.count()) } }
         }
     }
 
@@ -407,11 +412,19 @@ class AppController(context: Context) {
             downloaded = if (preserveSelection) it.downloaded else emptySet(), error = null) }
         scanJob = scope.launch {
             try {
-                source.scan(filter, onBatch = { batch ->
-                    if (currentScan()) mutableState.update { old ->
-                        if (!currentScan()) old else old.copy(photos = (old.photos + batch.filter(filter::matches)).sortedWith(compareByDescending<CameraPhoto> { it.sortTime }.thenBy { it.name }))
-                    }
-                }, onExamined = { count -> if (currentScan()) mutableState.update { it.copy(examined = count) } })
+                val pending = mutableListOf<CameraPhoto>()
+                var lastPublish = 0L
+                var examined = 0
+                fun publish(force: Boolean = false) {
+                    val now = System.nanoTime()
+                    if (!currentScan() || (!force && now - lastPublish < 200_000_000L)) return
+                    val batch = pending.toList(); pending.clear(); lastPublish = now
+                    mutableState.update { old -> if (!currentScan()) old else
+                        old.copy(photos = mergePhotoBatch(old.photos, batch), examined = examined) }
+                }
+                source.scan(filter, onBatch = { batch -> pending += batch.filter(filter::matches); publish() },
+                    onExamined = { count -> examined = count; publish() })
+                publish(true)
                 if (!currentScan()) return@launch
                 mutableState.update { current ->
                     val keys = current.photos.map { it.key }.toSet()
@@ -629,17 +642,22 @@ class AppController(context: Context) {
     }
 
     /** Called from the visible activity before starting the foreground service. */
-    fun queueDownload(retryFailures: Boolean = false): Boolean {
+    fun queueDownload(retryFailures: Boolean = false, resumePending: Boolean = false): Boolean {
         if (state.value.busy || !state.value.storageReady || transport?.attached != true) return false
         val failures = state.value.progress.outcomes.filter { it.status == OutcomeStatus.FAILED }.map { it.photo.importKey }.toSet()
-        queued = if (retryFailures) state.value.photos.filter { it.importKey in failures }
+        if (resumePending && !state.value.photosCurrent) { showError("请先读取相机照片列表，再恢复下载"); return false }
+        queued = if (resumePending) downloadQueue.match(state.value.photos) else if (retryFailures) state.value.photos.filter { it.importKey in failures }
             else planDownload(state.value.photos.filter { it.key in state.value.selected }, state.value.photos, state.value.rawJpegMode).files
         if (queued.isEmpty()) {
+            if (resumePending) showError("当前列表没有匹配的待下载文件，请检查相机、存储卡和加载范围")
             if (!retryFailures && state.value.selected.isNotEmpty()) showError("没有符合下载策略的文件，请检查同卡同目录是否存在配对 RAW/JPEG")
             return false
         }
+        try { downloadQueue.enqueue(queued) } catch (error: Exception) {
+            queued = emptyList(); showError("保存下载队列失败：${error.message}"); return false
+        }
         stop.set(false)
-        mutableState.update { it.copy(progress = TransferProgress(running = true, totalFiles = queued.size), error = null) }
+        mutableState.update { it.copy(pendingDownloadCount = downloadQueue.count(), progress = TransferProgress(running = true, totalFiles = queued.size), error = null) }
         return true
     }
 
@@ -655,9 +673,16 @@ class AppController(context: Context) {
         downloadJob = scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
+                    var recorded = 0
+                    var pendingCount = downloadQueue.count()
                     engine.run(source, batch, shouldStop = { stop.get() }) { progress ->
+                        if (progress.outcomes.size > recorded) {
+                            downloadQueue.complete(progress.outcomes.drop(recorded))
+                            recorded = progress.outcomes.size
+                            pendingCount = downloadQueue.count()
+                        }
                         // Keep the service alive until result bookkeeping is complete.
-                        mutableState.update { it.copy(progress = progress.copy(running = true)) }
+                        mutableState.update { it.copy(progress = progress.copy(running = true), pendingDownloadCount = pendingCount) }
                     }
                 }
                 val savedKeys = result.outcomes.filter { it.status != OutcomeStatus.FAILED }.map { it.photo.key }.toSet()
@@ -788,12 +813,12 @@ class AppController(context: Context) {
         val source = transport ?: error("相机已断开")
         val folder = File(app.cacheDir, "previews").apply { mkdirs() }
         val file = File(folder, stableHash(photo.key) + "." + photo.name.substringAfterLast('.'))
-        if (file.exists() && file.length() == photo.size) return@withLock file
-        // Bound disk cache. A preview is a disposable copy, never a completed import record.
-        folder.listFiles()?.filter { it != file }?.sortedBy { it.lastModified() }?.let { files ->
-            var total = files.sumOf { it.length() }
-            for (old in files) if (total > 512L * 1024 * 1024) { total -= old.length(); old.delete() }
+        if (file.exists() && file.length() == photo.size) {
+            reservePreviewBudget(folder, file, photo.size, keepTarget = true)
+            file.setLastModified(System.currentTimeMillis())
+            return@withLock file
         }
+        reservePreviewBudget(folder, file, photo.size)
         val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE or ParcelFileDescriptor.MODE_READ_WRITE)
         val destination = object : OriginalDestination {
             override val fileDescriptor get() = descriptor.fileDescriptor

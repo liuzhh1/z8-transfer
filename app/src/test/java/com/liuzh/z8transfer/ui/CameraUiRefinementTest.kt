@@ -83,7 +83,7 @@ class CameraUiRefinementTest {
     }
 
     @Test fun monitorSettingsControlRgbThresholdAndKeepShutterAvailable() {
-        compose.setContent { Z8Theme { RemoteCameraContent(RemoteUiState(open=true,frame=scene()),
+        compose.setContent { Z8Theme { RemoteCameraContent(RemoteUiState(open=true,frame=scene(), status=RemoteStatus(live=true), receivedAt=android.os.SystemClock.elapsedRealtime()),
             RemoteCapabilities(true,true,true,true), {}, {}) } }
         compose.onNodeWithTag("monitor-toggle-histogram").performClick()
         compose.onNodeWithTag("monitor-toggle-zebra").performClick()

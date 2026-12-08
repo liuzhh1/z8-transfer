@@ -1,5 +1,6 @@
 package com.liuzh.z8transfer.usb
 
+import com.liuzh.z8transfer.core.*
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.mtp.MtpConstants
@@ -117,6 +118,9 @@ class UsbMtpTransport private constructor(
         }
     }
 
+    private val supportsPartial by lazy { mtp.deviceInfo?.operationsSupported?.contains(0x101b) == true }
+    override fun canResume(photo: CameraPhoto): Boolean = supportsPartial && photo.hasReliableIdentity && photo.size in 1..0xfffffffeL
+
     override suspend fun copyOriginal(
         photo: CameraPhoto,
         destination: OriginalDestination,
@@ -131,6 +135,21 @@ class UsbMtpTransport private constructor(
             check(current.storageId == photo.storageId && current.name == photo.name &&
                 current.compressedSizeLong == photo.size && current.dateModified == photo.modifiedAt &&
                 current.dateCreated == photo.takenAt) { "相机中的文件已变化，请刷新照片列表" }
+            if (canResume(photo)) {
+                val storage = mtp.getStorageInfo(photo.storageId) ?: error("存储卡不可读取")
+                val volume = storage.volumeIdentifier.ifBlank { "session:$sessionId" }
+                check(photo.storageIdentity == "$volume:${storage.maxCapacity}") { "存储卡已变化，请刷新列表" }
+                ParcelFileDescriptor.AutoCloseOutputStream(ParcelFileDescriptor.dup(destination.fileDescriptor)).use { stream ->
+                    copyPartial(photo, destination, stream, progress) { offset, count, sink ->
+                        requireAttached()
+                        val buffer = ByteArray(count)
+                        val received = mtp.getPartialObject(photo.handle, offset, count.toLong(), buffer)
+                        check(received == count.toLong()) { "系统分段读取失败，请使用标准 PTP 模式重试" }
+                        sink(buffer, 0, count)
+                    }
+                }
+                return@withLock
+            }
             coroutineScope {
                 val monitor = launch(Dispatchers.IO) {
                     while (isActive) {

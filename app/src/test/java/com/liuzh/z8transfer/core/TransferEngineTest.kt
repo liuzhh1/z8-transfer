@@ -71,6 +71,27 @@ class TransferEngineTest {
         override suspend fun close() = Unit
     }
 
+    @Test fun byteProgressIsThrottledAndCompletedHistoryIsReusedUntilNextFile() = runTest {
+        var clock=0L
+        val base=Source(payload)
+        val source=object:CameraTransport by base {
+            override suspend fun copyOriginal(photo:CameraPhoto,destination:OriginalDestination,progress:(Long)->Unit) {
+                base.copyOriginal(photo,destination) { _ ->
+                    repeat(1000) { i -> clock+=10_000_000;progress((i+1L)*payload.size/1000) }
+                }
+            }
+        }
+        val published=mutableListOf<TransferProgress>()
+        val result=TransferEngine(Store(),{clock}).run(source,listOf(photo(),photo(2,"SECOND.NEF")),{false},published::add)
+        assertTrue(published.size<150)
+        val duringSecond=published.filter { it.outcomes.size==1 && it.currentName=="SECOND.NEF" && it.currentBytes>0 }
+        assertTrue(duringSecond.size>5)
+        duringSecond.forEach { assertSame(duringSecond.first().outcomes,it.outcomes);assertEquals(1,it.saved) }
+        assertEquals(2,result.saved)
+        assertEquals(1,duringSecond.first().outcomes.size) // Earlier snapshots never mutate.
+        assertFalse(result.running)
+    }
+
     @Test fun originalsRemainByteIdenticalAndPublishOnlyOnSuccess() = runTest {
         val store = Store()
         val source = Source(payload)

@@ -7,7 +7,9 @@ enum class PhotoSort(val label: String) {
     NAME_ASC("文件名：升序"), NAME_DESC("文件名：降序"),
     SIZE_DESC("文件大小：从大到小"), SIZE_ASC("文件大小：从小到大");
 
-    fun apply(files: List<CameraPhoto>): List<CameraPhoto> {
+    fun apply(files: List<CameraPhoto>): List<CameraPhoto> = files.sortedWith(comparator())
+
+    fun comparator(): Comparator<CameraPhoto> {
         val byName = compareBy<CameraPhoto> { it.name.lowercase(Locale.ROOT) }
         val primary = when (this) {
             NEWEST -> compareByDescending<CameraPhoto> { it.sortTime }
@@ -17,7 +19,7 @@ enum class PhotoSort(val label: String) {
             SIZE_DESC -> compareByDescending { it.size }
             SIZE_ASC -> compareBy { it.size }
         }
-        return files.sortedWith(primary.then(byName).thenBy { it.storageId }.thenBy { it.folder }.thenBy { it.handle })
+        return primary.then(byName).thenBy { it.storageId }.thenBy { it.folder }.thenBy { it.handle }
     }
 }
 

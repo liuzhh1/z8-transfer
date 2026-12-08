@@ -22,6 +22,7 @@ interface CameraTransport {
     suspend fun scan(filter: PhotoScanFilter, onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) =
         scan({ batch -> batch.filter(filter::matches).takeIf { it.isNotEmpty() }?.let(onBatch) }, onExamined)
     suspend fun thumbnail(photo: CameraPhoto): ByteArray?
+    fun canResume(photo: CameraPhoto): Boolean = false
     suspend fun copyOriginal(photo: CameraPhoto, destination: OriginalDestination, progress: (Long) -> Unit)
     suspend fun deleteOriginal(photo: CameraPhoto) { error("当前连接不支持删除相机文件") }
     fun markDetached()
@@ -31,7 +32,12 @@ interface CameraTransport {
 interface OriginalDestination : Closeable {
     val fileDescriptor: FileDescriptor
     fun size(): Long
-    /** Publish a complete file. A subsequent failure must still allow rollback. */
+    val supportsResume: Boolean get() = false
+    val resumeOffset: Long get() = 0
+    fun reset() { check(resumeOffset == 0L) }
+    fun checkpoint(bytes: Long) = Unit
+    suspend fun preservePartial() = rollback()
+    /** Publish a complete file; journaled publication failures must remain recoverable. */
     suspend fun commit(): String
     suspend fun rollback()
 }
@@ -42,7 +48,7 @@ interface ImportStore {
     suspend fun begin(photo: CameraPhoto): OriginalDestination
 }
 
-class TransferEngine(private val store: ImportStore) {
+class TransferEngine(private val store: ImportStore, private val nanoTime: () -> Long = System::nanoTime) {
     suspend fun run(
         source: CameraTransport,
         photos: List<CameraPhoto>,
@@ -50,10 +56,27 @@ class TransferEngine(private val store: ImportStore) {
         onProgress: (TransferProgress) -> Unit,
     ): TransferProgress {
         val unique = photos.distinctBy { it.key }
-        val batchStarted = System.nanoTime()
+        val batchStarted = nanoTime()
         val outcomes = mutableListOf<TransferOutcome>()
         var state = TransferProgress(running = true, totalFiles = unique.size)
-        fun emit() = onProgress(state.copy(outcomes = outcomes.toList(), stopRequested = shouldStop()))
+        var publishedOutcomes: List<TransferOutcome> = emptyList()
+        var lastPublished = 0L
+        var totals = OutcomeTotals()
+        fun emit(force: Boolean = true) {
+            val now = nanoTime()
+            if (!force && now - lastPublished < 150_000_000L) return
+            if (publishedOutcomes.size != outcomes.size) {
+                for (i in publishedOutcomes.size until outcomes.size) totals = when (outcomes[i].status) {
+                    OutcomeStatus.SAVED -> totals.copy(saved=totals.saved+1)
+                    OutcomeStatus.SKIPPED -> totals.copy(skipped=totals.skipped+1)
+                    OutcomeStatus.FAILED -> totals.copy(failed=totals.failed+1)
+                }
+                publishedOutcomes = outcomes.toList()
+                state = state.copy(outcomes=publishedOutcomes, totals=totals)
+            }
+            lastPublished = now
+            onProgress(state.copy(outcomes = publishedOutcomes, stopRequested = shouldStop()))
+        }
         emit()
         for (photo in unique) {
             if (shouldStop() || !source.attached) break
@@ -71,16 +94,18 @@ class TransferEngine(private val store: ImportStore) {
                     outcomes += TransferOutcome(photo, OutcomeStatus.SKIPPED, existing)
                 } else {
                     destination = store.begin(photo)
-                    val started = System.nanoTime()
-                    var previousBytes = 0L
+                    if (!source.canResume(photo)) destination.reset()
+                    val resumeStart = destination.resumeOffset
+                    val started = nanoTime()
+                    var previousBytes = resumeStart
                     source.copyOriginal(photo, destination) { bytes ->
                         // Some providers preallocate their file. The progress is indicative;
                         // completion is exclusively determined by the transport result + size.
                         val count = if (photo.size > 0) bytes.coerceIn(previousBytes, photo.size) else bytes.coerceAtLeast(previousBytes)
                         previousBytes = count
-                        val elapsed = ((System.nanoTime() - started) / 1e9).coerceAtLeast(0.001)
-                        state = state.copy(currentBytes = count, bytesPerSecond = count / elapsed)
-                        emit()
+                        val elapsed = ((nanoTime() - started) / 1e9).coerceAtLeast(0.001)
+                        state = state.copy(currentBytes = count, bytesPerSecond = (count - resumeStart) / elapsed)
+                        emit(false)
                     }
                     val actual = destination.size()
                     check(if (photo.size > 0) actual == photo.size else actual > 0) { "文件大小校验失败：预期 ${photo.size} 字节，实际 $actual 字节" }
@@ -92,11 +117,11 @@ class TransferEngine(private val store: ImportStore) {
                 }
             } catch (cancelled: CancellationException) {
                 withContext(NonCancellable) {
-                    try { destination?.rollback() } finally { destination?.close() }
+                    try { destination?.preservePartial() } finally { destination?.close() }
                 }
                 throw cancelled
             } catch (error: Exception) {
-                val cleanupError = runCatching { destination?.rollback() }.exceptionOrNull()
+                val cleanupError = runCatching { destination?.preservePartial() }.exceptionOrNull()
                 runCatching { destination?.close() }
                 val message = error.message ?: error.javaClass.simpleName
                 outcomes += TransferOutcome(photo, OutcomeStatus.FAILED,
@@ -109,7 +134,7 @@ class TransferEngine(private val store: ImportStore) {
             running = false, finishedFiles = outcomes.size, outcomes = outcomes.toList(),
             stopped = outcomes.size < unique.size,
             stopRequested = shouldStop(),
-            elapsedMillis = (System.nanoTime() - batchStarted) / 1_000_000,
+            elapsedMillis = (nanoTime() - batchStarted) / 1_000_000,
         )
         onProgress(state)
         return state
