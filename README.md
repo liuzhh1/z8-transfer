@@ -4,7 +4,7 @@
 
 [新版源码](https://github.com/liuzhh1/z8-transfer/tree/main) · [APK 发布页](https://github.com/liuzhh1/z8-transfer/releases)
 
-**[正式 Release APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-release.apk)** · **[覆盖旧测试版的 Beta APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-beta.apk)** · [发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.0)。两包均不可调试；尚待 Z8 实机验证，GitHub 保留预发布标记。校验见 [版本记录](docs/releases/README.md)。
+**[正式 Release APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.1/Z8Transfer-v0.17.1-release.apk)** · **[覆盖旧测试版的 Beta APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.1/Z8Transfer-v0.17.1-beta.apk)** · [发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.1)。两包沿用原签名，均不可调试；尚待 Z8 实机验证，GitHub 保留预发布标记。校验见 [版本记录](docs/releases/README.md)。
 
 ## 项目介绍与页面指南
 
