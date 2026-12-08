@@ -160,18 +160,23 @@ internal fun TransferContent(
     var wifi by remember { mutableStateOf(false) }
     var usbExpanded by rememberSaveable { mutableStateOf(false) }
     var loadDialog by remember { mutableStateOf(false) }
-    fun connectForFeature() {
-        if (!state.connected && !state.connecting && !ftpActive && onProfileConnect != null) {
-            state.savedWifiProfile?.let(onProfileConnect) ?: run { wifi = true }
+    val navigationState by rememberUpdatedState(state)
+    fun connectForFeature(showConfiguration: Boolean = true) {
+        val current = navigationState
+        if (!current.connected && !current.connecting && !ftpActive && onProfileConnect != null) {
+            current.savedWifiProfile?.let(onProfileConnect) ?: run { if (showConfiguration) wifi = true }
         }
     }
     fun navigate(page: CameraPage) {
+        // Navigation callbacks can be retained by child composables between state updates.
+        val current = navigationState
+        if (page == CameraPage.REMOTE && page == current.page && !current.connected) return
         if (page == CameraPage.PHOTOS && state.page != CameraPage.PHOTOS && onLoadPhotos != null) {
             loadDialog = true
             return
         }
         onPageChange(page)
-        if (page != CameraPage.HOME) connectForFeature()
+        if (page != CameraPage.HOME) connectForFeature(showConfiguration = page != CameraPage.REMOTE)
     }
     fun connectPreferred() {
         if (onProfileConnect == null) onConnect()
@@ -418,7 +423,7 @@ internal fun TransferContent(
                 }
                 }
                 }
-                if (!state.connected && state.canReconnect && !state.connecting) {
+                if (!state.connected && state.page != CameraPage.REMOTE && state.canReconnect && !state.connecting) {
                     OutlinedButton(onClick = onReconnect, enabled = !state.busy && !ftpActive,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).testTag("reconnect")) {
                         Text("重新连接相机")
@@ -433,7 +438,30 @@ internal fun TransferContent(
                             modifier = Modifier.testTag("cancel-connection")) { Text("取消连接") }
                     }
                 }
-                if (!state.connected) {
+                if (!state.connected && state.page == CameraPage.REMOTE) {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp)
+                        .testTag("remote-connection"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text("连接相机以开始遥控", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                        Text(when {
+                            ftpActive -> "请先停止 FTP 收片，再连接遥控相机。"
+                            state.connecting -> "连接成功后将自动进入实时取景。"
+                            state.savedWifiProfile != null -> "已保存 ${state.savedWifiProfile.ssid}，可重新连接或编辑连接配置。"
+                            state.canReconnect -> "连接已断开，可重试上次连接或配置相机 Wi-Fi。"
+                            else -> "配置相机 Wi-Fi 后即可连接并开始实时取景。"
+                        }, color = Muted, fontSize = 14.sp)
+                        if (state.canReconnect || state.savedWifiProfile != null && onProfileConnect != null) {
+                            Button(onClick = {
+                                if (state.canReconnect) onReconnect() else state.savedWifiProfile?.let { onProfileConnect?.invoke(it) }
+                            }, enabled = !state.busy && !ftpActive, modifier = Modifier.testTag("remote-retry-connection")) {
+                                Text(if (state.connecting) "连接中…" else "重新连接相机")
+                            }
+                        }
+                        OutlinedButton(onClick = { wifi = true }, enabled = !state.busy && !ftpActive,
+                            modifier = Modifier.testTag("remote-configure-connection")) {
+                            Text(if (state.savedWifiProfile == null) "配置相机 Wi-Fi" else "编辑连接配置")
+                        }
+                    }
+                } else if (!state.connected) {
                     HomeWorkspace(false, state.page, state.savedWifiProfile, state.connecting, Modifier.weight(1f),
                         ::navigate, { wifi = true }, onFtp)
                 } else if (state.page == CameraPage.HOME) {

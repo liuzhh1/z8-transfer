@@ -11,9 +11,9 @@ import com.liuzh.z8transfer.core.FocusRegion
 import com.liuzh.z8transfer.core.FocusRequest
 import com.liuzh.z8transfer.core.FocusRequestPhase
 import com.liuzh.z8transfer.core.RemoteCapabilities
-import com.liuzh.z8transfer.core.RemoteStatus
 import com.liuzh.z8transfer.core.RemoteAction
 import com.liuzh.z8transfer.core.RemoteSession
+import com.liuzh.z8transfer.core.ParameterWriteQueue
 import com.liuzh.z8transfer.core.ShootingGroup
 import com.liuzh.z8transfer.core.CameraPage
 import com.liuzh.z8transfer.core.ConnectionAttempt
@@ -138,6 +138,8 @@ class AppController(context: Context) {
     private var remoteJob: Job? = null
     @Volatile private var remoteSession: RemoteSession? = null
     private val remoteCaptured = AtomicBoolean(false)
+    private val remoteActionGate = Any()
+    private val parameterWrites = ParameterWriteQueue()
     private var startPageAfterWifi = false
     @Volatile private var foreground = true
     private var queued: List<CameraPhoto> = emptyList()
@@ -454,6 +456,7 @@ class AppController(context: Context) {
         pauseAutoConnection()
         if (state.value.progress.running || state.value.deletion.running || state.value.connecting) return
         if (state.value.remote.open) { closeRemote(); return }
+        synchronized(remoteActionGate) { parameterWrites.clear() }
         val previous = transport
         previous?.markDetached()
         transport = null
@@ -479,7 +482,10 @@ class AppController(context: Context) {
         stop.set(true)
         transport = null
         scanGeneration++; scanJob?.cancel()
-        remoteJob?.cancel(); remoteSession = null
+        synchronized(remoteActionGate) {
+            parameterWrites.clear()
+            remoteJob?.cancel(); remoteSession = null
+        }
         mutableState.update { it.copy(cameraName = null, photosCurrent = false, remote = RemoteUiState(), remotePaused = false, remoteCapabilities = RemoteCapabilities(), scanning = false, scanPaused = false, stoppingScan = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet(),
             supportsDeletion = false, error = message) }
         cleanupJob = scope.launch { previous.close() }
@@ -504,30 +510,47 @@ class AppController(context: Context) {
         startPageAfterWifi = false
         remoteCaptured.set(false)
         val session = RemoteSession(camera)
-        remoteSession = session
-        mutableState.update { it.copy(remote = RemoteUiState(open = true, pending = true), remotePaused = false) }
+        synchronized(remoteActionGate) {
+            parameterWrites.clear()
+            remoteSession = session
+            mutableState.update { it.copy(remote = RemoteUiState(open = true, pending = true), remotePaused = false) }
+        }
         remoteJob = scope.launch(Dispatchers.IO) {
             var frames = 0L
             var windowFrames = 0L
             var windowStart = SystemClock.elapsedRealtime()
             var initialParametersRequested = false
-            fun queueInitialParameters(): Boolean {
-                if (initialParametersRequested || !camera.capabilities.parameters) return false
+            fun queueInitialParameters(): Boolean = synchronized(remoteActionGate) {
+                if (remoteSession !== session || state.value.remote.closing || parameterWrites.pending ||
+                    initialParametersRequested || !camera.capabilities.parameters) return@synchronized false
                 val current = state.value.remote
                 if (current.status.parametersLoaded || current.status.parameterGroup != ShootingGroup.COMMON) {
                     initialParametersRequested = true
-                    return false
+                    return@synchronized false
                 }
-                if (!session.submit(RemoteAction.ReadParameters)) return false
+                if (!session.submit(RemoteAction.ReadParameters)) return@synchronized false
                 initialParametersRequested = true
-                return true
+                true
             }
             try {
                 session.run(onState = { status ->
-                    if (source !== transport) throw CancellationException("遥控连接已结束")
-                    val initialRead = !camera.capabilities.liveView && !status.busy && queueInitialParameters()
-                    if (source === transport && state.value.remote.open) mutableState.update { current ->
-                        current.copy(remote = current.remote.copy(status = status, pending = initialRead))
+                    synchronized(remoteActionGate) {
+                        if (source !== transport || remoteSession !== session) throw CancellationException("遥控连接已结束")
+                        if (!state.value.remote.open || state.value.remote.closing) return@synchronized
+                        // Keep the last authoritative values until the camera supplies readback.
+                        val previous = state.value.remote.status
+                        val shown = if ((parameterWrites.pending || status.error != null) && !status.parametersLoaded) status.copy(
+                            parameters = previous.parameters, parametersLoaded = previous.parametersLoaded,
+                            parameterGroup = previous.parameterGroup, quickParameters = previous.quickParameters) else status
+                        if (status.error != null) parameterWrites.clear()
+                        else if (!status.busy) parameterWrites.complete(success = true)
+                        val nextWrite = !status.busy && status.error == null && submitNextParameter(session)
+                        val initialRead = !nextWrite && !camera.capabilities.liveView && !status.busy &&
+                            status.error == null && queueInitialParameters()
+                        mutableState.update { current ->
+                            current.copy(remote = current.remote.copy(status = shown,
+                                pending = parameterWrites.pending || initialRead))
+                        }
                     }
                     if (!source.attached && source === transport) invalidateConnection(source)
                 }, onFrame = { bytes ->
@@ -563,16 +586,37 @@ class AppController(context: Context) {
                 })
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
-                if (source === transport) mutableState.update { current -> current.copy(remote = current.remote.copy(
-                    pending = false, status = RemoteStatus(error = error.message ?: "相机遥控中断"))) }
+                synchronized(remoteActionGate) {
+                    if (source === transport && remoteSession === session) {
+                        parameterWrites.clear()
+                        mutableState.update { current -> current.copy(remote = current.remote.copy(
+                            pending = false, status = current.remote.status.copy(busy = false,
+                                error = error.message ?: "相机遥控中断"))) }
+                    }
+                }
                 if (!source.attached && source === transport) invalidateConnection(source)
             }
         }
     }
 
-    fun remoteAction(action: RemoteAction) {
+    private fun submitNextParameter(session: RemoteSession): Boolean {
+        val next = parameterWrites.poll() ?: return false
+        if (session.submit(next)) return true
+        parameterWrites.complete(success = false)
+        return false
+    }
+
+    fun remoteAction(action: RemoteAction) = synchronized(remoteActionGate) {
         val current = state.value.remote
-        if (!current.open || current.busy || action is RemoteAction.Capture && current.status.captureBlocked) return
+        val session = remoteSession ?: return@synchronized
+        if (!current.open || current.closing) return@synchronized
+        if (action is RemoteAction.SetParameter) {
+            parameterWrites.offer(action)
+            if (!current.busy) submitNextParameter(session)
+            mutableState.update { it.copy(remote = it.remote.copy(pending = it.remote.pending || parameterWrites.pending)) }
+            return@synchronized
+        }
+        if (current.busy || action is RemoteAction.Capture && current.status.captureBlocked) return@synchronized
         val request = (action as? RemoteAction.FocusAt)?.let { FocusRequest(it.point,it.geometry,FocusRequestPhase.SENDING) }
         mutableState.update { it.copy(remote = it.remote.copy(pending = true,
             status = if (request == null) it.remote.status else it.remote.status.copy(focusRequest = request))) }
@@ -584,8 +628,11 @@ class AppController(context: Context) {
     }
 
     fun closeRemote() {
-        if (!state.value.remote.open || state.value.remote.closing) return
-        mutableState.update { it.copy(remote = it.remote.copy(closing = true)) }
+        synchronized(remoteActionGate) {
+            parameterWrites.clear()
+            if (!state.value.remote.open || state.value.remote.closing) return
+            mutableState.update { it.copy(remote = it.remote.copy(closing = true, pending = false)) }
+        }
         scope.launch { finishRemoteSession() }
     }
 
@@ -593,7 +640,10 @@ class AppController(context: Context) {
         if (!state.value.remote.open) return@withLock
         val source = transport
         val job = remoteJob
-        mutableState.update { it.copy(remote = it.remote.copy(closing = true)) }
+        synchronized(remoteActionGate) {
+            parameterWrites.clear()
+            mutableState.update { it.copy(remote = it.remote.copy(closing = true, pending = false)) }
+        }
         job?.cancelAndJoin()
         if (source === transport) {
             remoteJob = null; remoteSession = null

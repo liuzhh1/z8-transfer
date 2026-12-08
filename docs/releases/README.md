@@ -1,10 +1,16 @@
 # 版本更新与测试安装包记录
 
-本页集中保存各版本更新、源码、验证记录及原始测试包 SHA-256。当前开发版本为 **v0.17.2**。
+本页集中保存各版本更新、源码、验证记录及原始测试包 SHA-256。当前开发版本为 **v0.17.5 Beta**。
 
 [项目首页](../../README.md) · [完整版本历史](../../CHANGELOG.md) · [页面与功能说明](../FEATURE_GUIDE.md) · [全部海报](../posters/README.md)
 
 ## GitHub 发布状态
+
+v0.17.5：提供用户上传的完整独立 Beta APK，单击调参及自动应用；版本、签名与 SHA-256 已重新核验。见 [更新与集成验证](v0.17.5.md)。
+
+v0.17.4 的 Release / Beta APK 已在本轮交付，尚未作为 GitHub Release 发布。长按交互与布局说明见 [v0.17.4](v0.17.4.md)。
+
+v0.17.3 的 Release / Beta APK 已在本轮交付，尚未作为 GitHub Release 发布。源码与本轮回归见 [v0.17.3 说明](v0.17.3.md)。
 
 v0.17.2 已发布为 [预发布](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.2)，包含 [Release APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-release.apk) 和 [Beta APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-beta.apk)。附件大小及 GitHub SHA-256 与本次交付一致，沿用原证书。
 
@@ -24,6 +30,9 @@ v0.16.1 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/re
 | 版本 | 主要更新 | 详细记录 | 对应源码 |
 | --- | --- | --- | --- |
 | v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
+| v0.17.5 | 单击调参、自动应用队列、连接复用 | [更新与验证](v0.17.5.md) | [主线](https://github.com/liuzhh1/z8-transfer/tree/main) |
+| v0.17.4 | 底部长按调参、固定布局与展开收起动画 | [更新与验证](v0.17.4.md) | [开发分支](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.17.3-half-circle-dial) |
+| v0.17.3 | 半圆拨盘、连续转动、松手吸附与透明合成 | [更新与验证](v0.17.3.md) | [开发分支](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.17.3-half-circle-dial) |
 | v0.17.2 | 调参设置弹窗、控件透明度与档位拨盘 | [更新与验证](v0.17.2.md) | [48dd48c](https://github.com/liuzhh1/z8-transfer/commit/48dd48c4abed4e169d50610107c7d0dc6284b27f) |
 | v0.17.1 | 参数叠层、拨盘与透明度、响应式布局修复 | [更新与验证](v0.17.1.md) | [5428ba2](https://github.com/liuzhh1/z8-transfer/commit/5428ba238802f1c8a0c9b986f38ed32e4f8bb506) |
 | v0.17.0 | 私有签名、恢复队列与分段续传、发布日志和性能加固 | [更新与验证](v0.17.0.md) | [017cbce](https://github.com/liuzhh1/z8-transfer/commit/017cbce6fa6fd0c01019160b07687400a38f55d8) |

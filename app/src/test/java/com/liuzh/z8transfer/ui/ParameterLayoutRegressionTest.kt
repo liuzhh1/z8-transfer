@@ -29,7 +29,7 @@ class ParameterLayoutRegressionTest {
     @Before fun clearOverlayPreferences() { compose.activity.getSharedPreferences("parameter-overlay",0).edit().clear().commit() }
     private val iso=ShootingParameter(ShootingSetting.ISO,DeviceProperty(0x500f,4,true,100,listOf(100,200,400)))
 
-    @Test fun enlargedFontAndReducedViewportKeepConfirmationAndNavigationVisible() {
+    @Test fun enlargedFontAndReducedViewportKeepAutomaticEditorAndQuickNavigationVisible() {
         val actions=mutableListOf<RemoteAction>()
         compose.setContent {
             val d=LocalDensity.current
@@ -42,18 +42,22 @@ class ParameterLayoutRegressionTest {
         compose.onNodeWithTag("quick-ISO").performClick()
         compose.onNodeWithTag("shooting-parameters-panel").assertIsDisplayed()
         compose.onNodeWithTag("live-view-frame").assertIsDisplayed()
-        compose.onNodeWithTag("parameter-apply").assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithText("返回参数").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-apply").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-confirmed-value").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-appearance").assertIsDisplayed()
+        compose.onNodeWithTag("quick-ISO").assertIsDisplayed()
         compose.onNodeWithTag("remote-shutter").assertIsDisplayed()
-        compose.onNodeWithTag("parameter-ruler").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("parameter-value-200").performScrollTo().performClick()
+        compose.onNodeWithTag("parameter-ruler").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-value-200").performClick()
         compose.waitForIdle()
         capture("compact-after-select")
-        compose.onNodeWithTag("parameter-apply").assertIsDisplayed().assertIsEnabled().performClick()
+        compose.onNodeWithTag("parameter-draft-value").assertTextEquals("200")
         assertEquals(listOf(RemoteAction.SetParameter(ShootingSetting.ISO,200)),actions)
         val root=compose.onNodeWithTag("remote-camera").fetchSemanticsNode().boundsInRoot
-        val apply=compose.onNodeWithTag("parameter-apply").fetchSemanticsNode().boundsInRoot
-        assertTrue(apply.bottom<=root.bottom)
+        val control=compose.onNodeWithTag("parameter-control-surface").fetchSemanticsNode().boundsInRoot
+        assertTrue(control.bottom<=root.bottom)
+        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("shooting-parameters-panel").assertDoesNotExist()
     }
 
     @Test fun expandedPanelMakesLongNamesValuesAndReasonsScrollableWithoutEllipsis() {
@@ -71,7 +75,7 @@ class ParameterLayoutRegressionTest {
         compose.onNodeWithTag("live-view-frame").assertIsDisplayed()
     }
 
-    @Test fun dialAndOpacityStayInsideLiveViewAndWriteOnlyOnConfirmation() {
+    @Test fun dialAndOpacityStayInsideLiveViewAndWriteAutomatically() {
         compose.activity.getSharedPreferences("parameter-overlay", 0).edit().clear().commit()
         val actions = mutableListOf<RemoteAction>()
         compose.setContent { Z8Theme { RemoteCameraContent(
@@ -82,12 +86,12 @@ class ParameterLayoutRegressionTest {
         compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithTag("parameter-style-DIAL").performClick()
         compose.onNodeWithTag("parameter-settings-done").performClick()
-        compose.onNodeWithTag("parameter-dial").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("parameter-dial").assertIsDisplayed()
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
         compose.waitForIdle()
-        assertTrue(actions.isEmpty())
         compose.onNodeWithTag("parameter-draft-value").assertTextEquals("200")
-        compose.onNodeWithTag("parameter-apply").performClick()
+        compose.onNodeWithTag("parameter-apply").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-confirmed-value").assertDoesNotExist()
         assertEquals(listOf(RemoteAction.SetParameter(ShootingSetting.ISO, 200)), actions)
         compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithTag("parameter-opacity").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(.65f) }
@@ -103,12 +107,56 @@ class ParameterLayoutRegressionTest {
         compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithTag("parameter-style-RULER").performClick()
         compose.onNodeWithTag("parameter-settings-done").performClick()
-        compose.onNodeWithTag("parameter-ruler").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("parameter-ruler").assertIsDisplayed()
         compose.onNodeWithTag("parameter-draft-value").assertTextEquals("200")
         compose.activity.getSharedPreferences("parameter-overlay", 0).edit().clear().commit()
     }
 
-    @Test fun dialDragUsesRealTouchAndSendsOnlyConfirmedValue() {
+    @Test fun readbackDuringDialDragKeepsGestureAndClearsPendingOnRelease() {
+        compose.activity.getSharedPreferences("parameter-overlay", 0).edit().putString("style", "DIAL").commit()
+        val actions = mutableListOf<RemoteAction>()
+        var remote by mutableStateOf(RemoteUiState(open=true,status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)))
+        compose.setContent { Z8Theme { RemoteCameraContent(remote, RemoteCapabilities(true,true,true,true), { actions += it }, {}) } }
+        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("parameter-dial").performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(width * .4f, height * .3f))
+            moveBy(androidx.compose.ui.geometry.Offset(width * .11f, 0f))
+        }
+        compose.waitForIdle()
+        val first = actions.filterIsInstance<RemoteAction.SetParameter>().last()
+        compose.runOnIdle { remote = remote.copy(status=remote.status.copy(parameters=listOf(iso.copy(property=iso.property!!.copy(current=first.value))))) }
+        compose.onNodeWithTag("parameter-dial").performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(width * .25f, 0f)) }
+        compose.waitForIdle()
+        val last = actions.filterIsInstance<RemoteAction.SetParameter>().last()
+        assertNotEquals(first.value,last.value)
+        compose.runOnIdle { remote = remote.copy(status=remote.status.copy(parameters=listOf(iso.copy(property=iso.property!!.copy(current=last.value))))) }
+        compose.onNodeWithTag("parameter-dial").performTouchInput { up() }
+        compose.onNodeWithText("应用中…").assertDoesNotExist()
+        compose.onNodeWithText("已同步相机").assertIsDisplayed()
+    }
+
+    @Test fun dialMovesBeforeCrossingAStop() {
+        val actions = mutableListOf<RemoteAction>()
+        compose.setContent { Z8Theme { RemoteCameraContent(
+            RemoteUiState(open=true,status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)),
+            RemoteCapabilities(true,true,true,true), { actions += it }, {}) } }
+        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("parameter-appearance").performClick()
+        compose.onNodeWithTag("parameter-style-DIAL").performClick()
+        compose.onNodeWithTag("parameter-settings-done").performClick()
+        compose.onNodeWithTag("parameter-dial").performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(width * .5f, height * .25f))
+            moveBy(androidx.compose.ui.geometry.Offset(width * .07f, 0f))
+        }
+        compose.waitForIdle()
+        val description = compose.onNodeWithTag("parameter-dial").fetchSemanticsNode().config[
+            androidx.compose.ui.semantics.SemanticsProperties.StateDescription]
+        assertTrue(description.substringAfter("盘面角度 ").toFloat() > 0f)
+        assertTrue(actions.isEmpty())
+        compose.onNodeWithTag("parameter-dial").performTouchInput { up() }
+    }
+
+    @Test fun dialDragUsesRealTouchAndAutomaticallySendsSelectedStops() {
         val actions=mutableListOf<RemoteAction>()
         compose.setContent { Z8Theme { RemoteCameraContent(
             RemoteUiState(open=true,status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)),
@@ -118,15 +166,45 @@ class ParameterLayoutRegressionTest {
         compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithTag("parameter-style-DIAL").performClick()
         compose.onNodeWithTag("parameter-settings-done").performClick()
-        compose.onNodeWithTag("parameter-dial").performScrollTo().performTouchInput {
-            val radius=height*.35f
-            swipe(center+androidx.compose.ui.geometry.Offset(radius,0f),
-                center+androidx.compose.ui.geometry.Offset(0f,radius),durationMillis=350)
+        compose.onNodeWithTag("parameter-dial").performTouchInput {
+            swipe(androidx.compose.ui.geometry.Offset(width * .25f, height * .3f),
+                androidx.compose.ui.geometry.Offset(width * .8f, height * .3f), durationMillis=350)
         }
         compose.onNodeWithTag("parameter-draft-value").assertTextEquals("400")
-        assertTrue(actions.isEmpty())
-        compose.onNodeWithTag("parameter-apply").assertIsEnabled().performClick()
-        assertEquals(listOf(RemoteAction.SetParameter(ShootingSetting.ISO,400)),actions)
+        compose.onNodeWithTag("parameter-apply").assertDoesNotExist()
+        assertTrue(actions.isNotEmpty())
+        assertTrue(actions.all { it == RemoteAction.SetParameter(ShootingSetting.ISO,200) ||
+            it == RemoteAction.SetParameter(ShootingSetting.ISO,400) })
+        assertEquals(RemoteAction.SetParameter(ShootingSetting.ISO,400),actions.last())
+    }
+
+    @Test fun rulerAndDialControlsMeetLiveFrameBottomWithQuickStripImmediatelyBelow() {
+        compose.setContent { Z8Theme { RemoteCameraContent(
+            RemoteUiState(open=true,status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)),
+            RemoteCapabilities(true,true,true,true),{},{}) } }
+        compose.onNodeWithTag("quick-ISO").performClick()
+        fun assertBounds() {
+            val frame=compose.onNodeWithTag("live-view-frame").fetchSemanticsNode().boundsInRoot
+            val control=compose.onNodeWithTag("parameter-control-surface").fetchSemanticsNode().boundsInRoot
+            val quick=compose.onNodeWithTag("quick-ISO").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val settings=compose.onNodeWithTag("parameter-appearance").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertEquals("Control must meet the live frame bottom",frame.bottom,control.bottom,1f)
+            assertEquals("Quick strip must start at the live frame bottom",frame.bottom,quick.top,1f)
+            assertTrue(control.left>=frame.left && control.right<=frame.right && control.top>=frame.top)
+            assertTrue(settings.left>=control.left && settings.right<=control.right)
+            assertTrue(settings.top>=control.top && settings.bottom<=control.bottom)
+            compose.onNodeWithTag("parameter-appearance").assert(hasAnyAncestor(hasTestTag("parameter-control-surface")))
+        }
+        compose.onNodeWithTag("parameter-ruler").assertIsDisplayed()
+        assertBounds()
+        compose.onNodeWithTag("parameter-appearance").performClick()
+        compose.onNodeWithTag("parameter-style-DIAL").performClick()
+        compose.onNodeWithTag("parameter-settings-done").performClick()
+        compose.onNodeWithTag("parameter-dial").assertIsDisplayed()
+        assertBounds()
+        val control=compose.onNodeWithTag("parameter-control-surface").fetchSemanticsNode().boundsInRoot
+        val settings=compose.onNodeWithTag("parameter-appearance").fetchSemanticsNode().boundsInRoot
+        assertEquals("Dial settings must be horizontally centered",control.center.x,settings.center.x,1f)
     }
 
     @Test fun editorStyleAndOpacityRestoreWhenRemoteUiIsRecreated() {
@@ -145,7 +223,7 @@ class ParameterLayoutRegressionTest {
         compose.waitForIdle()
         compose.runOnIdle { mounted=true }
         compose.onNodeWithTag("quick-ISO").performClick()
-        compose.onNodeWithTag("parameter-dial").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("parameter-dial").assertIsDisplayed()
         compose.onNodeWithTag("parameter-appearance").performClick()
         compose.onNodeWithText("控件透明度 65%").assertIsDisplayed()
         compose.onNodeWithTag("parameter-settings-done").performClick()

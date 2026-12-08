@@ -15,13 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.drawscope.Stroke
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.PI
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,8 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -77,8 +68,8 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
     }
     Surface(modifier.fillMaxWidth().testTag("shooting-parameters-panel"),
         color = if (editingScale) Color.Transparent else CameraPanel, contentColor = Color.White) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
-            Row(Modifier.fillMaxWidth().background(CameraPanel).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxSize().padding(horizontal = if (editingScale) 0.dp else 10.dp)) {
+            if (!editingScale) Row(Modifier.fillMaxWidth().background(CameraPanel).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(selected?.title ?: "i  拍摄参数", fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f).clickable(enabled = selected != null, onClick = onToggleExpanded)
                         .testTag("parameter-panel-title"))
@@ -107,8 +98,10 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                     }
                 }
             }
-            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = CameraYellow, trackColor = CameraPanel)
-            else Spacer(Modifier.height(2.dp))
+            if (!editingScale) {
+                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = CameraYellow, trackColor = CameraPanel)
+                else Spacer(Modifier.height(2.dp))
+            }
             AnimatedContent(targetState = selected, modifier = Modifier.weight(1f).fillMaxWidth(), label = "parameter-navigation",
                 transitionSpec = { (fadeIn(tween(160)) + slideInHorizontally(tween(180)) { it/7 }) togetherWith
                     (fadeOut(tween(100)) + slideOutHorizontally(tween(150)) { -it/7 }) }) { selection ->
@@ -130,7 +123,7 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                     parameter == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(if (state.busy) "正在读取相机档位…" else "参数暂不可用，请刷新", color = CameraMuted)
                     }
-                    parameter.editable && parameter.property?.type != 0xffff && parameter.setting.usesRuler() -> RulerParameterEditor(parameter, state.busy, onAction, editorStyle, backgroundOpacity)
+                    parameter.editable && parameter.property?.type != 0xffff && parameter.setting.usesRuler() -> RulerParameterEditor(parameter, state, onAction, editorStyle, backgroundOpacity) { appearance = true }
                     else -> LazyColumn(Modifier.fillMaxSize().testTag("parameter-options")) {
                         if (parameter.property?.type == 0xffff) items(parameter.property.textChoices, key = { it }) { text ->
                             ParameterChoice(text, parameter.property.currentText == text, !state.busy, "parameter-text-$text") {
@@ -216,156 +209,65 @@ private fun ParameterChoice(label: String, selected: Boolean, enabled: Boolean, 
 }
 
 @Composable
-private fun RulerParameterEditor(parameter: ShootingParameter, busy: Boolean, onAction: (RemoteAction) -> Unit,
-    editorStyle: ParameterEditorStyle, controlOpacity: Float) {
-    val scale = remember(parameter) { ParameterScale(parameter) }
+private fun RulerParameterEditor(parameter: ShootingParameter, state: RemoteUiState, onAction: (RemoteAction) -> Unit,
+    editorStyle: ParameterEditorStyle, controlOpacity: Float, onSettings: () -> Unit) {
+    val scale = remember(parameter.setting, parameter.options, parameter.manualRange, parameter.property?.code) { ParameterScale(parameter) }
     val actual = parameter.property?.current ?: scale.valueAt(0)
-    var draft by rememberSaveable(parameter.setting, actual) { mutableLongStateOf(actual) }
-    var numericInput by rememberSaveable(parameter.setting) { mutableStateOf(false) }
-    var number by rememberSaveable(parameter.setting, actual) { mutableStateOf(actual.toString()) }
+    var draft by rememberSaveable(parameter.setting) { mutableLongStateOf(actual) }
+    var interacted by remember(parameter.setting) { mutableStateOf(false) }
+    var lastRequested by remember(parameter.setting) { mutableStateOf<Long?>(null) }
     var scrolling by remember { mutableStateOf(false) }
-    val keyboard = LocalSoftwareKeyboardController.current
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("parameter-editor-scroll")) {
-            Row(Modifier.fillMaxWidth().background(CameraPanel).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("相机当前  ${parameter.currentLabel}", color = CameraMuted, fontSize = 11.sp,
-                        modifier = Modifier.testTag("parameter-confirmed-value"))
-                    Text(if (numericInput) number.toLongOrNull()?.let(parameter::label) ?: "—" else parameter.label(draft),
-                        color = CameraYellow, fontSize = 28.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.testTag("parameter-draft-value"))
-                }
-                if (parameter.manualRange != null) TextButton(onClick = {
-                    numericInput = !numericInput; number = draft.toString(); keyboard?.hide()
-                }) { Text(if (numericInput) "刻度调节" else "输入数值", color = CameraMuted, fontSize = 11.sp) }
-            }
-            if (numericInput) {
-                OutlinedTextField(number, { number = it }, enabled = !busy, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("目标数值") },
-                    isError = number.toLongOrNull()?.let(parameter::accepts) != true,
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        focusedBorderColor = CameraYellow, unfocusedBorderColor = CameraMuted, cursorColor = CameraYellow,
-                        focusedLabelColor = CameraYellow, unfocusedLabelColor = CameraMuted),
-                    modifier = Modifier.fillMaxWidth().background(CameraPanel).testTag("parameter-range-input"))
-            } else Box(Modifier.fillMaxWidth().testTag("parameter-control-surface").semantics {
-                stateDescription = "控件透明度 ${((1f - controlOpacity) * 100).roundToInt()}%"
-            }) {
-                if (editorStyle == ParameterEditorStyle.DIAL)
-                    CameraValueDial(parameter, scale, draft, !busy, { draft = it }, { scrolling = it }, controlOpacity)
-                else Box(Modifier.background(CameraPanel.copy(alpha = controlOpacity))) {
-                    CameraValueRuler(parameter, scale, draft, !busy, { draft = it }, { scrolling = it })
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        HorizontalDivider(color = CameraMuted.copy(alpha = .2f))
-        Row(Modifier.fillMaxWidth().background(CameraPanel).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (busy) "正在等待相机确认…" else if (draft == actual && !numericInput)
-                if (editorStyle == ParameterEditorStyle.DIAL) "转动拨盘选择档位" else "滑动标尺，松手吸附档位"
-                else "待应用 · 确认后同步相机",
-                color = CameraMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-            val value = if (numericInput) number.toLongOrNull() else draft
-            Button(onClick = { keyboard?.hide(); onAction(RemoteAction.SetParameter(parameter.setting, checkNotNull(value))) },
-                enabled = !busy && !scrolling && value != null && value != actual && parameter.accepts(value),
-                colors = ButtonDefaults.buttonColors(containerColor = CameraYellow, contentColor = CameraBlack,
-                    disabledContainerColor = Color(0xFF343840), disabledContentColor = CameraMuted),
-                shape = RoundedCornerShape(6.dp), modifier = Modifier.testTag(if (parameter.manualRange != null) "parameter-range-apply" else "parameter-apply")) {
-                Text("确认", fontSize = 12.sp)
-            }
+    LaunchedEffect(actual, state.busy, state.status.error, scrolling) {
+        if (!scrolling && !state.busy && (lastRequested == null || actual == lastRequested || state.status.error != null)) {
+            draft = actual
+            lastRequested = null
+            interacted = false
         }
     }
-}
-
-@Composable
-private fun CameraValueDial(parameter: ShootingParameter, scale: ParameterScale, value: Long, enabled: Boolean,
-    onValue: (Long) -> Unit, onScrolling: (Boolean) -> Unit, opacity: Float) {
-    val haptic = LocalHapticFeedback.current
-    val latestValue by rememberUpdatedState(value)
-    val update by rememberUpdatedState(onValue)
-    val moving by rememberUpdatedState(onScrolling)
-    DisposableEffect(Unit) { onDispose { moving(false) } }
-    val labelPaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = android.graphics.Paint.Align.CENTER
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-    } }
-    Canvas(Modifier.fillMaxWidth().height(176.dp).testTag("parameter-dial")
-        .semantics {
-            contentDescription = "${parameter.setting.title}拨盘"
-            progressBarRangeInfo = ProgressBarRangeInfo(scale.indexOf(value).toFloat(), 0f..(scale.count - 1).coerceAtLeast(0).toFloat(), (scale.count - 2).coerceAtLeast(0))
-            setProgress { target ->
-                if (!enabled || scale.count == 0) false else {
-                    onValue(scale.valueAt(target.roundToInt().coerceIn(0, scale.count - 1))); true
-                }
-            }
-        }
-        .pointerInput(parameter.setting, scale, enabled) {
-            if (!enabled || scale.count == 0) return@pointerInput
-            var remainder = 0f
-            var dragIndex = scale.indexOf(latestValue)
-            detectDragGestures(onDragStart = { remainder = 0f; dragIndex = scale.indexOf(latestValue); moving(true) },
-                onDragEnd = { moving(false) }, onDragCancel = { moving(false) }) { change, amount ->
-                change.consume()
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val previous = change.position - amount - center
-                val current = change.position - center
-                if (previous.getDistance() > 20.dp.toPx() && current.getDistance() > 20.dp.toPx()) {
-                    var delta = atan2(current.y, current.x) - atan2(previous.y, previous.x)
-                    if (delta > PI) delta -= (2 * PI).toFloat()
-                    if (delta < -PI) delta += (2 * PI).toFloat()
-                    remainder += delta / .48f
-                    val steps = remainder.toInt()
-                    if (steps != 0) {
-                        remainder -= steps
-                        val index = (dragIndex + steps).coerceIn(0, scale.count - 1)
-                        if (index != dragIndex) {
-                            dragIndex = index
-                            update(scale.valueAt(index))
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    fun change(value: Long) {
+        if (value == draft || !parameter.accepts(value)) return
+        draft = value
+        interacted = true
+        lastRequested = value
+        onAction(RemoteAction.SetParameter(parameter.setting, value))
+    }
+    val updating = state.busy || lastRequested != null
+    Box(Modifier.fillMaxSize().testTag("parameter-editor-scroll"), contentAlignment = Alignment.BottomCenter) {
+        Column(Modifier.fillMaxWidth().testTag("parameter-control-surface").semantics {
+            stateDescription = "控件透明度 ${((1f - controlOpacity) * 100).roundToInt()}%"
+        }) {
+            if (editorStyle == ParameterEditorStyle.DIAL) {
+                Box(Modifier.fillMaxWidth()) {
+                    ArcParameterDial(parameter, scale, draft, !state.closing,
+                        ::change, { scrolling = it }, controlOpacity, showReadout = false)
+                    Column(Modifier.align(Alignment.TopCenter).padding(top = 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(parameter.label(draft), color = CameraYellow, fontSize = 25.sp,
+                            modifier = Modifier.testTag("parameter-draft-value"))
+                        Text(parameter.setting.title, color = CameraMuted, fontSize = 10.sp)
+                        TextButton(onClick = onSettings, modifier = Modifier.testTag("parameter-appearance"),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)) {
+                            Text("设置", color = Color.White, fontSize = 11.sp)
                         }
+                        Text(if (state.status.error != null && !interacted) state.status.error.orEmpty() else if (updating) "应用中…" else "已同步相机", color = CameraMuted, fontSize = 9.sp)
                     }
                 }
-            }
-        }) {
-        val radius = minOf(size.width, size.height) / 2 - 8.dp.toPx()
-        val center = Offset(size.width / 2, size.height / 2)
-        drawCircle(CameraPanel.copy(alpha = opacity), radius, center)
-        drawCircle(Color.White.copy(alpha = .25f), radius, center, style = Stroke(1.dp.toPx()))
-        drawCircle(Color.White.copy(alpha = .12f), radius - 4.dp.toPx(), center, style = Stroke(1.dp.toPx()))
-        val index = scale.indexOf(value)
-        // Each major tick is one camera-advertised stop; the pointer stays fixed at twelve o'clock.
-        for (relative in -5..5) {
-            val stopIndex = index + relative
-            if (stopIndex !in 0 until scale.count) continue
-            val angle = -PI / 2 + relative * .48
-            for (minor in 0..3) {
-                if (stopIndex == scale.count - 1 && minor > 0) continue
-                val tickAngle = angle + minor * .12
-                val major = minor == 0
-                val outerRadius = radius - 8.dp.toPx()
-                val innerRadius = outerRadius - (if (major) 14.dp.toPx() else 6.dp.toPx())
-                val tone = if (relative == 0 && major) CameraYellow else Color.White.copy(alpha = if (major) .9f else .4f)
-                drawLine(tone,
-                    Offset(center.x + cos(tickAngle).toFloat() * innerRadius, center.y + sin(tickAngle).toFloat() * innerRadius),
-                    Offset(center.x + cos(tickAngle).toFloat() * outerRadius, center.y + sin(tickAngle).toFloat() * outerRadius),
-                    if (major) 1.6.dp.toPx() else .7.dp.toPx())
-            }
-            if (relative % 2 == 0) {
-                val labelRadius = radius - 34.dp.toPx()
-                labelPaint.textSize = 9.sp.toPx()
-                labelPaint.color = if (relative == 0) android.graphics.Color.rgb(255,207,69) else android.graphics.Color.WHITE
-                val label = parameter.label(scale.valueAt(stopIndex))
-                val maxLabelWidth = 40.dp.toPx()
-                val measured = labelPaint.measureText(label)
-                if (measured > maxLabelWidth) labelPaint.textSize *= maxLabelWidth / measured
-                val x = center.x + cos(angle).toFloat() * labelRadius
-                val y = center.y + sin(angle).toFloat() * labelRadius - (labelPaint.ascent() + labelPaint.descent()) / 2
-                drawIntoCanvas { it.nativeCanvas.drawText(label, x, y, labelPaint) }
+            } else {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(parameter.label(draft), color = CameraYellow, fontSize = 25.sp,
+                        modifier = Modifier.testTag("parameter-draft-value"))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(parameter.setting.title, color = CameraMuted, fontSize = 10.sp)
+                        TextButton(onClick = onSettings, modifier = Modifier.testTag("parameter-appearance")) {
+                            Text("设置", color = Color.White, fontSize = 11.sp)
+                        }
+                        Text(if (state.status.error != null && !interacted) state.status.error.orEmpty() else if (updating) "应用中…" else "已同步相机", color = CameraMuted, fontSize = 9.sp)
+                    }
+                }
+                Box(Modifier.background(CameraPanel.copy(alpha = controlOpacity))) {
+                    CameraValueRuler(parameter, scale, draft, !state.closing, ::change, { scrolling = it })
+                }
             }
         }
-        drawCircle(CameraBlack.copy(alpha = opacity), radius * .26f, center)
-        drawCircle(Color.White.copy(alpha = .18f), radius * .26f, center, style = Stroke(1.dp.toPx()))
-        drawLine(CameraYellow, Offset(center.x, center.y - radius - 4.dp.toPx()),
-            Offset(center.x, center.y - radius + 14.dp.toPx()), 3.dp.toPx())
     }
 }
 
@@ -377,6 +279,8 @@ private fun CameraValueRuler(parameter: ShootingParameter, scale: ParameterScale
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val currentValue by rememberUpdatedState(onValue)
+    val displayedValue by rememberUpdatedState(value)
+    var synchronizing by remember { mutableStateOf(false) }
     val scrollingChanged by rememberUpdatedState(onScrolling)
     val currentEnabled by rememberUpdatedState(enabled)
     val centerIndex by remember { derivedStateOf {
@@ -385,12 +289,17 @@ private fun CameraValueRuler(parameter: ShootingParameter, scale: ParameterScale
         info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size/2-center) }?.index ?: initial
     } }
     // Readback, including dependent camera changes, repositions the same editor without closing it.
-    LaunchedEffect(parameter.setting, parameter.property?.current) { list.scrollToItem(scale.indexOf(value)) }
+    LaunchedEffect(parameter.setting, value, list.isScrollInProgress) {
+        if (!list.isScrollInProgress && centerIndex != scale.indexOf(value)) {
+            synchronizing = true
+            try { list.scrollToItem(scale.indexOf(value)) } finally { synchronizing = false }
+        }
+    }
     LaunchedEffect(list, scale) {
         var previous = initial
         snapshotFlow { centerIndex to list.isScrollInProgress }.distinctUntilChanged().collect { (index, moving) ->
             scrollingChanged(moving)
-            if (index != previous && currentEnabled) {
+            if (index != previous && currentEnabled && !synchronizing && moving && scale.valueAt(index) != displayedValue) {
                 currentValue(scale.valueAt(index))
                 if (moving) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }

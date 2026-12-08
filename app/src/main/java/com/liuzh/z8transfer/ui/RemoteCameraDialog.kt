@@ -98,6 +98,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
         while (state.status.live) { now = SystemClock.elapsedRealtime(); delay(250) }
     }
     fun openParameters(setting: ShootingSetting? = null) {
+        if (showParameters && selected == setting && setting != null) { selected = null; showParameters = false; return }
         selected = setting; showParameters = true
         if (!state.status.parametersLoaded || state.status.parameterGroup != ShootingGroup.COMMON)
             onAction(RemoteAction.ReadParameters)
@@ -150,8 +151,9 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                         if (state.closing) Text("正在结束相机控制…", color = Color.White,
                             modifier = Modifier.background(Color.Black.copy(alpha = .8f)).padding(16.dp))
                         if (showParameters && !fullscreen) ShootingParametersPanel(state, onAction, selected, { selected = it },
-                            Modifier.align(Alignment.BottomEnd).widthIn(max = 440.dp).fillMaxWidth()
-                                .height(if (selected != null && (maxHeight < 320.dp || fontScale > 1.3f)) maxHeight * .95f
+                            Modifier.align(Alignment.BottomCenter)
+                                .widthIn(max = if (editorStyle == ParameterEditorStyle.DIAL && selected != null) 600.dp else 440.dp).fillMaxWidth()
+                                .height(if (selected != null && (editorStyle == ParameterEditorStyle.DIAL || maxHeight < 320.dp || fontScale > 1.3f)) maxHeight * .95f
                                     else panelHeight.coerceAtMost(maxHeight * if (expandedParameters || selected != null) .95f else .78f)),
                             expanded = expandedParameters, onToggleExpanded = { expandedParameters = !expandedParameters },
                             backgroundOpacity = overlayOpacity, editorStyle = editorStyle,
@@ -185,17 +187,18 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                             TextButton(onClick = { monitorSettings = true }, contentPadding = PaddingValues(horizontal = 7.dp),
                                 modifier = Modifier.testTag("monitor-settings")) { Text("设置", color = CameraMuted, fontSize = 11.sp) }
                         }
-                        if (!showParameters || landscape) CameraExposureStrip(quick, !state.busy && capabilities.parameters,
-                            loading = capabilities.parameters && quick.isEmpty() && !state.status.parametersLoaded && state.status.error == null,
-                            onSelect = ::openParameters)
                     }
+                    if (!fullscreen) CameraExposureStrip(quick, !state.closing && capabilities.parameters &&
+                        (!state.busy || state.status.parameterGroup == ShootingGroup.COMMON),
+                        loading = capabilities.parameters && quick.isEmpty() && !state.status.parametersLoaded && state.status.error == null,
+                        onSelect = ::openParameters)
                 }
                 if (landscape && !fullscreen) Column(Modifier.width(sideWidth).fillMaxHeight()
                     .background(CameraPanel)) {
                     Column(Modifier.weight(1f).padding(12.dp)) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
                             Text("照片遥控", color = Color.White, fontSize = 18.sp)
-                            Text("点按画面下方参数调节\n滑动刻度选档，确认后同步相机", color = CameraMuted,
+                            Text("点按画面下方参数调节\n滑动刻度选档，自动同步相机", color = CameraMuted,
                                 fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
                         }
                         ParameterMenuButton(capabilities.parameters && !state.busy) { openParameters() }
