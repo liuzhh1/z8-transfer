@@ -4,6 +4,8 @@
 
 - 源码基于主分支 `301234d894a49b374eb849f53ae72b887b83bb42`，版本 `0.17.6` / `versionCode 28`。
 - `:app:testDebugUnitTest` 通过。40 个测试套件、344 项测试，0 失败、0 错误、0 跳过。新增调参入口可见性、连续帧分析配对、暂停与恢复、几何变化和网格回归。
+- Release 变体的 `:app:minifyReleaseWithR8` 与 `:app:lintRelease` 均通过。Lint 为 0 个错误、5 条警告。
+- 已与 GitHub 上的 v0.17.2 Release APK 核对覆盖升级所需的签名证书 SHA-256，指纹为 `c827f2d9b8b337b461024804efec0d510dec757017faa7a7ab0a2c2d3755eb4b`。v0.17.6 APK 的签名与文件 SHA-256 待正式构建后验证。
 - 尚未完成 Nikon Z8 与 Android 手机联调。
 
 ## v0.17.5 上传版本的 GitHub 集成验证
