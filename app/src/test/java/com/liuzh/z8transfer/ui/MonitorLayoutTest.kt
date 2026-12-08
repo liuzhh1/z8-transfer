@@ -2,6 +2,7 @@ package com.liuzh.z8transfer.ui
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.liuzh.z8transfer.RemoteUiState
@@ -19,6 +20,17 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MonitorLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun staleFrameImmediatelyHidesSpatialOverlays() {
+        val bitmap=Bitmap.createBitmap(16,16,Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
+        var fresh by mutableStateOf(true)
+        compose.setContent { Z8Theme { LiveViewMonitor(bitmap,true,true,true,false,frameNumber=7,receivedAt=100,frameFresh=fresh) } }
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("monitor-zebra").fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { fresh=false }
+        compose.onNodeWithTag("monitor-zebra").assertDoesNotExist()
+        compose.onNodeWithTag("monitor-overlay").assertDoesNotExist()
+        compose.onNodeWithContentDescription("相机实时取景").assertIsDisplayed()
+    }
 
     @Test fun landscapeKeepsImageAndShutterVisibleWhenOpeningParameters() {
         val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)

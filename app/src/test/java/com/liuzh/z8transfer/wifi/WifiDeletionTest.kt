@@ -81,6 +81,47 @@ class WifiDeletionTest {
     private fun photo(source: WifiPtpTransport) = CameraPhoto(source.sessionId, "identity", 1, "card:1000", "CF", 77,
         "DCIM/100", "A.JPG", 100, 0, 0, PhotoKind.JPEG, parentHandle = 42)
 
+    private fun objectBytes() = le(52).putInt(1).putShort(0x3801).putShort(0).putInt(100)
+        .putShort(0).putInt(0).putInt(0).putInt(0).putInt(0).putInt(0).putInt(0).putInt(42).putShort(0).putInt(0).putInt(0).array() +
+        string("A.JPG") + string("20261208T120000") + string("20261208T120000")
+    private fun cardBytes(volume:String="card") = le(26).putShort(3).putShort(2).putShort(0).putLong(1000).putLong(500).putInt(50).array() + string("CF") + string(volume)
+    private suspend fun withTarget(offset:Long, block:suspend (OriginalDestination,MutableList<Long>)->Unit) {
+        val file=kotlin.io.path.createTempFile().toFile()
+        val writer=RandomAccessFile(file,"rw");writer.setLength(offset);writer.seek(offset)
+        val checkpoints=mutableListOf<Long>()
+        val target=object:OriginalDestination {
+            override val fileDescriptor get()=writer.fd
+            override fun size()=writer.length()
+            override val supportsResume=true
+            override val resumeOffset=offset
+            override fun checkpoint(bytes:Long) { checkpoints+=bytes }
+            override suspend fun commit()="uri"
+            override suspend fun rollback()=Unit
+            override fun close()=Unit
+        }
+        try { block(target,checkpoints) } finally { writer.close();file.delete() }
+    }
+    @Test fun partialDownloadVerifiesObjectAndCardBeforeRequestingExactRemainingOffset() = runTest {
+        wireFixture(data(1,objectBytes())+data(2,cardBytes())+data(3,ByteArray(60)),setOf(0x101b)).use { f ->
+            val info=PtpObject.parse(objectBytes())
+            val file=photo(f.source).copy(takenAt=info.created,modifiedAt=info.modified,identityTakenAt=info.rawCreated,identityModifiedAt=info.rawModified)
+            assertTrue(f.source.canResume(file))
+            withTarget(40) { target,checkpoints -> f.source.copyOriginal(file,target) {};assertEquals(listOf(100L),checkpoints) }
+            assertEquals(listOf(0x1008 to listOf(77),0x1005 to listOf(1),0x101b to listOf(77,40,60)),f.commands())
+        }
+    }
+    @Test fun changedCardRejectsPartialDownloadWithoutRequestingAnyFileBytes() = runTest {
+        wireFixture(data(1,objectBytes())+data(2,cardBytes("other")),setOf(0x9431)).use { f ->
+            val info=PtpObject.parse(objectBytes())
+            val file=photo(f.source).copy(takenAt=info.created,modifiedAt=info.modified)
+            withTarget(40) { target,checkpoints ->
+                try { f.source.copyOriginal(file,target) {};fail("card changed") } catch (_:IllegalStateException) {}
+                assertTrue(checkpoints.isEmpty())
+            }
+            assertTrue(f.commands().none { it.first in setOf(0x1009,0x101b,0x9431) })
+        }
+    }
+
     @Test fun dateFilteredScanSkipsUnmatchedSizeQueriesAndDoesNotStopAtAnOlderFile() = runTest {
         val card = le(26).putShort(3).putShort(2).putShort(0).putLong(1000).putLong(500).putInt(50).array() + string("CF") + string("card")
         fun info(name: String, date: String, size: Int = 100) =

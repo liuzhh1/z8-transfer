@@ -41,10 +41,12 @@ internal class CameraFtpServer(
     private val password: String,
     private val destination: FtpDestination,
     private val events: (FtpEvent) -> Unit = {},
+    private val limits: FtpLimits = FtpLimits(),
 ) : Closeable {
     private val listener = boundSocket(port, 8)
     val port: Int get() = listener.localPort
     private val closed = AtomicBoolean(false)
+    private val admission = FtpAdmission(limits)
     private val resources = ConcurrentHashMap.newKeySet<Closeable>()
     private val transfer = ReentrantLock()
     private val workers = ThreadPoolExecutor(0, 4, 30, TimeUnit.SECONDS, SynchronousQueue()) {
@@ -61,14 +63,19 @@ internal class CameraFtpServer(
                     if (closed.get()) break
                     throw error
                 }
-                if (!track(socket)) break
+                val ticket = if (isPrivatePeer(socket.inetAddress)) admission.acquire(socket.inetAddress.hostAddress.orEmpty()) else null
+                if (ticket == null) {
+                    runCatching { socket.getOutputStream().write("421 Connection limit; retry later\r\n".toByteArray()) }
+                    socket.close(); continue
+                }
+                if (!track(socket)) { ticket.close(); break }
                 try {
                     workers.execute {
-                        try { Session(socket).run() } catch (_: IOException) {
+                        try { Session(socket, ticket).run() } catch (_: IOException) {
                             // Disconnected clients are free to reconnect on a fresh control socket.
-                        } finally { release(socket) }
+                        } finally { ticket.close(); release(socket) }
                     }
-                } catch (_: RejectedExecutionException) { release(socket) }
+                } catch (_: RejectedExecutionException) { ticket.close(); release(socket) }
             }
         } finally {
             close()
@@ -107,7 +114,7 @@ internal class CameraFtpServer(
         runCatching { resource.close() }
     }
 
-    private inner class Session(private val control: Socket) {
+    private inner class Session(private val control: Socket, private val ticket: FtpAdmission.Ticket) {
         private val input = control.getInputStream().buffered()
         private val output = control.getOutputStream().buffered()
         private var user = ""
@@ -116,19 +123,34 @@ internal class CameraFtpServer(
         private var passive: ServerSocket? = null
         private var expectedSize: Long? = null
         private var renameFrom: String? = null
+        private var commandWindow = System.nanoTime()
+        private var commandCount = 0
+        private fun checkDeadline() {
+            if (loggedIn) { control.soTimeout = 15*60*1000; return }
+            val remaining = ticket.deadline - System.nanoTime()/1_000_000
+            if (remaining <= 0) throw java.net.SocketTimeoutException("FTP authentication deadline")
+            control.soTimeout = remaining.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
+        }
 
+        private fun checkDeadlineBeforeAdmission() {
+            if (System.nanoTime()/1_000_000 >= ticket.deadline) throw java.net.SocketTimeoutException("FTP authentication deadline")
+        }
         fun run() {
             control.soTimeout = 15 * 60 * 1000
             if (!isPrivatePeer(control.inetAddress)) return
             reply("220 Z8 Transfer FTP ready")
             try {
                 while (!closed.get()) {
-                    val line = commandLine(input) ?: break
+                    val line = commandLine(input, ::checkDeadline) ?: break
+                    val now = System.nanoTime()
+                    if (now-commandWindow >= 1_000_000_000L) { commandWindow=now; commandCount=0 }
+                    if (++commandCount > if (loggedIn) 120 else 20) { reply("421 Command rate limit"); return }
                     val verb = line.substringBefore(' ').uppercase(Locale.ROOT)
                     val argument = line.substringAfter(' ', "").trim()
                     when (verb) {
                         "QUIT" -> { reply("221 Goodbye"); return }
                         "USER" -> {
+                            if (loggedIn) { reply("503 Already logged in"); continue }
                             user = argument
                             loggedIn = false
                             clearPassive()
@@ -137,8 +159,12 @@ internal class CameraFtpServer(
                             reply("331 Password required")
                         }
                         "PASS" -> {
+                            if (loggedIn) { reply("230 Already logged in"); continue }
+                            checkDeadline()
                             loggedIn = user == USER && MessageDigest.isEqual(argument.toByteArray(), password.toByteArray())
                             if (loggedIn) {
+                                checkDeadlineBeforeAdmission()
+                                ticket.authenticate()
                                 events(FtpEvent.Login(control.inetAddress.hostAddress.orEmpty()))
                                 reply("230 Logged in")
                             } else {
@@ -331,10 +357,11 @@ internal class CameraFtpServer(
             return name
         }
 
-        private fun commandLine(input: InputStream): String? {
+        private fun commandLine(input: InputStream, beforeRead: () -> Unit): String? {
             val bytes = ByteArray(1024)
             var length = 0
             while (length < bytes.size) {
+                beforeRead()
                 when (val value = input.read()) {
                     -1 -> return null
                     10 -> return String(bytes, 0, if (length > 0 && bytes[length - 1] == 13.toByte()) length - 1 else length, Charsets.UTF_8)

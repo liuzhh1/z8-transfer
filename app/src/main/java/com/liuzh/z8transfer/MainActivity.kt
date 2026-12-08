@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private val permissionAction get() = "$packageName.USB_PERMISSION"
     private var candidates by mutableStateOf<List<UsbDevice>>(emptyList())
     private var retryAfterPermission = false
+    private var resumeAfterPermission = false
     private var profileRequest: Job? = null
     private var automaticAttempts = 0
     private var automaticProfile: WifiProfile? = null
@@ -62,7 +63,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val notificationsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        beginDownload(retryAfterPermission)
+        beginDownload(retryAfterPermission, resumeAfterPermission)
     }
     private val permissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         retryAfterPermission = savedInstanceState?.getBoolean("retryAfterPermission") ?: false
+        resumeAfterPermission = savedInstanceState?.getBoolean("resumeAfterPermission") ?: false
         enableEdgeToEdge()
         ContextCompat.registerReceiver(this, permissionReceiver, IntentFilter(permissionAction), ContextCompat.RECEIVER_NOT_EXPORTED)
         setContent {
@@ -85,7 +87,7 @@ class MainActivity : ComponentActivity() {
                 Z8Screen(controller, onConnect = ::discover, onDownload = ::download,
                     onDelete = ::beginDeletion, onImmersiveChange = ::setViewerImmersive,
                     onWifiSettings = ::openWifiSettings, onFtp = ::openFtp,
-                    onProfileConnect = { requestProfileConnection(it) })
+                    onProfileConnect = { requestProfileConnection(it) }, onResumeDownloads = { requestDownload(false, true) })
                 if (candidates.isNotEmpty()) AlertDialog(
                     onDismissRequest = { candidates = emptyList() },
                     title = { Text("选择相机") },
@@ -179,15 +181,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun download(retryFailures: Boolean) {
+    private fun download(retryFailures: Boolean) = requestDownload(retryFailures, false)
+
+    private fun requestDownload(retryFailures: Boolean, resume: Boolean) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             retryAfterPermission = retryFailures
+            resumeAfterPermission = resume
             notificationsPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else beginDownload(retryFailures)
+        } else beginDownload(retryFailures, resume)
     }
 
-    private fun beginDownload(retryFailures: Boolean) {
-        if (!controller.queueDownload(retryFailures)) return
+    private fun beginDownload(retryFailures: Boolean, resume: Boolean = false) {
+        if (!controller.queueDownload(retryFailures, resume)) return
         try {
             ContextCompat.startForegroundService(this, Intent(this, TransferService::class.java))
         } catch (error: Exception) {
@@ -220,6 +225,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() { controller.setForeground(false); super.onStop() }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); handleAttach(intent) }
-    override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("retryAfterPermission", retryAfterPermission); super.onSaveInstanceState(outState) }
+    override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("retryAfterPermission", retryAfterPermission); outState.putBoolean("resumeAfterPermission", resumeAfterPermission); super.onSaveInstanceState(outState) }
     override fun onDestroy() { unregisterReceiver(permissionReceiver); super.onDestroy() }
 }

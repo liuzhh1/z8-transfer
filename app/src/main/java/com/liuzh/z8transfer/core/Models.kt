@@ -43,6 +43,8 @@ data class CameraPhoto(
     val thumbnailBytes: Long = 0,
     val reportedSize: Long = size,
     val parentHandle: Int = -1,
+    val identityTakenAt: String? = null,
+    val identityModifiedAt: String? = null,
 ) {
     // PTP handles are session-local and must never be used as persistent identity.
     val key: String = "$sessionId:$storageId:$handle:" + stableHash(
@@ -50,7 +52,8 @@ data class CameraPhoto(
     ).take(12)
     val importKey: String = stableHash(listOf(
         cameraIdentity, storageIdentity, storageId.toString(), folder, name,
-        size.toString(), takenAt.toString(), modifiedAt.toString(),
+        size.toString(), identityTakenAt?.let { "ptp:$it" } ?: takenAt.toString(),
+        identityModifiedAt?.let { "ptp:$it" } ?: modifiedAt.toString(),
     ).joinToString("\u0000"))
     val sortTime: Long get() = takenAt.takeIf { it > 0 } ?: modifiedAt
 }
@@ -84,6 +87,8 @@ data class TransferOutcome(
     val actualBytes: Long = 0,
 )
 
+data class OutcomeTotals(val saved: Int = 0, val skipped: Int = 0, val failed: Int = 0)
+
 data class TransferProgress(
     val running: Boolean = false,
     val totalFiles: Int = 0,
@@ -97,8 +102,9 @@ data class TransferProgress(
     val stopped: Boolean = false,
     val copiedBytes: Long = 0,
     val elapsedMillis: Long = 0,
+    val totals: OutcomeTotals? = null,
 ) {
-    val saved: Int get() = outcomes.count { it.status == OutcomeStatus.SAVED }
-    val skipped: Int get() = outcomes.count { it.status == OutcomeStatus.SKIPPED }
-    val failed: Int get() = outcomes.count { it.status == OutcomeStatus.FAILED }
+    val saved: Int get() = totals?.saved ?: outcomes.count { it.status == OutcomeStatus.SAVED }
+    val skipped: Int get() = totals?.skipped ?: outcomes.count { it.status == OutcomeStatus.SKIPPED }
+    val failed: Int get() = totals?.failed ?: outcomes.count { it.status == OutcomeStatus.FAILED }
 }

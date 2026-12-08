@@ -168,16 +168,22 @@ class PtpData(bytes: ByteArray) {
 }
 
 data class PtpObject(val storage: Int, val format: Int, val protection: Int, val rawSize: Long,
-    val thumbnail: Long, val parent: Int, val name: String, val created: Long, val modified: Long) {
+    val thumbnail: Long, val parent: Int, val name: String, val created: Long, val modified: Long,
+    val rawCreated: String? = null, val rawModified: String? = null) {
     val isDirectory: Boolean get() = format == 0x3001
-    fun matches(file: CameraPhoto): Boolean = file.sameObject(name, storage, rawSize, created, modified, parent, isDirectory)
+    fun matches(file: CameraPhoto): Boolean = if (file.identityTakenAt != null && file.identityModifiedAt != null)
+        file.handle != 0 && file.handle != -1 && !isDirectory && file.name == name && file.storageId == storage && file.reportedSize == rawSize &&
+            file.identityTakenAt == rawCreated && file.identityModifiedAt == rawModified &&
+            (file.parentHandle == -1 || file.parentHandle == parent)
+        else file.sameObject(name, storage, rawSize, created, modified, parent, isDirectory)
     companion object {
         fun parse(bytes: ByteArray): PtpObject {
             val p = PtpData(bytes)
             val storage = p.i32(); val format = p.u16(); val protect = p.u16(); val size = p.u32()
             p.u16(); val thumb = p.u32(); repeat(5) { p.u32() }
             val parent = p.i32(); p.u16(); p.u32(); p.u32()
-            return PtpObject(storage, format, protect, size, thumb, parent, p.string(), ptpTime(p.string()), ptpTime(p.string()))
+            val name=p.string(); val created=p.string(); val modified=p.string()
+            return PtpObject(storage,format,protect,size,thumb,parent,name,ptpTime(created),ptpTime(modified),created,modified)
         }
     }
 }

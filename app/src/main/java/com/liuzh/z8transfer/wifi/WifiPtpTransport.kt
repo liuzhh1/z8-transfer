@@ -76,7 +76,7 @@ class WifiPtpTransport private constructor(
                         if (info.isDirectory) directories.add(handle to listOf(folder, info.name).filter(String::isNotEmpty).joinToString("/"))
                         else if (filter.matches(info.name, info.created, info.modified)) batch += CameraPhoto(sessionId, identity, storage, "$volume:$capacity", label, handle,
                             folder, info.name, objectSize(handle, info.rawSize), info.created, info.modified,
-                            PhotoKind.fromName(info.name)!!, info.thumbnail, info.rawSize, info.parent)
+                            PhotoKind.fromName(info.name)!!, info.thumbnail, info.rawSize, info.parent, info.rawCreated, info.rawModified)
                         if (examined % 32 == 0) {
                             if (batch.isNotEmpty()) { onBatch(batch.toList()); batch.clear() }
                             onExamined(examined)
@@ -115,12 +115,31 @@ class WifiPtpTransport private constructor(
         }
     }
 
+    override fun canResume(photo: CameraPhoto): Boolean = photo.hasReliableIdentity && partialOperation(operations, photo.size) != null
+
     override suspend fun copyOriginal(photo: CameraPhoto, destination: OriginalDestination, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         gate.withLock {
             checkPhoto(photo)
             val info = objectInfo(photo.handle)
             check(info.matches(photo)) { "相机文件已变化，请刷新列表" }
             if (photo.size > 0 && info.rawSize == 0xffffffffL) check(objectSize(photo.handle, info.rawSize) == photo.size) { "文件大小已变化，请刷新列表" }
+            val partial = partialOperation(operations, photo.size)
+            if (partial != null) {
+                // The scan binds a new handle; independently recheck the card before appending.
+                val card = PtpData(protocol.command(0x1005, intArrayOf(photo.storageId)).requireOk().data)
+                card.u16(); card.u16(); card.u16()
+                val capacity = card.u64(); card.u64(); card.u32(); card.string()
+                val volume = card.string().ifBlank { "session:$sessionId" }
+                check(photo.storageIdentity == "$volume:$capacity") { "存储卡已变化，请刷新列表" }
+                ParcelFileDescriptor.AutoCloseOutputStream(ParcelFileDescriptor.dup(destination.fileDescriptor)).use { stream ->
+                    copyPartial(photo, destination, stream, progress) { offset, count, sink ->
+                        checkLive()
+                        val reply = protocol.command(partial, partialParameters(partial, photo.handle, offset, count), count.toLong(), sink).requireOk()
+                        check(reply.transferred == count.toLong()) { "相机分段数据不完整" }
+                    }
+                }
+                return@withLock
+            }
             var bytes = 0L
             var lastUpdate = 0L
             ParcelFileDescriptor.AutoCloseOutputStream(ParcelFileDescriptor.dup(destination.fileDescriptor)).use { stream ->

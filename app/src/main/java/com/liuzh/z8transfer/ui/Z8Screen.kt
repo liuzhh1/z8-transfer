@@ -100,7 +100,7 @@ fun Z8Theme(content: @Composable () -> Unit) = MaterialTheme(
 @Composable
 fun Z8Screen(controller: AppController, onConnect: () -> Unit, onDownload: (Boolean) -> Unit,
     onDelete: (DeletionPlan) -> Unit, onImmersiveChange: (Boolean) -> Unit,
-    onWifiSettings: () -> Unit, onFtp: () -> Unit = {}, onProfileConnect: ((WifiProfile) -> Unit)? = null) {
+    onWifiSettings: () -> Unit, onFtp: () -> Unit = {}, onProfileConnect: ((WifiProfile) -> Unit)? = null, onResumeDownloads: () -> Unit = {}) {
     val state by controller.state.collectAsStateWithLifecycle()
     val ftpActive by remember { FtpReceiverService.status.map { it.active }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
@@ -111,7 +111,7 @@ fun Z8Screen(controller: AppController, onConnect: () -> Unit, onDownload: (Bool
         onMarkSelected = controller::markSelected, onRawJpegModeChange = controller::setRawJpegMode, onFtp = onFtp,
         onReconnect = controller::reconnect, ftpActive = ftpActive, onCancelConnection = controller::cancelConnection,
         onProfileConnect = onProfileConnect, onForgetProfile = controller::forgetWifiProfile,
-        cachedThumbnail = controller::cachedThumbnail, onLoadPhotos = controller::loadPhotos, onPauseScan = controller::pausePhotoScan)
+        cachedThumbnail = controller::cachedThumbnail, onLoadPhotos = controller::loadPhotos, onPauseScan = controller::pausePhotoScan, onResumeDownloads = onResumeDownloads)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -139,6 +139,7 @@ internal fun TransferContent(
     onProfileConnect: ((WifiProfile) -> Unit)? = null, onForgetProfile: () -> Unit = {},
     cachedThumbnail: (CameraPhoto) -> Bitmap? = { null },
     onLoadPhotos: ((PhotoLoadOptions) -> Unit)? = null, onPauseScan: (() -> Unit)? = null,
+    onResumeDownloads: () -> Unit = {},
 ) {
     var category by rememberSaveable { mutableStateOf("全部") }
     var card by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -196,7 +197,8 @@ internal fun TransferContent(
     val selected = remember(state.photos, state.selected) { state.photos.filter { it.key in state.selected } }
     val planner = remember(state.photos) { DownloadPlanner(state.photos) }
     val downloadPlan = remember(selected, planner, state.rawJpegMode) { planner.plan(selected, state.rawJpegMode) }
-    val sorted = remember(state.photos, sort) { sort.apply(state.photos) }
+    val orderIndex = remember { PhotoOrderIndex() }
+    val sorted = remember(state.photos, sort) { orderIndex.update(state.photos, sort) }
     val visible = remember(sorted, state.marked, category, card, day, query) {
         sorted.filter { p ->
             (when (category) { "照片" -> p.kind.isPhoto; "视频" -> p.kind.isVideo; "N-RAW" -> p.kind == PhotoKind.NEV;
@@ -355,6 +357,14 @@ internal fun TransferContent(
                         }
                         Text(if (state.usbMode == UsbConnectionMode.SYSTEM_MTP) "兼容性优先；大于等于 4 GiB 的文件暂不支持此模式" else
                             "实验连接；若发送失败，请拔线重连并切回系统 MTP", fontSize = 10.sp, color = Muted)
+                    }
+                    if (state.pendingDownloadCount > 0 && state.page == CameraPage.PHOTOS) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("待恢复 ${state.pendingDownloadCount} 个文件", fontSize = 12.sp, color = Muted, modifier = Modifier.weight(1f))
+                            TextButton(onClick = onResumeDownloads, enabled = state.connected && state.photosCurrent && state.storageReady && !state.busy,
+                                modifier = Modifier.testTag("resume-downloads")) { Text("恢复下载") }
+                        }
+                        if (!state.photosCurrent) Text("重连并读取对应存储卡的照片列表后可恢复", fontSize = 10.sp, color = Muted)
                     }
                     if (state.connected && state.page == CameraPage.PHOTOS) {
                         if (onLoadPhotos != null) TextButton(onClick = { loadDialog = true },

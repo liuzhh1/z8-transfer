@@ -1,0 +1,6 @@
+# Copy to signing/release.properties (ignored by Git), or use Z8_SIGNING_PROPERTIES.
+# Relative storeFile paths are resolved from the repository root.
+storeFile=signing/private-release.p12
+storePassword=REPLACE_WITH_PRIVATE_PASSWORD
+keyAlias=REPLACE_WITH_PRIVATE_ALIAS
+keyPassword=REPLACE_WITH_PRIVATE_PASSWORD

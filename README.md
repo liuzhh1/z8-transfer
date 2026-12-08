@@ -1,10 +1,10 @@
 # Z8 Transfer
 
-**最新开发版 v0.16.1**：修复连接后选点提示与对焦框闪动、点击被打断的问题；点击立即显示请求框并唤醒控制指令，进入遥控后自动读取常用参数，切换类别保留底部参数值。详见 [本版说明](docs/releases/v0.16.1.md)。
+**最新开发版 v0.17.0**：私有签名 Release 与独立 Beta；下载队列持久化、按相机能力分段续传、时区稳定去重与相册发布恢复；加强 FTP 认证保护、预览预算、增量列表及源帧叠层校验。详见 [本版说明](docs/releases/v0.17.0.md) 和 [恢复操作与边界](docs/RELIABLE_TRANSFERS.md)。
 
 [新版源码](https://github.com/liuzhh1/z8-transfer/tree/main) · [APK 发布页](https://github.com/liuzhh1/z8-transfer/releases)
 
-**[下载 v0.16.1 APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.1/Z8Transfer-v0.16.1.apk)** · [开发测试发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.1) · [本次更新说明](docs/releases/v0.16.1.md)。安装包校验值与历史记录见 [版本与安装包记录](docs/releases/README.md)。
+v0.17.0 安装包正在验证；历史安装包及校验见 [版本记录](docs/releases/README.md)。
 
 ## 项目介绍与页面指南
 
@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 主要变更 | 源码与验证 |
 | --- | --- | --- | --- |
+| v0.17.0 | 2026-12-08 | 分离正式私有签名与测试通道，持久化任务、能力检查后分段续传、发布日志恢复、时区稳定去重与性能优化。 | [更新与验证](docs/releases/v0.17.0.md) |
 | v0.16.1 | 2026-12-07 | 修复新帧误判导致的选点提示/对焦框闪动与手势中断；即时选点反馈、指令唤醒、常用参数自动加载及跨类别保留。 | [更新与验证](docs/releases/v0.16.1.md) |
 | v0.16.0 | 2026-12-07 | 实时取景点选、选点＋AF / 仅选点、机身区域显示，校验裁切方向与画面时效；失败反馈不误报合焦。 | [更新与验证](docs/releases/v0.16.0.md) |
 | v0.15.2 | 2026-12-05 | 工具栏、底部导航、照片网格和选片操作栏同步平滑过渡，避免系统栏切换带来二次布局跳动，保留浏览位置与反向恢复。 | [更新与验证](docs/releases/v0.15.2.md) |
@@ -66,7 +67,7 @@
 
 使用 **Kotlin + Jetpack Compose** 开发，当前优先适配 **小米 17 Pro Max**。
 
-> 当前版本为 **0.16.1 开发测试版**。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
+> 当前版本为 **0.17.0 Release / Beta**。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
 
 ## 功能
 
@@ -287,25 +288,26 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ### 版本与签名
 
-| 项目 | 当前 Debug 构建 |
-| --- | --- |
-| 应用名称 | Z8 Transfer Wi-Fi（同时支持 USB） |
-| applicationId | `com.liuzh.z8transfer.wifi` |
-| versionName / versionCode | 0.16.1 / 21 |
+| 项目 | Release | Beta |
+| --- | --- | --- |
+| 应用名称 | Z8 Transfer | Z8 Transfer 测试版 |
+| applicationId | `com.liuzh.z8transfer` | `com.liuzh.z8transfer.wifi` |
+| versionName / versionCode | 0.17.0 / 22 | 0.17.0 / 22 |
+| debuggable | false | false |
+| 签名 | 仓库外私有密钥 | 公开测试密钥 |
 
-工程包含公开测试密钥 `signing/wifi-test.keystore`，别名为 `z8wifi`，store / key 密码均为 `android`。它只用于测试版连续更新，**正式发布必须配置自己的私有签名密钥**。
-
-当前测试包与 0.3.0 / 0.3.1 / 0.3.2 / 0.4.0 / 0.5.0 / 0.6.0 / 0.7.0 / 0.8.0 / 0.9.0 / 0.10.0 / 0.11.0 / 0.12.0 / 0.13.0 使用相同签名，可覆盖安装；0.1 / 0.2 的包名和签名不同，会作为独立应用共存。测试时请退出旧版，避免争用相机。
-
-Release 使用基础 applicationId `com.liuzh.z8transfer`，当前没有配置发布签名。不要将测试 Debug APK 当作正式发行版。
+Beta 使用原测试签名，可覆盖旧 Wi-Fi 测试版并保留其数据。Release 独立安装，不会读取 Beta 的私有数据库。正式私钥及密码不在仓库或公开 Release 中；构建缺少私有配置或误用公开测试证书会失败。配置模板、构建和恢复步骤见 [传输恢复与发布安全](docs/RELIABLE_TRANSFERS.md)。本地 Debug 仅用于开发。
 
 ### 自动化检查
 
 ```bash
-./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :app:testDebugUnitTest :app:lintDebug
+./gradlew :app:assembleBeta :app:lintBeta
+# Release 需先配置私有签名
+./gradlew :app:assembleRelease :app:lintRelease
 ```
 
-v0.16.1 的 **290 项测试通过，Lint 无错误（2 项既有警告），Debug 构建、APK 签名和 16 KiB 对齐检查通过**。实机边界见 [VALIDATION.md](VALIDATION.md)。新增检查覆盖连续新帧不取消点击、不闪提示和框、真实停流、指令唤醒及边界、参数初始化/失败重试和跨类别保留；原取景坐标、工具栏、传输与删除回归通过。
+v0.17.0 的 **316 项测试通过**。新增覆盖持久化队列与新句柄绑定、PTP 时区身份、发布前后中断、分段检查点与尾部截断、整文件回退、旧数据库与台账迁移、FTP 认证时限与限额、缓存总预算、增量排序、进度快照复用、叠层帧身份及恢复入口。Release / Beta 的构建、签名与调试标志核验记录见 [VALIDATION.md](VALIDATION.md)。
 
 这些检查使用模拟协议流、本机 TCP 和 Robolectric，不能替代真实相机、手机及视频编码测试。具体用例数量、APK 校验和待验证项目见 [VALIDATION.md](VALIDATION.md)。
 

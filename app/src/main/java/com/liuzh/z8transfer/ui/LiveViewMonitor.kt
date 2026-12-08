@@ -37,24 +37,29 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-private data class PreviewAnalysis(val width: Int, val height: Int, val values: MonitorAnalysis,
+internal data class PreviewAnalysis(val source: Bitmap, val frameNumber: Long, val receivedAt: Long, val width: Int, val height: Int, val values: MonitorAnalysis,
     val overlay: Bitmap?, val mask: Bitmap?)
+
+internal fun PreviewAnalysis.matches(frame: Bitmap, frameNumber: Long, receivedAt: Long): Boolean =
+    source === frame && this.frameNumber == frameNumber && this.receivedAt == receivedAt &&
+        width == frame.width && height == frame.height
 
 @Composable
 internal fun LiveViewMonitor(frame: Bitmap?, histogram: Boolean, zebra: Boolean, peaking: Boolean,
     grid: Boolean, modifier: Modifier = Modifier, rgb: Boolean = false, zebraThreshold: Int = 235,
-    edgeThreshold: Int = 38) {
-    val latest by rememberUpdatedState(frame)
+    edgeThreshold: Int = 38, frameNumber: Long = 0, receivedAt: Long = 0, frameFresh: Boolean = true) {
+    val latest by rememberUpdatedState(Triple(frame, frameNumber, receivedAt))
     var result by remember { mutableStateOf<PreviewAnalysis?>(null) }
     var unavailable by remember { mutableStateOf(false) }
-    // Single analysis job, at most 5 Hz. The camera and UI never wait for pixel processing.
+    // One bounded analysis job; spatial layers are tied to the exact source frame. The camera and UI never wait for pixel processing.
     LaunchedEffect(histogram, zebra, peaking, zebraThreshold, edgeThreshold) {
         result = null; unavailable = false
         if (!histogram && !zebra && !peaking) return@LaunchedEffect
-        var previous: Bitmap? = null
+        var previous: Triple<Bitmap?,Long,Long>? = null
         while (isActive) {
-            val source = latest
-            if (source != null && source !== previous) {
+            val snapshot = latest
+            val source = snapshot.first
+            if (source != null && snapshot != previous) {
                 try {
                     result = withContext(Dispatchers.Default) {
                         val factor = min(1f, (if (zebra || peaking) 512f else 256f) / maxOf(source.width, source.height))
@@ -65,22 +70,22 @@ internal fun LiveViewMonitor(frame: Bitmap?, histogram: Boolean, zebra: Boolean,
                         try { sample.getPixels(pixels, 0, width, 0, 0, width, height) }
                         finally { if (sample !== source) sample.recycle() }
                         val values = analyzeMonitor(pixels, width, height, zebra, peaking, zebraThreshold, edgeThreshold)
-                        PreviewAnalysis(source.width, source.height, values,
+                        PreviewAnalysis(source, snapshot.second, snapshot.third, source.width, source.height, values,
                             if (peaking) Bitmap.createBitmap(values.overlay, width, height, Bitmap.Config.ARGB_8888) else null,
                             if (zebra) Bitmap.createBitmap(values.zebraMask, width, height, Bitmap.Config.ARGB_8888) else null)
                     }
                     unavailable = false
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { result = null; unavailable = true }
-                previous = source
+                previous = snapshot
             }
-            delay(200)
+            delay(if (zebra || peaking) 33 else 200)
         }
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         if (frame != null) {
             Image(frame.asImageBitmap(), "相机实时取景", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            val analysis = result?.takeIf { it.width == frame.width && it.height == frame.height }
+            val analysis = result?.takeIf { frameFresh && it.matches(frame, frameNumber, receivedAt) }
             // Draw stripes at screen density, then mask by real preview highlights. This keeps stripes
             // fine and consistent when changing orientation or displaying a low-resolution preview.
             analysis?.mask?.let { mask ->

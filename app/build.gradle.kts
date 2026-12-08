@@ -1,7 +1,31 @@
+import java.util.Properties
+import java.security.KeyStore
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val releasePropertiesFile = providers.environmentVariable("Z8_SIGNING_PROPERTIES").orNull?.let { file(it) }
+    ?: rootProject.file("signing/release.properties")
+val releaseProperties = Properties().apply { if (releasePropertiesFile.isFile) releasePropertiesFile.inputStream().use(::load) }
+val privateSigningReady = listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !releaseProperties.getProperty(it).isNullOrBlank() }
+val verifyPrivateReleaseSigning = tasks.register("verifyPrivateReleaseSigning") {
+    doLast {
+        check(privateSigningReady) { "Release requires a private signing key. Set Z8_SIGNING_PROPERTIES; use assembleBeta for public test builds." }
+        val privateFile = rootProject.file(releaseProperties.getProperty("storeFile"))
+        val privateStore = KeyStore.getInstance(privateFile, releaseProperties.getProperty("storePassword").toCharArray())
+        val alias = releaseProperties.getProperty("keyAlias")
+        check(privateStore.isKeyEntry(alias)) { "Release signing alias must contain a private key" }
+        val testStore = KeyStore.getInstance(rootProject.file("signing/wifi-test.keystore"), "android".toCharArray())
+        check(!privateStore.getCertificate(alias).encoded.contentEquals(testStore.getCertificate("z8wifi").encoded)) {
+            "The public test certificate must never sign Release"
+        }
+    }
+}
+tasks.configureEach {
+    if (name in listOf("assembleRelease", "packageRelease", "bundleRelease", "signReleaseBundle")) dependsOn(verifyPrivateReleaseSigning)
 }
 
 android {
@@ -11,11 +35,17 @@ android {
         applicationId = "com.liuzh.z8transfer"
         minSdk = 29
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.16.1"
+        versionCode = 22
+        versionName = "0.17.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
+        if (privateSigningReady) create("privateRelease") {
+            storeFile = rootProject.file(releaseProperties.getProperty("storeFile"))
+            storePassword = releaseProperties.getProperty("storePassword")
+            keyAlias = releaseProperties.getProperty("keyAlias")
+            keyPassword = releaseProperties.getProperty("keyPassword")
+        }
         create("wifiTest") {
             storeFile = rootProject.file("signing/wifi-test.keystore")
             storePassword = "android"
@@ -30,9 +60,19 @@ android {
             manifestPlaceholders["appLabel"] = "Z8 Transfer Wi-Fi"
         }
         release {
+            isDebuggable = false
+            if (privateSigningReady) signingConfig = signingConfigs.getByName("privateRelease")
             isMinifyEnabled = true
             manifestPlaceholders["appLabel"] = "Z8 Transfer"
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        create("beta") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".wifi"
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("wifiTest")
+            manifestPlaceholders["appLabel"] = "Z8 Transfer 测试版"
+            matchingFallbacks += "release"
         }
     }
     buildFeatures { compose = true }

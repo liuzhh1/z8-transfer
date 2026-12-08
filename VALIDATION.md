@@ -1,3 +1,22 @@
+# Z8 Transfer v0.17.0 传输恢复与分发加固
+
+日期：2026-12-08。基于 `8b70fea` 的 v0.16.1 主线；版本 `0.17.0` / `22`。
+
+完整任务 `:app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleBeta :app:lintRelease :app:lintBeta` 成功：**316 项测试通过，0 失败 / 0 错误 / 0 跳过；Debug、Release、Beta Lint 均 0 错误，2 项既有警告**（旧版 API 属性兼容提示、SharedPreferences KTX 建议）。Release / Beta 均启用 R8，最终 Manifest 确认不可调试，未包含测试 Activity；APK 签名、版本、包名与 16 KiB 对齐验证通过。私有签名证书与私密备份中的密钥相符，Beta 证书与旧测试版相符。额外执行三次签名门禁：未配置私钥时拒绝、使用仓库公开测试证书时拒绝、正确私有配置时通过。
+
+新增 26 项回归覆盖：持久化队列与新会话句柄绑定、未匹配与失败任务保留、PTP 原始日期身份及旧键迁移、旧数据库升级、发布前后进程中断、真实临时文件分段尾部截断和整文件回退、标准与 Nikon 64 位分段参数、Wi-Fi 分段顺序及换卡拒绝、预览预算、扫描与 UI 增量排序、进度节流与结果快照复用、FTP 慢连接认证时限及 IP / 并发 / 频率限制、叠层源帧关联和停流隐藏、恢复入口条件。存储测试使用独立 Application，避免后台启动清理干扰，并以真实文件操作补齐 Robolectric 的截断/定位空实现。
+
+JDK 21 / Gradle 8.13 / SDK 36 / Robolectric API 35，使用已缓存依赖离线构建。模拟 PTP/PTP-IP、临时文件及本机 TCP 不能替代 Z8 和用户手机实测；尚未实测相机分段能力声明、断线恢复、系统强制停止、后台省电或吞吐。没有按型号强行开放续传，拒绝请求时会报告失败；无可靠身份或长度时整文件重新选择下载。旧版没有台账的公开文件无法可靠补建历史身份。
+
+| 通道 | APK | 字节数 | 文件 SHA-256 | 证书 SHA-256 |
+| --- | --- | --- | --- | --- |
+| release | `Z8Transfer-v0.17.0-release.apk` | 3,340,081 | `299b198de5e1da757743ef8110b2b7ed196a7c1a5ac188def1d5972eb80695ae` | `c827f2d9b8b337b461024804efec0d510dec757017faa7a7ab0a2c2d3755eb4b` |
+| beta | `Z8Transfer-v0.17.0-beta.apk` | 3,340,097 | `99f664580e217d55e10c98610374218febf05af99d60e671b55cfc6e6d5e1ddd` | `513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e` |
+
+[更新说明](docs/releases/v0.17.0.md) · [恢复操作与限制](docs/RELIABLE_TRANSFERS.md)
+
+---
+
 # Z8 Transfer v0.16.1 遥控闪动、响应与参数初始化修复
 
 日期：2026-12-07。基于 `db8eaf4` 的 v0.16.0。

@@ -709,7 +709,7 @@ class ScreenTest {
 
     @Test fun monitoringOverlaysAndFullscreenKeepPreviewAndShutterAvailable() {
         val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
-        compose.setContent { Z8Theme { RemoteCameraContent(com.liuzh.z8transfer.RemoteUiState(open = true, frame = bitmap),
+        compose.setContent { Z8Theme { RemoteCameraContent(com.liuzh.z8transfer.RemoteUiState(open = true, frame = bitmap, status=RemoteStatus(live=true), receivedAt=android.os.SystemClock.elapsedRealtime()),
             RemoteCapabilities(true, true, true, true), {}, {}) } }
         val before = compose.onNodeWithTag("live-view-frame").fetchSemanticsNode().boundsInRoot.height
         compose.onNodeWithTag("monitor-toggle-grid").performClick()
@@ -726,6 +726,19 @@ class ScreenTest {
         snapshot("v090-monitor-fullscreen")
         compose.onNodeWithText("恢复控件").performClick()
         compose.onNodeWithTag("remote-parameters").assertExists()
+    }
+
+    @Test fun recoveryRequiresFreshCameraListAndUsesDedicatedAction() {
+        var state by mutableStateOf(connected().copy(pendingDownloadCount=2,photosCurrent=false))
+        var resumed=0
+        compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, { null },
+            onResumeDownloads={resumed++}) } }
+        compose.onNodeWithTag("resume-downloads").assertIsNotEnabled()
+        compose.runOnIdle { state=state.copy(photosCurrent=true) }
+        compose.onNodeWithTag("resume-downloads").assertIsEnabled().performClick()
+        assertEquals(1,resumed)
+        compose.runOnIdle { state=state.copy(pendingDownloadCount=0) }
+        compose.onNodeWithTag("resume-downloads").assertDoesNotExist()
     }
 
     private fun snapshot(name: String) {
