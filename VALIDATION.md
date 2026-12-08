@@ -18,6 +18,8 @@
 | 证书 SHA-256 | `513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e` |
 | 源码修改包 SHA-256 | `6f4d6c16e0b81dc9f8f2b58da15086338623a75a39f4360ef4bc928592be5e2b` |
 
+GitHub v0.17.5 已发布为预发布，源码通过 PR #10 合入 main；发布标签指向 `893ad4576b425b2af83c73e6fc851525c8cdc7ae`。远端 APK 与源码修改 ZIP 的大小及 GitHub SHA-256 均与上传原件一致。
+
 本轮未连接真实 Android 手机或 Nikon Z8；软件回归不代替硬件联调、真实触感或长期网络验证。
 
 [更新说明](docs/releases/v0.17.5.md) · [上传原始验证记录](docs/releases/v0.17.5-uploaded-validation.md)
