@@ -57,7 +57,6 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
     expanded: Boolean = false, onToggleExpanded: () -> Unit = {},
     backgroundOpacity: Float = 1f, editorStyle: ParameterEditorStyle = ParameterEditorStyle.RULER,
     onEditorStyle: (ParameterEditorStyle) -> Unit = {}, onOpacity: (Float) -> Unit = {},
-    quickAccess: Boolean = false,
     onClose: () -> Unit) {
     var coverage by remember { mutableStateOf(false) }
     var appearance by rememberSaveable { mutableStateOf(false) }
@@ -69,16 +68,15 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
     }
     Surface(modifier.fillMaxWidth().testTag("shooting-parameters-panel"),
         color = if (editingScale) Color.Transparent else CameraPanel, contentColor = Color.White) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
-            Row(Modifier.fillMaxWidth().background(CameraPanel).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxSize().padding(horizontal = if (editingScale) 0.dp else 10.dp)) {
+            if (!editingScale) Row(Modifier.fillMaxWidth().background(CameraPanel).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(selected?.title ?: "i  拍摄参数", fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f).clickable(enabled = selected != null, onClick = onToggleExpanded)
                         .testTag("parameter-panel-title"))
                 TextButton(onClick = { keyboard?.hide(); appearance = true }, modifier = Modifier.testTag("parameter-appearance"),
                     contentPadding = PaddingValues(6.dp)) { Text("设置", color = CameraMuted, fontSize = 11.sp) }
-                TextButton(onClick = { keyboard?.hide(); if (selected != null && !quickAccess) onSelect(null) else onClose() },
-                    modifier = Modifier.testTag("parameter-close"),
-                    contentPadding = PaddingValues(6.dp)) { Text(if (quickAccess) "收起" else if (selected != null) "返回参数" else "返回取景", color = CameraYellow, fontSize = 11.sp) }
+                TextButton(onClick = { keyboard?.hide(); if (selected != null) onSelect(null) else onClose() },
+                    contentPadding = PaddingValues(6.dp)) { Text(if (selected != null) "返回参数" else "返回取景", color = CameraYellow, fontSize = 11.sp) }
             }
             if (selected == null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onToggleExpanded, modifier = Modifier.testTag("parameter-expand"),
@@ -100,8 +98,10 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                     }
                 }
             }
-            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = CameraYellow, trackColor = CameraPanel)
-            else Spacer(Modifier.height(2.dp))
+            if (!editingScale) {
+                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = CameraYellow, trackColor = CameraPanel)
+                else Spacer(Modifier.height(2.dp))
+            }
             AnimatedContent(targetState = selected, modifier = Modifier.weight(1f).fillMaxWidth(), label = "parameter-navigation",
                 transitionSpec = { (fadeIn(tween(160)) + slideInHorizontally(tween(180)) { it/7 }) togetherWith
                     (fadeOut(tween(100)) + slideOutHorizontally(tween(150)) { -it/7 }) }) { selection ->
@@ -123,7 +123,7 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                     parameter == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(if (state.busy) "正在读取相机档位…" else "参数暂不可用，请刷新", color = CameraMuted)
                     }
-                    parameter.editable && parameter.property?.type != 0xffff && parameter.setting.usesRuler() -> RulerParameterEditor(parameter, state.busy, onAction, editorStyle, backgroundOpacity)
+                    parameter.editable && parameter.property?.type != 0xffff && parameter.setting.usesRuler() -> RulerParameterEditor(parameter, state, onAction, editorStyle, backgroundOpacity) { appearance = true }
                     else -> LazyColumn(Modifier.fillMaxSize().testTag("parameter-options")) {
                         if (parameter.property?.type == 0xffff) items(parameter.property.textChoices, key = { it }) { text ->
                             ParameterChoice(text, parameter.property.currentText == text, !state.busy, "parameter-text-$text") {
@@ -209,61 +209,63 @@ private fun ParameterChoice(label: String, selected: Boolean, enabled: Boolean, 
 }
 
 @Composable
-private fun RulerParameterEditor(parameter: ShootingParameter, busy: Boolean, onAction: (RemoteAction) -> Unit,
-    editorStyle: ParameterEditorStyle, controlOpacity: Float) {
-    val scale = remember(parameter) { ParameterScale(parameter) }
+private fun RulerParameterEditor(parameter: ShootingParameter, state: RemoteUiState, onAction: (RemoteAction) -> Unit,
+    editorStyle: ParameterEditorStyle, controlOpacity: Float, onSettings: () -> Unit) {
+    val scale = remember(parameter.setting, parameter.options, parameter.manualRange, parameter.property?.code) { ParameterScale(parameter) }
     val actual = parameter.property?.current ?: scale.valueAt(0)
-    var draft by rememberSaveable(parameter.setting, actual) { mutableLongStateOf(actual) }
-    var numericInput by rememberSaveable(parameter.setting) { mutableStateOf(false) }
-    var number by rememberSaveable(parameter.setting, actual) { mutableStateOf(actual.toString()) }
+    var draft by rememberSaveable(parameter.setting) { mutableLongStateOf(actual) }
+    var interacted by remember(parameter.setting) { mutableStateOf(false) }
+    var lastRequested by remember(parameter.setting) { mutableStateOf<Long?>(null) }
     var scrolling by remember { mutableStateOf(false) }
-    val keyboard = LocalSoftwareKeyboardController.current
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("parameter-editor-scroll")) {
-            Row(Modifier.fillMaxWidth().background(CameraPanel).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("相机当前  ${parameter.currentLabel}", color = CameraMuted, fontSize = 11.sp,
-                        modifier = Modifier.testTag("parameter-confirmed-value"))
-                    Text(if (numericInput) number.toLongOrNull()?.let(parameter::label) ?: "—" else parameter.label(draft),
-                        color = CameraYellow, fontSize = 28.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.testTag("parameter-draft-value"))
-                }
-                if (parameter.manualRange != null) TextButton(onClick = {
-                    numericInput = !numericInput; number = draft.toString(); keyboard?.hide()
-                }) { Text(if (numericInput) "刻度调节" else "输入数值", color = CameraMuted, fontSize = 11.sp) }
-            }
-            if (numericInput) {
-                OutlinedTextField(number, { number = it }, enabled = !busy, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("目标数值") },
-                    isError = number.toLongOrNull()?.let(parameter::accepts) != true,
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        focusedBorderColor = CameraYellow, unfocusedBorderColor = CameraMuted, cursorColor = CameraYellow,
-                        focusedLabelColor = CameraYellow, unfocusedLabelColor = CameraMuted),
-                    modifier = Modifier.fillMaxWidth().background(CameraPanel).testTag("parameter-range-input"))
-            } else Box(Modifier.fillMaxWidth().testTag("parameter-control-surface").semantics {
-                stateDescription = "控件透明度 ${((1f - controlOpacity) * 100).roundToInt()}%"
-            }) {
-                if (editorStyle == ParameterEditorStyle.DIAL)
-                    ArcParameterDial(parameter, scale, draft, !busy, { draft = it }, { scrolling = it }, controlOpacity)
-                else Box(Modifier.background(CameraPanel.copy(alpha = controlOpacity))) {
-                    CameraValueRuler(parameter, scale, draft, !busy, { draft = it }, { scrolling = it })
-                }
-            }
-            Spacer(Modifier.height(8.dp))
+    LaunchedEffect(actual, state.busy, state.status.error, scrolling) {
+        if (!scrolling && !state.busy && (lastRequested == null || actual == lastRequested || state.status.error != null)) {
+            draft = actual
+            lastRequested = null
+            interacted = false
         }
-        HorizontalDivider(color = CameraMuted.copy(alpha = .2f))
-        Row(Modifier.fillMaxWidth().background(CameraPanel).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (busy) "正在等待相机确认…" else if (draft == actual && !numericInput)
-                if (editorStyle == ParameterEditorStyle.DIAL) "转动拨盘选择档位" else "滑动标尺，松手吸附档位"
-                else "待应用 · 确认后同步相机",
-                color = CameraMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-            val value = if (numericInput) number.toLongOrNull() else draft
-            Button(onClick = { keyboard?.hide(); onAction(RemoteAction.SetParameter(parameter.setting, checkNotNull(value))) },
-                enabled = !busy && !scrolling && value != null && value != actual && parameter.accepts(value),
-                colors = ButtonDefaults.buttonColors(containerColor = CameraYellow, contentColor = CameraBlack,
-                    disabledContainerColor = Color(0xFF343840), disabledContentColor = CameraMuted),
-                shape = RoundedCornerShape(6.dp), modifier = Modifier.testTag(if (parameter.manualRange != null) "parameter-range-apply" else "parameter-apply")) {
-                Text("确认", fontSize = 12.sp)
+    }
+    fun change(value: Long) {
+        if (value == draft || !parameter.accepts(value)) return
+        draft = value
+        interacted = true
+        lastRequested = value
+        onAction(RemoteAction.SetParameter(parameter.setting, value))
+    }
+    val updating = state.busy || lastRequested != null
+    Box(Modifier.fillMaxSize().testTag("parameter-editor-scroll"), contentAlignment = Alignment.BottomCenter) {
+        Column(Modifier.fillMaxWidth().testTag("parameter-control-surface").semantics {
+            stateDescription = "控件透明度 ${((1f - controlOpacity) * 100).roundToInt()}%"
+        }) {
+            if (editorStyle == ParameterEditorStyle.DIAL) {
+                Box(Modifier.fillMaxWidth()) {
+                    ArcParameterDial(parameter, scale, draft, !state.closing,
+                        ::change, { scrolling = it }, controlOpacity, showReadout = false)
+                    Column(Modifier.align(Alignment.TopCenter).padding(top = 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(parameter.label(draft), color = CameraYellow, fontSize = 25.sp,
+                            modifier = Modifier.testTag("parameter-draft-value"))
+                        Text(parameter.setting.title, color = CameraMuted, fontSize = 10.sp)
+                        TextButton(onClick = onSettings, modifier = Modifier.testTag("parameter-appearance"),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)) {
+                            Text("设置", color = Color.White, fontSize = 11.sp)
+                        }
+                        Text(if (state.status.error != null && !interacted) state.status.error.orEmpty() else if (updating) "应用中…" else "已同步相机", color = CameraMuted, fontSize = 9.sp)
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(parameter.label(draft), color = CameraYellow, fontSize = 25.sp,
+                        modifier = Modifier.testTag("parameter-draft-value"))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(parameter.setting.title, color = CameraMuted, fontSize = 10.sp)
+                        TextButton(onClick = onSettings, modifier = Modifier.testTag("parameter-appearance")) {
+                            Text("设置", color = Color.White, fontSize = 11.sp)
+                        }
+                        Text(if (state.status.error != null && !interacted) state.status.error.orEmpty() else if (updating) "应用中…" else "已同步相机", color = CameraMuted, fontSize = 9.sp)
+                    }
+                }
+                Box(Modifier.background(CameraPanel.copy(alpha = controlOpacity))) {
+                    CameraValueRuler(parameter, scale, draft, !state.closing, ::change, { scrolling = it })
+                }
             }
         }
     }
@@ -277,6 +279,8 @@ private fun CameraValueRuler(parameter: ShootingParameter, scale: ParameterScale
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val currentValue by rememberUpdatedState(onValue)
+    val displayedValue by rememberUpdatedState(value)
+    var synchronizing by remember { mutableStateOf(false) }
     val scrollingChanged by rememberUpdatedState(onScrolling)
     val currentEnabled by rememberUpdatedState(enabled)
     val centerIndex by remember { derivedStateOf {
@@ -285,12 +289,17 @@ private fun CameraValueRuler(parameter: ShootingParameter, scale: ParameterScale
         info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size/2-center) }?.index ?: initial
     } }
     // Readback, including dependent camera changes, repositions the same editor without closing it.
-    LaunchedEffect(parameter.setting, parameter.property?.current) { list.scrollToItem(scale.indexOf(value)) }
+    LaunchedEffect(parameter.setting, value, list.isScrollInProgress) {
+        if (!list.isScrollInProgress && centerIndex != scale.indexOf(value)) {
+            synchronizing = true
+            try { list.scrollToItem(scale.indexOf(value)) } finally { synchronizing = false }
+        }
+    }
     LaunchedEffect(list, scale) {
         var previous = initial
         snapshotFlow { centerIndex to list.isScrollInProgress }.distinctUntilChanged().collect { (index, moving) ->
             scrollingChanged(moving)
-            if (index != previous && currentEnabled) {
+            if (index != previous && currentEnabled && !synchronizing && moving && scale.valueAt(index) != displayedValue) {
                 currentValue(scale.valueAt(index))
                 if (moving) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }

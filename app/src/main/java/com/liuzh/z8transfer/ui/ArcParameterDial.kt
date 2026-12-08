@@ -38,7 +38,7 @@ internal fun arcDragPosition(position: Float, deltaRadians: Float, count: Int): 
 /** Values and labels come from the camera; this control never sends camera commands. */
 @Composable
 internal fun ArcParameterDial(parameter: ShootingParameter, scale: ParameterScale, value: Long, enabled: Boolean,
-    onValue: (Long) -> Unit, onScrolling: (Boolean) -> Unit, opacity: Float) {
+    onValue: (Long) -> Unit, onScrolling: (Boolean) -> Unit, opacity: Float, showReadout: Boolean = true) {
     val haptic = LocalHapticFeedback.current
     val update by rememberUpdatedState(onValue)
     val moving by rememberUpdatedState(onScrolling)
@@ -147,6 +147,7 @@ internal fun ArcParameterDial(parameter: ShootingParameter, scale: ParameterScal
                 lineTo(center.x, top + 9.dp.toPx()); close()
             }
             drawPath(pointer, CameraYellow)
+            if (showReadout) {
             val readoutScale = ((size.height - top) / 124.dp.toPx()).coerceIn(0f, 1f)
             paint.color = android.graphics.Color.rgb(255, 207, 69)
             paint.textSize = 25.sp.toPx() * readoutScale
@@ -159,6 +160,7 @@ internal fun ArcParameterDial(parameter: ShootingParameter, scale: ParameterScal
             val title = parameter.setting.title
             if (paint.measureText(title) > maxValueWidth) paint.textSize *= maxValueWidth / paint.measureText(title)
             drawIntoCanvas { it.nativeCanvas.drawText(title, center.x, top + 112.dp.toPx() * readoutScale, paint) }
+            }
         }
     }
 }

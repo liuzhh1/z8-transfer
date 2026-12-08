@@ -55,11 +55,20 @@ class ScreenTest {
         snapshot("v013-saved-profile-home")
     }
 
-    @Test fun firstFeatureEntryCanSaveCredentialsWithoutOpeningSystemWifiSettings() {
+    @Test fun firstRemoteEntryOffersInlineConfigurationBeforeSavingCredentials() {
         var requested: WifiProfile? = null
-        compose.setContent { Z8Theme { TransferContent(AppState(storageReady = true, wifiProfileReady = true),
-            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onProfileConnect = { requested = it }) } }
+        var state by mutableStateOf(AppState(storageReady = true, wifiProfileReady = true))
+        compose.setContent { Z8Theme { TransferContent(state,
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onPageChange = { state = state.copy(page = it) },
+            onProfileConnect = { requested = it }) } }
         compose.onNodeWithTag("open-remote").performClick()
+        compose.onNodeWithTag("remote-connection").assertIsDisplayed()
+        compose.onNodeWithText("保存并连接").assertDoesNotExist()
+        assertNull(requested)
+        compose.onNodeWithTag("open-home").performClick()
+        compose.onNodeWithTag("open-remote").performClick()
+        compose.onNodeWithText("保存并连接").assertDoesNotExist()
+        compose.onNodeWithTag("remote-configure-connection").performClick()
         compose.onNodeWithText("保存并连接").assertIsNotEnabled()
         compose.onNodeWithText("相机热点名称（SSID）").performScrollTo().performTextInput("Nikon_Z8_TEST")
         compose.onNodeWithText("热点密码").performScrollTo().performTextInput("camera-test-123")
@@ -68,6 +77,70 @@ class ScreenTest {
         compose.onNodeWithText("保存并连接").performClick()
         assertEquals("Nikon_Z8_TEST", requested?.ssid)
         assertTrue(requested?.autoConnect == true)
+    }
+
+    @Test fun remoteEntryReusesConnectedCameraWithoutRequestingAnotherConnection() {
+        var state by mutableStateOf(connected().copy(page = CameraPage.HOME))
+        var profileConnections = 0
+        var usbConnections = 0
+        compose.setContent { Z8Theme { TransferContent(state, { usbConnections++ }, {}, {}, {}, {}, {}, {}, {}, {}, { null },
+            onPageChange = { state = state.copy(page = it) }, onProfileConnect = { profileConnections++ }) } }
+        compose.onNodeWithTag("open-remote").performClick()
+        compose.runOnIdle {
+            assertEquals(CameraPage.REMOTE, state.page)
+            assertEquals(0, profileConnections)
+            assertEquals(0, usbConnections)
+        }
+        compose.onNodeWithText("连接 Z8 Wi-Fi").assertDoesNotExist()
+        compose.onNodeWithTag("remote-connection").assertDoesNotExist()
+    }
+
+    @Test fun remoteSavedProfileConnectsInlineAndFailureWaitsForExplicitRetry() {
+        val profile = WifiProfile("Nikon_Z8_TEST", "camera-test-123")
+        var state by mutableStateOf(AppState(storageReady = true, savedWifiProfile = profile, wifiProfileReady = true))
+        var profileConnections = 0
+        var retries = 0
+        compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, { null },
+            onPageChange = { state = state.copy(page = it) },
+            onProfileConnect = { profileConnections++; state = state.copy(connecting = true, canReconnect = true) },
+            onReconnect = { retries++; state = state.copy(connecting = true) }) } }
+        compose.onNodeWithTag("open-remote").performClick()
+        compose.onNodeWithTag("remote-connection").assertIsDisplayed()
+        compose.onNodeWithTag("remote-retry-connection").assertIsNotEnabled()
+        compose.onNodeWithTag("remote-configure-connection").assertIsNotEnabled()
+        compose.onNodeWithText("连接 Z8 Wi-Fi").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, profileConnections)
+            state = state.copy(connecting = false, error = "相机连接失败")
+        }
+        compose.onNodeWithTag("open-remote").performClick()
+        compose.runOnIdle {
+            assertEquals(1, profileConnections)
+            assertEquals(0, retries)
+        }
+        compose.onNodeWithTag("remote-retry-connection").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+        compose.onNodeWithTag("remote-retry-connection").assertIsNotEnabled()
+        compose.onNodeWithText("连接 Z8 Wi-Fi").assertDoesNotExist()
+    }
+
+    @Test fun remoteWithoutSavedProfileCanRetryLastConnectionAndConfigureExplicitly() {
+        var retries = 0
+        compose.setContent { Z8Theme { TransferContent(AppState(storageReady = true, page = CameraPage.REMOTE,
+            canReconnect = true, error = "相机连接失败"), {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onReconnect = { retries++ }) } }
+        compose.onNodeWithTag("remote-connection").assertIsDisplayed()
+        compose.onNodeWithText("连接 Z8 Wi-Fi").assertDoesNotExist()
+        compose.onNodeWithTag("remote-retry-connection").performClick()
+        assertEquals(1, retries)
+        compose.onNodeWithTag("remote-configure-connection").performClick()
+        compose.onNodeWithText("连接 Z8 Wi-Fi").assertIsDisplayed()
+    }
+
+    @Test fun photoEntryWithoutSavedProfileStillOpensConnectionSetup() {
+        compose.setContent { Z8Theme { TransferContent(AppState(storageReady = true, wifiProfileReady = true),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onProfileConnect = {}) } }
+        compose.onNodeWithTag("open-photos").performClick()
+        compose.onNodeWithText("保存并连接").assertIsDisplayed().assertIsNotEnabled()
     }
 
     @Test fun viewerPreloadsAdjacentThumbnailsBeforeFullPreview() {
@@ -530,17 +603,16 @@ class ScreenTest {
         compose.onNodeWithTag("parameter-ISO").performScrollTo().performClick()
         compose.onNodeWithTag("parameter-value-200").performClick()
         compose.waitForIdle()
-        assertEquals(RemoteAction.ReadParameters,actions.last())
-        compose.onNodeWithTag("parameter-apply").performClick()
         assertEquals(RemoteAction.SetParameter(ShootingSetting.ISO,200),actions.last())
-        // The editor stays open, with separate draft and camera-confirmed values.
-        compose.onNodeWithTag("parameter-confirmed-value").assertTextContains("100",substring=true)
+        compose.onNodeWithTag("parameter-apply").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-draft-value").assertTextContains("200",substring=true)
+        // Camera readback synchronizes the open editor without another explicit apply action.
         compose.runOnIdle { remote = remote.copy(status = remote.status.copy(parameters=parameters.map {
             if (it.setting == ShootingSetting.ISO) iso.copy(property=iso.property!!.copy(current=200)) else it })) }
-        compose.onNodeWithTag("parameter-confirmed-value").assertTextContains("200",substring=true)
+        compose.onNodeWithTag("parameter-draft-value").assertTextContains("200",substring=true)
         snapshot("v015-parameter-ruler")
-        compose.onNodeWithText("返回参数").performClick()
-        compose.onNodeWithText("返回取景").performClick()
+        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("shooting-parameters-panel").assertDoesNotExist()
         compose.onNodeWithTag("remote-shutter").assertIsDisplayed().assertIsEnabled()
     }
     @Test fun readOnlyParameterExplainsModeRestrictionAndCannotOpenChoices() {
@@ -589,7 +661,7 @@ class ScreenTest {
         compose.onNodeWithTag("parameter-group-COMMON").performScrollTo().performClick()
         compose.onNodeWithTag("remote-shutter").assertIsEnabled()
     }
-    @Test fun rangeEditorRejectsOutOfRangeInputAndAppliesExactKelvin() {
+    @Test fun rangeRulerAutomaticallyAppliesExactKelvinWithinCameraRange() {
         val kelvin = ShootingParameter(ShootingSetting.COLOR_TEMPERATURE,DeviceProperty(0xd01e,4,true,6500,emptyList(),PropertyRange(2500,10000,1)))
         var remote by mutableStateOf(com.liuzh.z8transfer.RemoteUiState(open=true,status=RemoteStatus()))
         val actions = mutableListOf<RemoteAction>()
@@ -600,12 +672,14 @@ class ScreenTest {
         compose.onNodeWithTag("remote-parameters").performClick()
         compose.onNodeWithTag("parameter-group-COLOR").performScrollTo().performClick()
         compose.onNodeWithTag("parameter-COLOR_TEMPERATURE").performClick()
-        compose.onNodeWithText("输入数值").performClick()
-        compose.onNodeWithTag("parameter-range-input").performTextReplacement("10001")
-        compose.onNodeWithTag("parameter-range-apply").assertIsNotEnabled()
-        compose.onNodeWithTag("parameter-range-input").performScrollTo().performTextReplacement("7601")
-        compose.onNodeWithTag("parameter-range-apply").assertIsEnabled().performClick()
+        compose.onNodeWithTag("parameter-range-input").assertDoesNotExist()
+        val scale = ParameterScale(kelvin)
+        compose.onNodeWithTag("parameter-ruler").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) {
+            it(scale.indexOf(7601).toFloat())
+        }
+        compose.waitForIdle()
         assertEquals(RemoteAction.SetParameter(ShootingSetting.COLOR_TEMPERATURE,7601),actions.last())
+        assertTrue(actions.filterIsInstance<RemoteAction.SetParameter>().all { kelvin.accepts(it.value) })
     }
     @Test fun stringSizePickerAndCoverageReportRemainReviewable() {
         val size = ShootingParameter(ShootingSetting.IMAGE_SIZE,DeviceProperty(0x5003,0xffff,true,0,emptyList(),currentText="8256x5504",textChoices=listOf("8256x5504","6192x4128")))

@@ -1,10 +1,10 @@
 # Z8 Transfer
 
-**最新开发版 v0.17.4**：长按底部常用参数，在参数行正上方展开半圆拨盘 / 标尺；再次长按或点“收起”关闭。取景、参数行和快门保持原位，展开、切换和收起使用平滑过渡。详见 [本版说明](docs/releases/v0.17.4.md)。
+**最新版本 v0.17.5 Beta**：单击参数展开标尺 / 半圆拨盘，控件贴合底部参数栏；参数自动应用并逐条回读，等待值合并；遥控复用有效连接。详见 [本版说明](docs/releases/v0.17.5.md)。
 
-[新版源码](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.17.3-half-circle-dial) · [APK 发布页](https://github.com/liuzhh1/z8-transfer/releases)
+[完整独立 Beta APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.5/Z8Transfer-v0.17.5-beta-full.apk) · [v0.17.5 发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.5) · [最新源码](https://github.com/liuzhh1/z8-transfer/tree/main)
 
-v0.17.4 的 Release / Beta APK 已在本轮交付，安装包校验见 [版本记录](docs/releases/README.md)。GitHub 最近已发布版本仍为 [v0.17.2](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.2)。新版本沿用两通道原签名，尚待 Z8 实机验证。
+本版提供完整安装包，不是增量补丁；包名 `com.liuzh.z8transfer.wifi`，版本 `0.17.5` / `27`，沿用旧 Beta 签名。339 项测试通过；未进行 Z8 / 手机实机验证，保留预发布标记。校验见 [版本记录](docs/releases/README.md)。
 
 ## 项目介绍与页面指南
 
@@ -32,6 +32,7 @@ v0.17.4 的 Release / Beta APK 已在本轮交付，安装包校验见 [版本�
 
 | 版本 | 日期 | 主要变更 | 源码与验证 |
 | --- | --- | --- | --- |
+| v0.17.5 | 2026-12-08 | 单击调参、自动应用及串行回读队列、连接复用。 | [更新与验证](docs/releases/v0.17.5.md) |
 | v0.17.4 | 2026-12-08 | 底部长按调参、固定取景与快门布局、展开收起动画。 | [更新与验证](docs/releases/v0.17.4.md) |
 | v0.17.3 | 2026-12-08 | 半圆参数拨盘、连续角度拖动、松手吸附与透明合成。 | [更新与验证](docs/releases/v0.17.3.md) |
 | v0.17.2 | 2026-12-08 | 调参设置弹窗、控件独立透明度与实际档位拨盘。 | [更新与验证](docs/releases/v0.17.2.md) |
@@ -71,7 +72,7 @@ v0.17.4 的 Release / Beta APK 已在本轮交付，安装包校验见 [版本�
 
 使用 **Kotlin + Jetpack Compose** 开发，当前优先适配 **小米 17 Pro Max**。
 
-> 当前版本为 **0.17.4 Release / Beta**。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
+> 当前版本为 **0.17.5 Beta**。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
 
 ## 功能
 

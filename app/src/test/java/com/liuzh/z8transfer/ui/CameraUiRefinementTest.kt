@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.liuzh.z8transfer.RemoteUiState
 import com.liuzh.z8transfer.core.*
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +35,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CameraUiRefinementTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @Before fun clearOverlayPreferences() { compose.activity.getSharedPreferences("parameter-overlay",0).edit().clear().commit() }
 
     @Test fun handleAppearsForFastScrollingAndFadesAfterInactivity() {
         compose.setContent {
@@ -59,27 +61,78 @@ class CameraUiRefinementTest {
         compose.onNodeWithTag("page-handle").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
     }
 
-    @Test fun rulerOnlyWritesOnConfirmationAndKeepsConfirmedValueDuringWrite() {
+    @Test fun rulerWritesAutomaticallyAndKeepsSelectedValueDuringWriteAndReadback() {
         val iso = ShootingParameter(ShootingSetting.ISO,DeviceProperty(0x500f,4,true,100,listOf(100,200,400,800)))
         var remote by mutableStateOf(RemoteUiState(open=true,frame=scene(), status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)))
         val actions = mutableListOf<RemoteAction>()
         compose.setContent { Z8Theme { RemoteCameraContent(remote,RemoteCapabilities(true,true,true,true), { actions += it }, {}) } }
-        compose.onNodeWithTag("quick-ISO").performTouchInput { longClick() }
+        compose.onNodeWithTag("quick-ISO").performClick()
         compose.onNodeWithTag("parameter-ruler").assertIsDisplayed().performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
         compose.waitForIdle()
-        assertTrue(actions.isEmpty())
         compose.onNodeWithTag("parameter-draft-value").assertTextEquals("400")
-        compose.onNodeWithTag("parameter-confirmed-value").assertTextContains("100",substring=true)
-        compose.onNodeWithTag("parameter-apply").performClick()
-        assertEquals(listOf(RemoteAction.SetParameter(ShootingSetting.ISO,400)),actions)
+        compose.onNodeWithTag("parameter-confirmed-value").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-apply").assertDoesNotExist()
+        assertTrue(actions.isNotEmpty())
+        assertEquals(RemoteAction.SetParameter(ShootingSetting.ISO,400),actions.last())
+        assertTrue(actions.all { it is RemoteAction.SetParameter && it.setting == ShootingSetting.ISO })
+        val writesBeforeReadback=actions.toList()
         compose.runOnIdle { remote=remote.copy(pending=true) }
         compose.onNodeWithTag("parameter-ruler").assertIsDisplayed()
-        compose.onNodeWithTag("parameter-confirmed-value").assertTextContains("100",substring=true)
-        compose.onNodeWithTag("parameter-apply").assertIsNotEnabled()
+        compose.onNodeWithTag("parameter-draft-value").assertTextEquals("400")
+        compose.onNodeWithTag("quick-ISO").assertIsDisplayed()
         compose.runOnIdle { remote=remote.copy(pending=false,status=remote.status.copy(parameters=listOf(iso.copy(property=iso.property!!.copy(current=400))))) }
-        compose.onNodeWithTag("parameter-confirmed-value").assertTextContains("400",substring=true)
-        compose.onNodeWithTag("parameter-apply").assertIsNotEnabled()
-        snapshot("v015-ruler-confirmed")
+        compose.onNodeWithTag("parameter-draft-value").assertTextEquals("400")
+        compose.onNodeWithTag("parameter-confirmed-value").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-apply").assertDoesNotExist()
+        assertEquals(writesBeforeReadback,actions)
+        snapshot("v0171-ruler-automatic")
+    }
+
+    @Test fun failedAutomaticWriteRestoresRulerWithoutSubmittingAgain() {
+        val iso=ShootingParameter(ShootingSetting.ISO,DeviceProperty(0x500f,4,true,100,listOf(100,200,400)))
+        val actions=mutableListOf<RemoteAction>()
+        var remote by mutableStateOf(RemoteUiState(open=true,status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)))
+        compose.setContent { Z8Theme { RemoteCameraContent(remote,RemoteCapabilities(true,true,true,true),{ actions+=it },{}) } }
+        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("parameter-ruler").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        compose.waitForIdle()
+        val writes=actions.toList()
+        compose.runOnIdle { remote=remote.copy(status=remote.status.copy(error="相机拒绝设置")) }
+        compose.onNodeWithTag("parameter-draft-value").assertTextEquals("100")
+        compose.onNodeWithTag("parameter-ruler").assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo,
+            androidx.compose.ui.semantics.ProgressBarRangeInfo(0f,0f..2f,1)))
+        compose.waitForIdle()
+        assertEquals(writes,actions)
+    }
+
+    @Test fun quickParameterClickOpensEditorWithoutWritingAndRepeatedClickTogglesClosed() {
+        val iso=ShootingParameter(ShootingSetting.ISO,DeviceProperty(0x500f,4,true,100,listOf(100,200,400)))
+        val actions=mutableListOf<RemoteAction>()
+        compose.setContent { Z8Theme { RemoteCameraContent(
+            RemoteUiState(open=true,frame=scene(),status=RemoteStatus(parameters=listOf(iso),parametersLoaded=true)),
+            RemoteCapabilities(true,true,true,true),{ actions+=it },{}) } }
+        compose.onNodeWithTag("shooting-parameters-panel").assertDoesNotExist()
+        compose.onNodeWithTag("quick-ISO").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("parameter-ruler").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-draft-value").assertTextEquals("100")
+        compose.onNodeWithTag("parameter-apply").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-confirmed-value").assertDoesNotExist()
+        assertTrue(actions.isEmpty())
+        compose.onNodeWithTag("quick-ISO").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("shooting-parameters-panel").assertDoesNotExist()
+        compose.onNodeWithTag("parameter-ruler").assertDoesNotExist()
+        compose.onNodeWithTag("quick-ISO").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("parameter-ruler").assertIsDisplayed()
+        compose.onNodeWithTag("parameter-value-200").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("parameter-draft-value").assertTextEquals("200")
+        assertEquals(listOf(RemoteAction.SetParameter(ShootingSetting.ISO,200)),actions)
+        compose.onNodeWithTag("parameter-value-200").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(RemoteAction.SetParameter(ShootingSetting.ISO,200)),actions)
+        compose.onNodeWithTag("quick-ISO").performClick()
+        compose.onNodeWithTag("shooting-parameters-panel").assertDoesNotExist()
+        assertEquals(listOf(RemoteAction.SetParameter(ShootingSetting.ISO,200)),actions)
     }
 
     @Test fun monitorSettingsControlRgbThresholdAndKeepShutterAvailable() {

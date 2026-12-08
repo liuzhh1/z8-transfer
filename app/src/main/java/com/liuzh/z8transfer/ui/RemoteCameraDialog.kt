@@ -2,21 +2,12 @@ package com.liuzh.z8transfer.ui
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -29,14 +20,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -75,7 +63,6 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
     var tapAutofocus by rememberSaveable { mutableStateOf(capabilities.autofocus) }
     var showParameters by rememberSaveable { mutableStateOf(false) }
     var expandedParameters by rememberSaveable { mutableStateOf(false) }
-    var quickEditor by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<ShootingSetting?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val editorPreferences = remember(context) { context.getSharedPreferences("parameter-overlay", android.content.Context.MODE_PRIVATE) }
@@ -92,13 +79,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
     var monitorSettings by rememberSaveable { mutableStateOf(false) }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = fullscreen) { fullscreen = false }
-    BackHandler(enabled = showParameters) {
-        if (quickEditor || selected == null) showParameters = false else selected = null
-    }
-    val overlayVisibility = remember { MutableTransitionState(false) }
-    overlayVisibility.targetState = showParameters && !fullscreen
-    val overlayActive = !overlayVisibility.isIdle || overlayVisibility.currentState || overlayVisibility.targetState
-    val chromeAlpha = animateFloatAsState(if (overlayActive) 0f else 1f, tween(160), label = "parameter-chrome-alpha")
+    BackHandler(enabled = showParameters) { if (selected != null) selected = null else showParameters = false }
     val owner = LocalLifecycleOwner.current
     val close by rememberUpdatedState(onStop)
     DisposableEffect(owner) {
@@ -116,12 +97,9 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
     LaunchedEffect(state.status.live) {
         while (state.status.live) { now = SystemClock.elapsedRealtime(); delay(250) }
     }
-    fun openParameters(setting: ShootingSetting? = null, fromQuick: Boolean = false) {
-        if (fromQuick && showParameters && quickEditor && selected == setting) {
-            showParameters = false
-            return
-        }
-        selected = setting; quickEditor = fromQuick; showParameters = true
+    fun openParameters(setting: ShootingSetting? = null) {
+        if (showParameters && selected == setting && setting != null) { selected = null; showParameters = false; return }
+        selected = setting; showParameters = true
         if (!state.status.parametersLoaded || state.status.parameterGroup != ShootingGroup.COMMON)
             onAction(RemoteAction.ReadParameters)
     }
@@ -132,10 +110,12 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
         state.status.parameterGroup != ShootingGroup.VIDEO
     val fresh = liveFrameIsFresh(state.status.live,state.frame != null,state.receivedAt,now)
     val fontScale = LocalDensity.current.fontScale
-    val touchEnabled = fresh && !state.busy && !overlayActive && capabilities.focusPoint && state.liveViewInfo != null
+    val touchEnabled = fresh && !state.busy && !showParameters && capabilities.focusPoint && state.liveViewInfo != null
     BoxWithConstraints(Modifier.fillMaxSize().background(CameraBlack).imePadding().safeDrawingPadding().testTag("remote-camera")) {
         val landscape = maxWidth > maxHeight && maxWidth >= 600.dp
         val sideWidth = (212.dp * fontScale.coerceIn(1f, 1.3f)).coerceAtMost(maxWidth * .4f)
+        val panelHeight by animateDpAsState((maxHeight * if (expandedParameters) .72f else .52f)
+            .coerceAtMost(if (expandedParameters) 480.dp else 360.dp), label = "parameter-panel-height")
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Z 8", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -153,88 +133,72 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("parameter-overlay-bounds")) {
-                        Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black).testTag("live-view-frame"), contentAlignment = Alignment.Center) {
-                                LiveViewMonitor(state.frame, histogram, zebra, peaking, grid, Modifier.fillMaxSize(), rgb, zebraThreshold, edgeThreshold, frameNumber = state.frameNumber, receivedAt = state.receivedAt, frameFresh = fresh)
-                                state.frame?.let { frame -> LiveViewFocusLayer(frame.width,frame.height,state.liveViewInfo,
-                                    state.status.focusRequest,touchEnabled,fresh) { point ->
-                                    state.liveViewInfo?.let { onAction(RemoteAction.FocusAt(point,it.geometry,tapAutofocus && capabilities.autofocus)) }
-                                } }
-                                if (state.frame == null) Text(if (capabilities.liveView) "等待相机实时画面…" else "当前连接不提供实时取景",
-                                    color = CameraMuted, fontSize = 12.sp)
-                                TextButton(onClick = { fullscreen = !fullscreen; showParameters = false },
-                                    modifier = Modifier.align(Alignment.TopEnd).testTag("monitor-fullscreen")) {
-                                    Text(if (fullscreen) "恢复控件" else "全屏监看", color = Color.White, fontSize = 11.sp)
-                                }
-                                if (state.frame != null && !fresh) Text(
-                                    if (state.status.live) "画面暂未更新" else "取景已暂停 · 保留最后一帧", color = Color.White, fontSize = 11.sp,
-                                    modifier = Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = .7f)).padding(8.dp))
-                                if (state.closing) Text("正在结束相机控制…", color = Color.White,
-                                    modifier = Modifier.background(Color.Black.copy(alpha = .8f)).padding(16.dp))
-                            }
-                            Row(Modifier.fillMaxWidth().graphicsLayer { alpha = chromeAlpha.value }
-                                .then(if (overlayActive) Modifier.clearAndSetSemantics {} else Modifier).background(CameraPanel).horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (capabilities.focusPoint) TextButton(onClick = { tapAutofocus = !tapAutofocus },
-                                    enabled = capabilities.autofocus && !state.busy && !overlayActive,
-                                    modifier = Modifier.testTag("touch-focus-mode"), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                                    Text(if (tapAutofocus && capabilities.autofocus) "点按：选点＋AF" else "点按：仅选点",color = CameraYellow,fontSize = 11.sp)
-                                }
-                                Text(when {
-                                    !capabilities.focusPoint -> "当前连接未提供选点；可用 AF-ON 时沿用机身区域"
-                                    !fresh -> "等待实时画面，选点暂停"
-                                    state.liveViewInfo == null -> "坐标格式暂未识别，仍可使用 AF-ON"
-                                    state.busy -> "相机处理中…"
-                                    else -> "黄框：请求位置 · 白框：机身区域，均不代表已合焦"
-                                },color = CameraMuted,fontSize = 10.sp,modifier = Modifier.padding(vertical = 8.dp).testTag("touch-focus-hint"))
-                            }
-                            if (!fullscreen) {
-                                Row(Modifier.fillMaxWidth().graphicsLayer { alpha = chromeAlpha.value }
-                                    .then(if (overlayActive) Modifier.clearAndSetSemantics {} else Modifier).heightIn(min = 40.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    MonitorChip("直方图", histogram, "monitor-toggle-histogram") { if (!overlayActive) histogram = !histogram }
-                                    MonitorChip("斑马纹", zebra, "monitor-toggle-zebra") { if (!overlayActive) zebra = !zebra }
-                                    MonitorChip("峰值", peaking, "monitor-toggle-peaking") { if (!overlayActive) peaking = !peaking }
-                                    MonitorChip("网格", grid, "monitor-toggle-grid") { if (!overlayActive) grid = !grid }
-                                    TextButton(onClick = { monitorSettings = true }, enabled = !overlayActive, contentPadding = PaddingValues(horizontal = 7.dp),
-                                        modifier = Modifier.testTag("monitor-settings")) { Text("设置", color = CameraMuted, fontSize = 11.sp) }
-                                }
-                            }
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(Color.Black).testTag("live-view-frame"), contentAlignment = Alignment.Center) {
+                        LiveViewMonitor(state.frame, histogram, zebra, peaking, grid, Modifier.fillMaxSize(), rgb, zebraThreshold, edgeThreshold, frameNumber = state.frameNumber, receivedAt = state.receivedAt, frameFresh = fresh)
+                        state.frame?.let { frame -> LiveViewFocusLayer(frame.width,frame.height,state.liveViewInfo,
+                            state.status.focusRequest,touchEnabled,fresh) { point ->
+                            state.liveViewInfo?.let { onAction(RemoteAction.FocusAt(point,it.geometry,tapAutofocus && capabilities.autofocus)) }
+                        } }
+                        if (state.frame == null) Text(if (capabilities.liveView) "等待相机实时画面…" else "当前连接不提供实时取景",
+                            color = CameraMuted, fontSize = 12.sp)
+                        TextButton(onClick = { fullscreen = !fullscreen; showParameters = false },
+                            modifier = Modifier.align(Alignment.TopEnd).testTag("monitor-fullscreen")) {
+                            Text(if (fullscreen) "恢复控件" else "全屏监看", color = Color.White, fontSize = 11.sp)
                         }
-                        val editorWidth = maxWidth.coerceAtMost(if (editorStyle == ParameterEditorStyle.DIAL && selected?.usesRuler() == true) 480.dp else 440.dp)
-                        val editorHeight = 50.dp + 118.dp * fontScale.coerceIn(1f, 1.8f) +
-                            if (editorStyle == ParameterEditorStyle.DIAL) (editorWidth - 20.dp) / 1.85f else 92.dp
-                        val desiredHeight = if (selected?.usesRuler() == true) editorHeight
-                            else (maxHeight * if (expandedParameters) .88f else .62f).coerceAtMost(if (expandedParameters) 480.dp else 360.dp)
-                        val panelHeight by animateDpAsState(desiredHeight.coerceAtMost(maxHeight * .98f),
-                            spring(dampingRatio = 1f, stiffness = 500f), label = "parameter-dock-height")
-                        androidx.compose.animation.AnimatedVisibility(visibleState = overlayVisibility,
-                            modifier = Modifier.align(Alignment.BottomCenter).width(editorWidth),
-                            enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 8 },
-                            exit = fadeOut(tween(130)) + slideOutVertically(tween(180)) { it / 8 }) {
-                            val editorState = if (selected == null) state else state.copy(status = state.status.copy(
-                                parameters = (state.status.parameters + quick).distinctBy { it.setting }))
-                            ShootingParametersPanel(editorState, onAction, selected, { selected = it },
-                                Modifier.fillMaxWidth().height(panelHeight),
-                                expanded = expandedParameters, onToggleExpanded = { expandedParameters = !expandedParameters },
-                                backgroundOpacity = overlayOpacity, editorStyle = editorStyle, quickAccess = quickEditor,
-                                onEditorStyle = { editorStyleName = it.name; editorPreferences.edit().putString("style", it.name).apply() },
-                                onOpacity = { overlayOpacity = it; editorPreferences.edit().putFloat("opacity", it).apply() }) {
-                                    showParameters = false
-                                }
+                        if (state.frame != null && !fresh) Text(
+                            if (state.status.live) "画面暂未更新" else "取景已暂停 · 保留最后一帧", color = Color.White, fontSize = 11.sp,
+                            modifier = Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = .7f)).padding(8.dp))
+                        if (state.closing) Text("正在结束相机控制…", color = Color.White,
+                            modifier = Modifier.background(Color.Black.copy(alpha = .8f)).padding(16.dp))
+                        if (showParameters && !fullscreen) ShootingParametersPanel(state, onAction, selected, { selected = it },
+                            Modifier.align(Alignment.BottomCenter)
+                                .widthIn(max = if (editorStyle == ParameterEditorStyle.DIAL && selected != null) 600.dp else 440.dp).fillMaxWidth()
+                                .height(if (selected != null && (editorStyle == ParameterEditorStyle.DIAL || maxHeight < 320.dp || fontScale > 1.3f)) maxHeight * .95f
+                                    else panelHeight.coerceAtMost(maxHeight * if (expandedParameters || selected != null) .95f else .78f)),
+                            expanded = expandedParameters, onToggleExpanded = { expandedParameters = !expandedParameters },
+                            backgroundOpacity = overlayOpacity, editorStyle = editorStyle,
+                            onEditorStyle = { editorStyleName = it.name; editorPreferences.edit().putString("style", it.name).apply() },
+                            onOpacity = { overlayOpacity = it; editorPreferences.edit().putFloat("opacity", it).apply() }) {
+                                selected = null; showParameters = false
+                            }
+                    }
+                    if (!showParameters) Row(Modifier.fillMaxWidth().background(CameraPanel).horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (capabilities.focusPoint) TextButton(onClick = { tapAutofocus = !tapAutofocus },
+                            enabled = capabilities.autofocus && !state.busy,
+                            modifier = Modifier.testTag("touch-focus-mode"), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Text(if (tapAutofocus && capabilities.autofocus) "点按：选点＋AF" else "点按：仅选点",color = CameraYellow,fontSize = 11.sp)
+                        }
+                        Text(when {
+                            !capabilities.focusPoint -> "当前连接未提供选点；可用 AF-ON 时沿用机身区域"
+                            !fresh -> "等待实时画面，选点暂停"
+                            state.liveViewInfo == null -> "坐标格式暂未识别，仍可使用 AF-ON"
+                            state.busy -> "相机处理中…"
+                            else -> "黄框：请求位置 · 白框：机身区域，均不代表已合焦"
+                        },color = CameraMuted,fontSize = 10.sp,modifier = Modifier.padding(vertical = 8.dp).testTag("touch-focus-hint"))
+                    }
+                    if (!fullscreen && !showParameters) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            MonitorChip("直方图", histogram, "monitor-toggle-histogram") { histogram = !histogram }
+                            MonitorChip("斑马纹", zebra, "monitor-toggle-zebra") { zebra = !zebra }
+                            MonitorChip("峰值", peaking, "monitor-toggle-peaking") { peaking = !peaking }
+                            MonitorChip("网格", grid, "monitor-toggle-grid") { grid = !grid }
+                            TextButton(onClick = { monitorSettings = true }, contentPadding = PaddingValues(horizontal = 7.dp),
+                                modifier = Modifier.testTag("monitor-settings")) { Text("设置", color = CameraMuted, fontSize = 11.sp) }
                         }
                     }
-                    if (!fullscreen) CameraExposureStrip(quick, !state.busy && capabilities.parameters,
+                    if (!fullscreen) CameraExposureStrip(quick, !state.closing && capabilities.parameters &&
+                        (!state.busy || state.status.parameterGroup == ShootingGroup.COMMON),
                         loading = capabilities.parameters && quick.isEmpty() && !state.status.parametersLoaded && state.status.error == null,
-                        selected = selected.takeIf { showParameters }, onSelect = { openParameters(it, fromQuick = true) })
+                        onSelect = ::openParameters)
                 }
                 if (landscape && !fullscreen) Column(Modifier.width(sideWidth).fillMaxHeight()
                     .background(CameraPanel)) {
                     Column(Modifier.weight(1f).padding(12.dp)) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
                             Text("照片遥控", color = Color.White, fontSize = 18.sp)
-                            Text("长按下方参数调节\n滑动刻度选档，确认后同步相机", color = CameraMuted,
+                            Text("点按画面下方参数调节\n滑动刻度选档，自动同步相机", color = CameraMuted,
                                 fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
                         }
                         ParameterMenuButton(capabilities.parameters && !state.busy) { openParameters() }
@@ -245,7 +209,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
             }
             if (!landscape || fullscreen) {
                 RemoteShutterControls(state, capabilities, autofocus, { autofocus = it }, canCapture, onAction,
-                    compact = fullscreen, menu = if (!fullscreen) {
+                    compact = fullscreen || showParameters, menu = if (!showParameters && !fullscreen) {
                         { ParameterMenuButton(capabilities.parameters && !state.busy) { openParameters() } }
                     } else null)
             }
@@ -283,16 +247,11 @@ private fun MonitorChip(label: String, selected: Boolean, tag: String, onClick: 
 
 @Composable
 private fun CameraExposureStrip(parameters: List<ShootingParameter>, enabled: Boolean, loading: Boolean,
-    onSelect: (ShootingSetting?) -> Unit, selected: ShootingSetting? = null) {
-    Row(Modifier.fillMaxWidth().background(CameraBlack).height(IntrinsicSize.Min).testTag("quick-parameters")) {
+    onSelect: (ShootingSetting?) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(CameraBlack).height(IntrinsicSize.Min)) {
         listOf(ShootingSetting.MODE, ShootingSetting.SHUTTER, ShootingSetting.APERTURE, ShootingSetting.ISO, ShootingSetting.EXPOSURE).forEach { setting ->
             val item = parameters.firstOrNull { it.setting == setting }
-            val tone by animateColorAsState(if (selected == setting) CameraYellow.copy(alpha = .12f) else Color.Transparent,
-                tween(160), label = "quick-parameter-highlight")
-            Column(Modifier.weight(1f).heightIn(min = 58.dp).background(tone)
-                .combinedClickable(enabled = enabled && (item == null || item.editable), onClick = {},
-                    onLongClickLabel = "调节${setting.title}", onLongClick = { onSelect(setting) })
-                .semantics { this.selected = selected == setting }
+            Column(Modifier.weight(1f).heightIn(min = 58.dp).clickable(enabled = enabled && (item == null || item.editable)) { onSelect(setting) }
                 .testTag("quick-${setting.name}").padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
                 Text(if (setting == ShootingSetting.MODE) "模式" else setting.title, color = CameraMuted, fontSize = 9.sp)
