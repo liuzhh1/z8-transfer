@@ -1,6 +1,6 @@
 # Z8 Transfer
 
-**最新开发版 v0.17.0**：私有签名 Release 与独立 Beta；下载队列持久化、按相机能力分段续传、时区稳定去重与相册发布恢复；加强 FTP 认证保护、预览预算、增量列表及源帧叠层校验。详见 [本版说明](docs/releases/v0.17.0.md) 和 [恢复操作与边界](docs/RELIABLE_TRANSFERS.md)。
+**最新开发版 v0.17.1**：合入参数叠层、标尺 / 拨盘切换、透明度与偏好保存；修复小屏及横屏大字体的控件遮挡。保留 v0.17.0 的私有签名、队列恢复和传输加固。详见 [本版说明](docs/releases/v0.17.1.md)。
 
 [新版源码](https://github.com/liuzhh1/z8-transfer/tree/main) · [APK 发布页](https://github.com/liuzhh1/z8-transfer/releases)
 
@@ -32,6 +32,7 @@
 
 | 版本 | 日期 | 主要变更 | 源码与验证 |
 | --- | --- | --- | --- |
+| v0.17.1 | 2026-12-08 | 参数叠层、拨盘与透明度偏好、小屏及横屏大字体修复。 | [更新与验证](docs/releases/v0.17.1.md) |
 | v0.17.0 | 2026-12-08 | 分离正式私有签名与测试通道，持久化任务、能力检查后分段续传、发布日志恢复、时区稳定去重与性能优化。 | [更新与验证](docs/releases/v0.17.0.md) |
 | v0.16.1 | 2026-12-07 | 修复新帧误判导致的选点提示/对焦框闪动与手势中断；即时选点反馈、指令唤醒、常用参数自动加载及跨类别保留。 | [更新与验证](docs/releases/v0.16.1.md) |
 | v0.16.0 | 2026-12-07 | 实时取景点选、选点＋AF / 仅选点、机身区域显示，校验裁切方向与画面时效；失败反馈不误报合焦。 | [更新与验证](docs/releases/v0.16.0.md) |
@@ -67,7 +68,7 @@
 
 使用 **Kotlin + Jetpack Compose** 开发，当前优先适配 **小米 17 Pro Max**。
 
-> 当前版本为 **0.17.0 Release / Beta**。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
+> 当前版本为 **0.17.1 Release / Beta**。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
 
 ## 功能
 
@@ -292,7 +293,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | --- | --- | --- |
 | 应用名称 | Z8 Transfer | Z8 Transfer 测试版 |
 | applicationId | `com.liuzh.z8transfer` | `com.liuzh.z8transfer.wifi` |
-| versionName / versionCode | 0.17.0 / 22 | 0.17.0 / 22 |
+| versionName / versionCode | 0.17.1 / 23 | 0.17.1 / 23 |
 | debuggable | false | false |
 | 签名 | 仓库外私有密钥 | 公开测试密钥 |
 
@@ -307,7 +308,7 @@ Beta 使用原测试签名，可覆盖旧 Wi-Fi 测试版并保留其数据。Re
 ./gradlew :app:assembleRelease :app:lintRelease
 ```
 
-v0.17.0 的 **316 项测试通过**。新增覆盖持久化队列与新句柄绑定、PTP 时区身份、发布前后中断、分段检查点与尾部截断、整文件回退、旧数据库与台账迁移、FTP 认证时限与限额、缓存总预算、增量排序、进度快照复用、叠层帧身份及恢复入口。Release / Beta 的构建、签名与调试标志核验记录见 [VALIDATION.md](VALIDATION.md)。
+v0.17.1 的 **319 项测试通过**，Debug / Release / Beta Lint 无错误（4 项提示），Release 与 Beta 构建、版本、签名、不可调试标志及 16 KiB 对齐核验通过。新增验证参数叠层边界、真实拨盘拖动、确认后写入、偏好恢复、小屏及横屏大字体布局；原传输、FTP、遥控和监看回归通过。详见 [VALIDATION.md](VALIDATION.md)。
 
 这些检查使用模拟协议流、本机 TCP 和 Robolectric，不能替代真实相机、手机及视频编码测试。具体用例数量、APK 校验和待验证项目见 [VALIDATION.md](VALIDATION.md)。
 
