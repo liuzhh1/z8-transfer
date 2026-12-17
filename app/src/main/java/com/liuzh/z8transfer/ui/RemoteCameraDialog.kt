@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,7 +27,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,10 +45,8 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal val CameraBlack = Color(0xFF101114)
-internal val CameraPanel = Color(0xFF1C1E22)
-internal val CameraYellow = Color(0xFFFFCF45)
-internal val CameraMuted = Color(0xFFA5ABB5)
+// The AF-request mark is a camera signal (the on-screen legend names it), not a theme accent.
+internal val FocusRequestMark = Color(0xFFFFCF45)
 
 @Composable
 internal fun RemoteCameraDialog(state: RemoteUiState, capabilities: RemoteCapabilities,
@@ -59,6 +60,17 @@ internal fun RemoteCameraDialog(state: RemoteUiState, capabilities: RemoteCapabi
 internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapabilities,
     onAction: (RemoteAction) -> Unit, onClose: () -> Unit,
     onBrowsePhotos: (() -> Unit)? = null, onStop: () -> Unit = onClose) {
+    val current = LocalStudioPalette.current
+    Z8Theme(darkTheme = true, style = current.style, highContrast = current.highContrast) {
+        RemoteCameraSurface(state, capabilities, onAction, onClose, onBrowsePhotos, onStop)
+    }
+}
+
+@Composable
+private fun RemoteCameraSurface(state: RemoteUiState, capabilities: RemoteCapabilities,
+    onAction: (RemoteAction) -> Unit, onClose: () -> Unit,
+    onBrowsePhotos: (() -> Unit)?, onStop: () -> Unit) {
+    val camera = LocalStudioPalette.current.camera
     var autofocus by rememberSaveable { mutableStateOf(capabilities.autofocus) }
     var tapAutofocus by rememberSaveable { mutableStateOf(capabilities.autofocus) }
     var showParameters by rememberSaveable { mutableStateOf(false) }
@@ -111,26 +123,15 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
     val fresh = liveFrameIsFresh(state.status.live,state.frame != null,state.receivedAt,now)
     val fontScale = LocalDensity.current.fontScale
     val touchEnabled = fresh && !state.busy && !showParameters && capabilities.focusPoint && state.liveViewInfo != null
-    BoxWithConstraints(Modifier.fillMaxSize().background(CameraBlack).imePadding().safeDrawingPadding().testTag("remote-camera")) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(camera.background).imePadding().safeDrawingPadding().testTag("remote-camera")) {
         val landscape = maxWidth > maxHeight && maxWidth >= 600.dp
         val sideWidth = (212.dp * fontScale.coerceIn(1f, 1.3f)).coerceAtMost(maxWidth * .4f)
         val panelHeight by animateDpAsState((maxHeight * if (expandedParameters) .72f else .52f)
             .coerceAtMost(if (expandedParameters) 480.dp else 360.dp), label = "parameter-panel-height")
+        val consoleActionsWidth = maxWidth * .58f
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Z 8", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Spacer(Modifier.width(10.dp))
-                Text(if (fresh) "● LIVE" else "● 暂停",
-                    color = if (state.status.live) CameraYellow else CameraMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                Text(String.format(Locale.ROOT, "%.1f fps", if (fresh) state.fps else 0.0),
-                    color = CameraMuted, fontSize = 10.sp)
-                TextButton(onClick = onClose, enabled = !state.closing) {
-                    Text(if (onBrowsePhotos == null) "返回照片" else "返回首页", color = Color.White, fontSize = 11.sp)
-                }
-                if (onBrowsePhotos != null) TextButton(onClick = onBrowsePhotos, enabled = !state.closing) {
-                    Text("下载照片", color = Color.White, fontSize = 11.sp)
-                }
-            }
+            RemoteConsoleHeader(fresh, state.status.live, capabilities.liveView, state.fps, state.closing,
+                consoleActionsWidth, onClose, onBrowsePhotos)
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(Color.Black).testTag("live-view-frame"), contentAlignment = Alignment.Center) {
@@ -145,10 +146,13 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                             }
                         }
                         if (state.frame == null) Text(if (capabilities.liveView) "等待相机实时画面…" else "当前连接不提供实时取景",
-                            color = CameraMuted, fontSize = 12.sp)
+                            color = camera.muted, fontSize = 12.sp)
                         TextButton(onClick = { fullscreen = !fullscreen; showParameters = false },
                             modifier = Modifier.align(Alignment.TopEnd).testTag("monitor-fullscreen")) {
-                            Text(if (fullscreen) "恢复控件" else "全屏监看", color = Color.White, fontSize = 11.sp)
+                            Surface(shape = CircleShape, color = Color.Black.copy(alpha = .82f)) {
+                                Text(if (fullscreen) "恢复控件" else "全屏监看", color = Color.White, fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                            }
                         }
                         if (state.frame != null && !fresh) Text(
                             if (state.status.live) "画面暂未更新" else "取景已暂停 · 保留最后一帧", color = Color.White, fontSize = 11.sp,
@@ -167,12 +171,12 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                                 selected = null; showParameters = false
                             }
                     }
-                    if (!showParameters) Row(Modifier.fillMaxWidth().background(CameraPanel).horizontalScroll(rememberScrollState())
+                    if (!showParameters) Row(Modifier.fillMaxWidth().background(camera.panel).horizontalScroll(rememberScrollState())
                         .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (capabilities.focusPoint) TextButton(onClick = { tapAutofocus = !tapAutofocus },
                             enabled = capabilities.autofocus && !state.busy,
                             modifier = Modifier.testTag("touch-focus-mode"), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                            Text(if (tapAutofocus && capabilities.autofocus) "点按：选点＋AF" else "点按：仅选点",color = CameraYellow,fontSize = 11.sp)
+                            Text(if (tapAutofocus && capabilities.autofocus) "点按：选点＋AF" else "点按：仅选点",color = camera.accent,fontSize = 11.sp)
                         }
                         Text(when {
                             !capabilities.focusPoint -> "当前连接未提供选点；可用 AF-ON 时沿用机身区域"
@@ -180,7 +184,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                             state.liveViewInfo == null -> "坐标格式暂未识别，仍可使用 AF-ON"
                             state.busy -> "相机处理中…"
                             else -> "黄框：请求位置 · 白框：机身区域，均不代表已合焦"
-                        },color = CameraMuted,fontSize = 10.sp,modifier = Modifier.padding(vertical = 8.dp).testTag("touch-focus-hint"))
+                        },color = camera.muted,fontSize = 10.sp,modifier = Modifier.padding(vertical = 8.dp).testTag("touch-focus-hint"))
                     }
                     if (!fullscreen && !showParameters) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
@@ -190,7 +194,7 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                             MonitorChip("峰值", peaking, "monitor-toggle-peaking") { peaking = !peaking }
                             MonitorChip("网格", grid, "monitor-toggle-grid") { grid = !grid }
                             TextButton(onClick = { monitorSettings = true }, contentPadding = PaddingValues(horizontal = 7.dp),
-                                modifier = Modifier.testTag("monitor-settings")) { Text("设置", color = CameraMuted, fontSize = 11.sp) }
+                                modifier = Modifier.testTag("monitor-settings")) { Text("设置", color = camera.muted, fontSize = 11.sp) }
                         }
                     }
                     if (!fullscreen) CameraExposureStrip(quick, !state.closing && capabilities.parameters &&
@@ -199,11 +203,11 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                         onSelect = ::openParameters)
                 }
                 if (landscape && !fullscreen) Column(Modifier.width(sideWidth).fillMaxHeight()
-                    .background(CameraPanel)) {
+                    .background(camera.panel)) {
                     Column(Modifier.weight(1f).padding(12.dp)) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
                             Text("照片遥控", color = Color.White, fontSize = 18.sp)
-                            Text("点按画面下方参数调节\n滑动刻度选档，自动同步相机", color = CameraMuted,
+                            Text("点按画面下方参数调节\n滑动刻度选档，自动同步相机", color = camera.muted,
                                 fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
                         }
                         ParameterMenuButton(capabilities.parameters && !state.busy) { openParameters() }
@@ -219,14 +223,14 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                     } else null)
             }
             if (!fullscreen || state.status.focusRequest != null || state.status.error != null) Text(state.status.error ?: state.status.message.ifBlank { "照片保存在相机存储卡 · 监看基于预览画面" },
-                color = if (state.status.error != null) Color(0xFFFFA294) else CameraMuted, fontSize = 10.sp,
+                color = if (state.status.error != null) camera.error else camera.muted, fontSize = 10.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
                     .semantics { contentDescription = "相机状态" })
         }
     }
-    if (monitorSettings) AlertDialog(onDismissRequest = { monitorSettings = false }, containerColor = CameraPanel,
+    if (monitorSettings) AlertDialog(onDismissRequest = { monitorSettings = false }, containerColor = camera.panel,
         titleContentColor = Color.White, textContentColor = Color.White, title = { Text("监看设置") }, text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("RGB 彩色直方图", modifier = Modifier.weight(1f))
                     Switch(rgb, { rgb = it }, modifier = Modifier.testTag("histogram-rgb"))
@@ -237,29 +241,73 @@ internal fun RemoteCameraContent(state: RemoteUiState, capabilities: RemoteCapab
                 Text("峰值对焦边缘阈值  $edgeThreshold", fontSize = 13.sp)
                 Slider(edgeThreshold.toFloat(), { edgeThreshold = it.roundToInt() }, valueRange = 16f..80f, steps = 63)
                 Text("边缘阈值越低，标记越多。直方图与斑马纹基于 8 位预览亮度，不能代表 RAW 曝光；阈值不是 IRE。",
-                    color = CameraMuted, fontSize = 11.sp)
+                    color = camera.muted, fontSize = 11.sp)
             }
-        }, confirmButton = { TextButton(onClick = { monitorSettings = false }) { Text("完成", color = CameraYellow) } })
+        }, confirmButton = { TextButton(onClick = { monitorSettings = false }) { Text("完成", color = camera.accent) } })
+}
+
+@Composable
+private fun RemoteConsoleHeader(fresh: Boolean, live: Boolean, supportsLive: Boolean, fps: Double, closing: Boolean,
+    actionsWidth: androidx.compose.ui.unit.Dp, onClose: () -> Unit, onBrowsePhotos: (() -> Unit)?) {
+    val camera = LocalStudioPalette.current.camera
+    val status = when {
+        closing -> "正在退出"
+        !supportsLive -> "取景不可用"
+        fresh -> "实时取景"
+        live -> "等待画面"
+        else -> "取景暂停"
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+            Text("Z 8", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+            val frameRate = if (fresh) String.format(Locale.ROOT, " · %.1f fps", fps) else ""
+            Text(status + frameRate, style = MaterialTheme.typography.labelSmall,
+                color = if (fresh) camera.accent else camera.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("remote-live-state"))
+        }
+        Row(Modifier.widthIn(max = actionsWidth).horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onClose, enabled = !closing, contentPadding = PaddingValues(horizontal = 8.dp),
+                modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (onBrowsePhotos == null) "返回照片" else "返回首页",
+                    color = if (closing) camera.muted else Color.White, fontSize = 12.sp)
+            }
+            if (onBrowsePhotos != null) TextButton(onClick = onBrowsePhotos, enabled = !closing,
+                contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("下载照片", color = if (closing) camera.muted else Color.White, fontSize = 12.sp)
+            }
+            if (!closing) StudioTips("remote", StudioTip.REMOTE, tint = Color.White, showSummary = false)
+        }
+    }
 }
 
 @Composable
 private fun MonitorChip(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
-    val tone = if (selected) CameraYellow else CameraMuted
-    Box(Modifier.clip(RoundedCornerShape(5.dp)).background(if (selected) CameraYellow.copy(alpha = .12f) else Color.Transparent)
-        .clickable(onClick = onClick).testTag(tag).semantics { contentDescription = "$label${if (selected) "已开启" else "已关闭"}" }
-        .padding(horizontal = 9.dp, vertical = 9.dp)) { Text(label, color = tone, fontSize = 11.sp) }
+    val camera = LocalStudioPalette.current.camera
+    val tone = if (selected) camera.accent else camera.muted
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(tag)
+        .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
+        .semantics { stateDescription = if (selected) "已开启" else "已关闭" },
+        contentAlignment = Alignment.Center) {
+        Surface(shape = RoundedCornerShape(7.dp), color = if (selected) camera.elevated else Color.Transparent,
+            border = if (selected) BorderStroke(1.dp, camera.accent) else null) {
+            Text(if (selected) "✓ $label" else label, color = tone, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+        }
+    }
 }
 
 @Composable
 private fun CameraExposureStrip(parameters: List<ShootingParameter>, enabled: Boolean, loading: Boolean,
     onSelect: (ShootingSetting?) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(CameraBlack).height(IntrinsicSize.Min)) {
+    val camera = LocalStudioPalette.current.camera
+    Row(Modifier.fillMaxWidth().background(camera.background).height(IntrinsicSize.Min)) {
         listOf(ShootingSetting.MODE, ShootingSetting.SHUTTER, ShootingSetting.APERTURE, ShootingSetting.ISO, ShootingSetting.EXPOSURE).forEach { setting ->
             val item = parameters.firstOrNull { it.setting == setting }
             Column(Modifier.weight(1f).heightIn(min = 58.dp).clickable(enabled = enabled && (item == null || item.editable)) { onSelect(setting) }
                 .testTag("quick-${setting.name}").padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
-                Text(if (setting == ShootingSetting.MODE) "模式" else setting.title, color = CameraMuted, fontSize = 9.sp)
+                Text(if (setting == ShootingSetting.MODE) "模式" else setting.title, color = camera.muted, fontSize = 9.sp)
                 Text(item?.currentLabel?.substringBefore(" · ") ?: if (loading) "读取中…" else "—", color = Color.White, maxLines = 1,
                     fontWeight = FontWeight.Medium, fontSize = if (setting == ShootingSetting.EXPOSURE) 12.sp else 15.sp)
             }
@@ -269,9 +317,10 @@ private fun CameraExposureStrip(parameters: List<ShootingParameter>, enabled: Bo
 
 @Composable
 private fun ParameterMenuButton(enabled: Boolean, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, CameraMuted),
+    val camera = LocalStudioPalette.current.camera
+    OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, camera.border),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp), modifier = Modifier.testTag("remote-parameters")) {
-        Text("i  拍摄参数", color = if (enabled) Color.White else CameraMuted, fontSize = 12.sp)
+        Text("i  拍摄参数", color = if (enabled) Color.White else camera.muted, fontSize = 12.sp)
     }
 }
 
@@ -279,31 +328,36 @@ private fun ParameterMenuButton(enabled: Boolean, onClick: () -> Unit) {
 private fun RemoteShutterControls(state: RemoteUiState, capabilities: RemoteCapabilities, autofocus: Boolean,
     onAutofocus: (Boolean) -> Unit, canCapture: Boolean, onAction: (RemoteAction) -> Unit, compact: Boolean,
     menu: (@Composable () -> Unit)?) {
+    val camera = LocalStudioPalette.current.camera
     val scale by animateFloatAsState(if (state.busy) .90f else 1f, label = "shutter-feedback")
-    Column(Modifier.fillMaxWidth().background(CameraBlack).padding(horizontal = 12.dp, vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth().background(camera.background).padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                 TextButton(onClick = { onAction(if (state.status.live) RemoteAction.Pause else RemoteAction.Start) },
                     enabled = capabilities.liveView && !state.busy, contentPadding = PaddingValues(4.dp)) {
-                    Text(if (state.status.live) "暂停取景" else "开启取景", color = CameraMuted, fontSize = 11.sp)
+                    Text(if (state.status.live) "暂停取景" else "开启取景", color = camera.muted, fontSize = 11.sp)
                 }
                 if (menu != null) menu()
             }
             Box(Modifier.padding(horizontal = 9.dp).size(if (compact) 58.dp else 68.dp)
-                .graphicsLayer { scaleX = scale; scaleY = scale }.border(2.dp, if (canCapture) Color.White else CameraMuted, CircleShape)
-                .padding(5.dp).clip(CircleShape).background(if (canCapture) Color.White else Color(0xFF50555F))
-                .clickable(enabled = canCapture) { onAction(RemoteAction.Capture(autofocus && capabilities.autofocus)) }
+                .clip(CircleShape)
+                .clickable(enabled = canCapture, role = Role.Button) { onAction(RemoteAction.Capture(autofocus && capabilities.autofocus)) }
                 .testTag("remote-shutter").semantics { contentDescription = "拍照" }, contentAlignment = Alignment.Center) {
-                if (state.busy) CircularProgressIndicator(Modifier.size(24.dp), color = CameraBlack, strokeWidth = 2.dp)
+                Box(Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale }
+                    .border(2.dp, if (canCapture) Color.White else camera.muted, CircleShape)
+                    .padding(5.dp).clip(CircleShape).background(if (canCapture) Color.White else camera.elevated),
+                    contentAlignment = Alignment.Center) {
+                    if (state.busy) CircularProgressIndicator(Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
+                }
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 TextButton(onClick = { onAction(RemoteAction.Focus) }, enabled = capabilities.autofocus && !state.busy,
                     contentPadding = PaddingValues(4.dp),
                     modifier = Modifier.semantics { contentDescription = "触发一次机身自动对焦，沿用机身 AF 设置" }) { Text("AF-ON", color = Color.White, fontSize = 12.sp) }
                 if (capabilities.autofocus && !compact) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("先对焦", color = CameraMuted, fontSize = 10.sp)
+                    Text("先对焦", color = camera.muted, fontSize = 10.sp)
                     Checkbox(autofocus, onAutofocus, enabled = !state.busy,
-                        colors = CheckboxDefaults.colors(checkedColor = CameraYellow, checkmarkColor = CameraBlack, uncheckedColor = CameraMuted),
+                        colors = CheckboxDefaults.colors(checkedColor = camera.accent, checkmarkColor = camera.onAccent, uncheckedColor = camera.muted),
                         modifier = Modifier.size(32.dp).semantics { contentDescription = "拍照前自动对焦" })
                 }
             }

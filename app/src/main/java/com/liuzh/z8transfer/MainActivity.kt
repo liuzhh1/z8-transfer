@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Column
 import androidx.core.content.ContextCompat
@@ -28,18 +29,21 @@ import androidx.core.content.IntentCompat
 import com.liuzh.z8transfer.transfer.TransferService
 import com.liuzh.z8transfer.ftp.FtpActivity
 import com.liuzh.z8transfer.ui.Z8Screen
-import com.liuzh.z8transfer.ui.Z8Theme
+import com.liuzh.z8transfer.ui.StudioSettingsTheme
 import com.liuzh.z8transfer.core.DeletionPlan
 import com.liuzh.z8transfer.core.WifiProfile
 import com.liuzh.z8transfer.ftp.FtpReceiverService
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -82,8 +86,11 @@ class MainActivity : ComponentActivity() {
         resumeAfterPermission = savedInstanceState?.getBoolean("resumeAfterPermission") ?: false
         enableEdgeToEdge()
         ContextCompat.registerReceiver(this, permissionReceiver, IntentFilter(permissionAction), ContextCompat.RECEIVER_NOT_EXPORTED)
+        val initiallyLowLight = controller.state.value.remote.open
         setContent {
-            Z8Theme {
+            val lowLightFlow = remember(controller) { controller.state.map { it.remote.open }.distinctUntilChanged() }
+            val lowLight by lowLightFlow.collectAsStateWithLifecycle(initialValue = initiallyLowLight)
+            StudioSettingsTheme(lowLightChrome = lowLight) {
                 Z8Screen(controller, onConnect = ::discover, onDownload = ::download,
                     onDelete = ::beginDeletion, onImmersiveChange = ::setViewerImmersive,
                     onWifiSettings = ::openWifiSettings, onFtp = ::openFtp,

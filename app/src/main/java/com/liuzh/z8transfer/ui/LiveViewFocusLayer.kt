@@ -66,7 +66,7 @@ internal fun LiveViewFocusLayer(imageWidth: Int, imageHeight: Int, info: LiveVie
             val half = 22.dp.toPx()*pulse.value
             bracket(maxOf(bounds.left,x-half),maxOf(bounds.top,y-half),
                 minOf(bounds.left+bounds.width,x+half),minOf(bounds.top+bounds.height,y+half),
-                if (it.phase == FocusRequestPhase.FAILED) Color(0xFFFF7474) else CameraYellow,2.dp.toPx())
+                if (it.phase == FocusRequestPhase.FAILED) Color(0xFFFF7474) else FocusRequestMark,2.dp.toPx())
         }
     }
 }

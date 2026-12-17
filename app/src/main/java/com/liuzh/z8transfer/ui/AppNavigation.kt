@@ -8,32 +8,53 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import com.liuzh.z8transfer.core.CameraPage
 
 @Composable
+internal fun studioNavigationHeight(): Dp = (72 + ((LocalDensity.current.fontScale - 1f).coerceIn(0f, 1f) * 32)).dp
+
+@Composable
 internal fun AppNavigation(page: CameraPage, enabled: Boolean, navigate: (CameraPage) -> Unit, ftp: (() -> Unit)?) {
-    NavigationBar(Modifier.height(72.dp).testTag("main-navigation"), containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 0.dp, windowInsets = WindowInsets(0, 0, 0, 0)) {
-        CameraPage.entries.forEach { destination ->
-            NavigationBarItem(selected = page == destination, enabled = enabled,
-                onClick = { navigate(destination) },
-                icon = { NavigationSymbol(destination.ordinal) },
-                label = { Text(destination.label, fontSize = 11.sp, maxLines = 1) },
-                modifier = Modifier.testTag(when (destination) {
-                    CameraPage.HOME -> "open-home"
-                    CameraPage.REMOTE -> "open-remote"
-                    CameraPage.PHOTOS -> "open-photos"
-                }))
+    val scheme = MaterialTheme.colorScheme
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = scheme.onPrimaryContainer, selectedTextColor = scheme.primary,
+        indicatorColor = scheme.primaryContainer,
+        unselectedIconColor = scheme.onSurfaceVariant, unselectedTextColor = scheme.onSurfaceVariant,
+    )
+    Column {
+        HorizontalDivider(color = scheme.outlineVariant)
+        NavigationBar(Modifier.height(studioNavigationHeight()).testTag("main-navigation"),
+            containerColor = scheme.surfaceContainerLow, tonalElevation = 0.dp, windowInsets = WindowInsets(0, 0, 0, 0)) {
+            CameraPage.entries.forEach { destination ->
+                NavigationBarItem(selected = page == destination, enabled = enabled,
+                    onClick = { navigate(destination) },
+                    icon = { NavigationSymbol(destination.ordinal) },
+                    label = { NavLabel(destination.label, active = page == destination) },
+                    colors = itemColors,
+                    modifier = Modifier.testTag(when (destination) {
+                        CameraPage.HOME -> "open-home"
+                        CameraPage.REMOTE -> "open-remote"
+                        CameraPage.PHOTOS -> "open-photos"
+                    }))
+            }
+            if (ftp != null) NavigationBarItem(selected = false, enabled = enabled, onClick = ftp,
+                icon = { NavigationSymbol(3) }, label = { NavLabel("FTP 收片") }, colors = itemColors,
+                modifier = Modifier.testTag("open-ftp"))
         }
-        if (ftp != null) NavigationBarItem(selected = false, enabled = enabled, onClick = ftp,
-            icon = { NavigationSymbol(3) }, label = { Text("FTP 收片", fontSize = 11.sp) }, modifier = Modifier.testTag("open-ftp"))
     }
+}
+
+@Composable
+private fun NavLabel(text: String, active: Boolean = false) {
+    Text(text, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2,
+        fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium)
 }
 
 @Composable

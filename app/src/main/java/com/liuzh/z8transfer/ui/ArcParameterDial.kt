@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -39,6 +40,7 @@ internal fun arcDragPosition(position: Float, deltaRadians: Float, count: Int): 
 @Composable
 internal fun ArcParameterDial(parameter: ShootingParameter, scale: ParameterScale, value: Long, enabled: Boolean,
     onValue: (Long) -> Unit, onScrolling: (Boolean) -> Unit, opacity: Float, showReadout: Boolean = true) {
+    val camera = LocalStudioPalette.current.camera
     val haptic = LocalHapticFeedback.current
     val update by rememberUpdatedState(onValue)
     val moving by rememberUpdatedState(onScrolling)
@@ -119,7 +121,7 @@ internal fun ArcParameterDial(parameter: ShootingParameter, scale: ParameterScal
                     if (a < -PI || a > 0) continue
                     val selected = minor == 0 && index == visiblePosition.roundToInt()
                     val length = if (selected) 25.dp.toPx() else if (minor == 0) 17.dp.toPx() else 8.dp.toPx()
-                    drawLine(if (selected) CameraYellow else Color.White.copy(alpha = if (minor == 0) .88f else .34f),
+                    drawLine(if (selected) camera.accent else Color.White.copy(alpha = if (minor == 0) .88f else .34f),
                         point(a, radius - length - 5.dp.toPx()), point(a, radius - 5.dp.toPx()),
                         if (selected) 2.dp.toPx() else 1.dp.toPx())
                 }
@@ -146,10 +148,10 @@ internal fun ArcParameterDial(parameter: ShootingParameter, scale: ParameterScal
                 lineTo(center.x + 4.dp.toPx(), top)
                 lineTo(center.x, top + 9.dp.toPx()); close()
             }
-            drawPath(pointer, CameraYellow)
+            drawPath(pointer, camera.accent)
             if (showReadout) {
             val readoutScale = ((size.height - top) / 124.dp.toPx()).coerceIn(0f, 1f)
-            paint.color = android.graphics.Color.rgb(255, 207, 69)
+            paint.color = camera.accent.toArgb()
             paint.textSize = 25.sp.toPx() * readoutScale
             val current = parameter.label(value)
             val maxValueWidth = size.width * .5f

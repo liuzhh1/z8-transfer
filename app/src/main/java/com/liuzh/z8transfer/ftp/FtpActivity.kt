@@ -16,6 +16,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +33,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,13 +49,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.liuzh.z8transfer.ui.Z8Theme
+import com.liuzh.z8transfer.ui.LocalStudioPalette
+import com.liuzh.z8transfer.ui.StudioTip
+import com.liuzh.z8transfer.ui.StudioTips
+import com.liuzh.z8transfer.ui.StudioSettingsTheme
 import com.liuzh.z8transfer.Z8Application
 import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
@@ -96,7 +108,7 @@ class FtpActivity : ComponentActivity() {
         host = savedInstanceState?.getString("host") ?: FtpReceiverService.status.value.host
         port = savedInstanceState?.getString("port") ?: preferences.getString("port", "2121").orEmpty()
         setContent {
-            Z8Theme {
+            StudioSettingsTheme {
                 val status by FtpReceiverService.status.collectAsStateWithLifecycle()
                 FtpPage(status)
             }
@@ -156,45 +168,56 @@ class FtpActivity : ComponentActivity() {
 
     @Composable
     private fun FtpPage(status: FtpStatus) {
+        val colors = MaterialTheme.colorScheme
         val active = status.active
         val shownHost = if (active) status.host else host
         val shownPort = if (active) status.port.toString() else port
         val portValid = (port.toIntOrNull() ?: 0) in 1024..65535
         var copied by remember(shownHost, shownPort) { mutableStateOf(false) }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = {
-            Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
+            Surface(color = colors.surfaceContainerHigh, contentColor = colors.onSurface, shadowElevation = 2.dp) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp)) {
                     ReceiverControls(status)
                 }
             }
         }) { insets ->
-            LazyColumn(Modifier.fillMaxSize().padding(insets).statusBarsPadding().padding(horizontal = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyColumn(Modifier.fillMaxSize().padding(insets).statusBarsPadding(),
+                contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("FTP 收片", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("FTP 收片", style = MaterialTheme.typography.headlineMedium,
+                                modifier = Modifier.semantics { heading() })
+                            Text("照片从相机直接保存到手机或外接盘",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         TextButton(onClick = { finish() }) { Text("返回") }
                     }
                 }
+                item { StudioTips("ftp", StudioTip.FTP) }
                 item {
-                    Card(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = colors.surface, contentColor = colors.onSurface),
+                        border = BorderStroke(1.dp, colors.outlineVariant)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("保存位置", style = MaterialTheme.typography.titleMedium)
+                            FtpSectionTitle("保存位置")
                             Text(destinationLabel)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                TextButton(enabled = !active, onClick = { selectDirectory.launch(destination) }) { Text("选择手机或外接盘目录") }
-                                if (destination != null) TextButton(enabled = !active, onClick = { saveDirectoryChoice(null) }) { Text("使用默认目录") }
-                            }
+                            TextButton(enabled = !active, onClick = { selectDirectory.launch(destination) }) { Text("选择手机或外接盘目录") }
+                            if (destination != null) TextButton(enabled = !active, onClick = { saveDirectoryChoice(null) }) { Text("使用默认目录") }
                         }
                     }
                 }
                 item {
-                    Card(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = colors.surface, contentColor = colors.onSurface),
+                        border = BorderStroke(1.dp, colors.outlineVariant)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("相机连接参数", style = MaterialTheme.typography.titleMedium)
+                            FtpSectionTitle("相机连接参数")
                             if (!active) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("手机局域网地址", modifier = Modifier.weight(1f))
+                                Text("手机局域网地址", style = MaterialTheme.typography.labelLarge)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(enabled = !loadingHosts, onClick = ::refreshAddresses) { Text("刷新") }
                                     TextButton(onClick = { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }) { Text("Wi-Fi 设置") }
                                 }
@@ -205,12 +228,25 @@ class FtpActivity : ComponentActivity() {
                                 }
                                 OutlinedTextField(value = port, onValueChange = { if (it.length <= 5 && it.all(Char::isDigit)) port = it },
                                     label = { Text("端口（1024–65535）") }, isError = !portValid, singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.fillMaxWidth())
                             }
-                            SelectionContainer {
-                                Text("地址 ${shownHost.ifBlank { "—" }}  ·  端口 $shownPort\n用户 ${CameraFtpServer.USER}  ·  密码 $password")
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.medium,
+                                color = colors.surfaceContainer,
+                                contentColor = colors.onSurface,
+                                border = BorderStroke(1.dp, colors.outlineVariant),
+                            ) {
+                                SelectionContainer {
+                                    Text("地址  ${shownHost.ifBlank { "—" }}\n端口  $shownPort\n用户  ${CameraFtpServer.USER}\n密码  $password",
+                                        modifier = Modifier.padding(12.dp), fontFamily = FontFamily.Monospace,
+                                        style = MaterialTheme.typography.bodyMedium)
+                                }
                             }
-                            Text("服务器类型 FTP · 被动模式开启 · 目标选主文件夹")
+                            Text("服务器类型 FTP · 被动模式开启 · 目标选主文件夹",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             TextButton(enabled = shownHost.isNotBlank() && (active || portValid), onClick = {
                                 val clip = ClipData.newPlainText("Z8 FTP", "FTP $shownHost:$shownPort\n用户 ${CameraFtpServer.USER}\n密码 $password")
                                 clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
@@ -220,11 +256,16 @@ class FtpActivity : ComponentActivity() {
                         }
                     }
                 }
-                if (status.recent.isNotEmpty()) item { Text("最近保存", style = MaterialTheme.typography.titleMedium) }
+                item { FtpSectionTitle("最近保存") }
+                if (status.recent.isEmpty()) item {
+                    Text("保存的照片会在这里显示", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 items(status.recent, key = { it.reference }) { file ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(file.name, Modifier.weight(1f).padding(end = 10.dp))
-                        Text(Formatter.formatFileSize(this@FtpActivity, file.size))
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(file.name, style = MaterialTheme.typography.bodyMedium)
+                        Text(Formatter.formatFileSize(this@FtpActivity, file.size), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     HorizontalDivider()
                 }
@@ -241,23 +282,34 @@ class FtpActivity : ComponentActivity() {
         val camera by (application as Z8Application).controller.state.collectAsStateWithLifecycle()
         val portValid = (port.toIntOrNull() ?: 0) in 1024..65535
         when (status.phase) {
-            FtpPhase.LISTENING -> Button(onClick = { FtpReceiverService.stop(this@FtpActivity) }, modifier = Modifier.fillMaxWidth()) { Text("停止收片") }
+            FtpPhase.LISTENING -> Button(onClick = { FtpReceiverService.stop(this@FtpActivity) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("停止收片") }
             FtpPhase.STARTING, FtpPhase.STOPPING -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text(if (status.phase == FtpPhase.STARTING) "正在启动…" else "正在停止并清理未完成文件…")
                 if (status.phase == FtpPhase.STARTING) TextButton(onClick = { FtpReceiverService.stop(this@FtpActivity) }) { Text("取消启动") }
             }
             FtpPhase.IDLE -> Button(onClick = ::startReceiver, enabled = host.isNotBlank() && portValid && !loadingHosts && !camera.connected && !camera.busy,
-                modifier = Modifier.fillMaxWidth()) { Text("启动 FTP 收片") }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("启动 FTP 收片") }
         }
-        Text(when {
+        val message = when {
             status.receiving != null -> "正在接收 ${status.receiving} · ${Formatter.formatFileSize(this@FtpActivity, status.receivedBytes)}"
             status.phase == FtpPhase.LISTENING && status.camera != null -> "最近连接 ${status.camera} · 已保存 ${status.count} 个文件"
             status.phase == FtpPhase.LISTENING -> "等待相机连接"
             status.count > 0 -> "本次已保存 ${status.count} 个文件"
             else -> "手机未启动 FTP 收片"
-        }, modifier = Modifier.padding(top = 6.dp))
-        (localError ?: status.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+        if (status.phase == FtpPhase.LISTENING) {
+            val palette = LocalStudioPalette.current
+            Surface(Modifier.fillMaxWidth().padding(top = 6.dp), color = palette.success, contentColor = palette.onSuccess,
+                shape = MaterialTheme.shapes.small) {
+                Text(message, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.bodySmall)
+            }
+        } else Text(message, modifier = Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        (localError ?: status.error)?.let {
+            Text(it, color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
         if (status.phase == FtpPhase.IDLE && camera.connected) {
             TextButton(enabled = !camera.busy, onClick = { (application as Z8Application).controller.disconnect() }) {
                 Text("断开相机，切换到 FTP 收片")
@@ -269,4 +321,9 @@ class FtpActivity : ComponentActivity() {
         const val DIRECTORY_PERMISSIONS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val random = SecureRandom()
     }
+}
+
+@Composable
+private fun FtpSectionTitle(title: String) {
+    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
 }

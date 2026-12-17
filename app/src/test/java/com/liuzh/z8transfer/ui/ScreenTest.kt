@@ -3,7 +3,10 @@ package com.liuzh.z8transfer.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.liuzh.z8transfer.AppState
@@ -731,7 +734,7 @@ class ScreenTest {
         compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, { null },
             onPageChange = { state = state.copy(page = it) }) } }
         compose.onNodeWithTag("file-grid").assertDoesNotExist()
-        compose.onNodeWithText("相机已连接，选择功能").assertIsDisplayed()
+        compose.onNodeWithText("拍摄工作台").assertIsDisplayed()
         snapshot("v060-home")
         compose.onNodeWithTag("open-photos").performClick()
         compose.onNodeWithTag("file-grid").assertExists()
@@ -813,6 +816,216 @@ class ScreenTest {
         assertEquals(1,resumed)
         compose.runOnIdle { state=state.copy(pendingDownloadCount=0) }
         compose.onNodeWithTag("resume-downloads").assertDoesNotExist()
+    }
+
+    @Test fun studioHomeShowsThreeDirectActionsAndRespectsDarkTheme() {
+        var target: CameraPage? = null
+        var ftpOpened = false
+        var themeForeground: Color? = null
+        var inheritedForeground: Color? = null
+        compose.setContent {
+            Z8Theme(darkTheme = true) {
+                val expectedColor = MaterialTheme.colorScheme.onBackground
+                val inheritedColor = LocalContentColor.current
+                SideEffect { themeForeground = expectedColor; inheritedForeground = inheritedColor }
+                TransferContent(connected().copy(page = CameraPage.HOME), {}, {}, {}, {}, {}, {}, {}, {}, {}, { null },
+                    onPageChange = { target = it }, onFtp = { ftpOpened = true })
+            }
+        }
+        compose.onNodeWithTag("camera-connection-card").assertIsDisplayed()
+        compose.runOnIdle {
+            assertNotNull(themeForeground)
+            assertEquals(themeForeground, inheritedForeground)
+        }
+        compose.onNodeWithTag("workspace-action-1").assertIsDisplayed().performClick()
+        assertEquals(CameraPage.REMOTE, target)
+        compose.onNodeWithTag("workspace-action-2").assertIsDisplayed().performClick()
+        assertEquals(CameraPage.PHOTOS, target)
+        compose.onNodeWithTag("workspace-action-3").assertIsDisplayed().performClick()
+        assertTrue(ftpOpened)
+        snapshot("v018-dark-home")
+    }
+
+    @Test fun galleryFormatFiltersKeepRawAndJpegFilesSeparate() {
+        val raw = photo()
+        val jpeg = photo(2, "JPEG_ONLY.JPG", PhotoKind.JPEG)
+        compose.setContent {
+            Z8Theme(darkTheme = false) { TransferContent(connected(listOf(raw, jpeg)), {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }) }
+        }
+        compose.onNodeWithTag("gallery-filter-RAW").performClick()
+        compose.onNodeWithText(raw.name).assertIsDisplayed()
+        compose.onNodeWithText(jpeg.name).assertDoesNotExist()
+        compose.onNodeWithTag("gallery-filter-JPEG").performClick()
+        compose.onNodeWithText(jpeg.name).assertIsDisplayed()
+        compose.onNodeWithText(raw.name).assertDoesNotExist()
+        snapshot("v018-gallery-filter")
+    }
+
+    @Test fun studio019SettingsPersistAppearanceAndAccent() {
+        val context = compose.activity.applicationContext
+        var generation by mutableIntStateOf(0)
+        var background: Color? = null
+        var primary: Color? = null
+        compose.setContent {
+            key(generation) {
+                val store = remember { StudioSettingsStore(context) }
+                StudioSettingsTheme(store) {
+                    val scheme = MaterialTheme.colorScheme
+                    SideEffect { background = scheme.background; primary = scheme.primary }
+                    TransferContent(AppState(storageReady = true), {}, {}, {}, {}, {}, {}, {}, {}, {}, { null },
+                        onFtp = {})
+                }
+            }
+        }
+        compose.onNodeWithTag("studio-settings").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("studio-appearance-light").performClick()
+        compose.onNodeWithTag("studio-style-amber").performScrollTo().assertIsSelected()
+        var initial = Color.Unspecified
+        compose.runOnIdle { initial = checkNotNull(primary) }
+        compose.onNodeWithTag("studio-style-blue").performScrollTo().assertIsNotSelected().performClick().assertIsSelected()
+        compose.runOnIdle {
+            assertNotEquals(initial, primary)
+            assertEquals(studioColors(StudioStyle.BLUE, false).primary, primary)
+            initial = checkNotNull(background)
+        }
+        compose.onNodeWithTag("studio-appearance-dark").performClick()
+        compose.onNodeWithTag("studio-style-forest").performScrollTo().performClick().assertIsSelected()
+        compose.runOnIdle {
+            assertNotEquals(initial, background)
+            assertEquals(studioColors(StudioStyle.FOREST, true).background, background)
+        }
+        compose.onNodeWithTag("studio-appearance-system").performScrollTo()
+        snapshot("v0191-settings-dark")
+        compose.onNodeWithTag("studio-settings-done").performClick()
+        var saved: Pair<Color?, Color?>? = null
+        compose.runOnIdle { saved = background to primary; generation++ }
+        compose.runOnIdle { assertEquals(saved, background to primary) }
+    }
+
+    @Test fun studio019TipsDismissIndividuallyAndCanReset() {
+        val context = compose.activity.applicationContext
+        var generation by mutableIntStateOf(0)
+        compose.setContent {
+            key(generation) {
+                val store = remember { StudioSettingsStore(context) }
+                StudioSettingsTheme(store) {
+                    TransferContent(AppState(storageReady = true), {}, {}, {}, {}, {}, {}, {}, {}, {}, { null },
+                        onFtp = {})
+                }
+            }
+        }
+        val entry = compose.onNodeWithTag("studio-tips-open-connection")
+        entry.assertExists().performClick()
+        val hidden = compose.onNodeWithTag("studio-tip-hide-CONNECTION")
+        hidden.assertExists()
+        snapshot("v0191-feature-tips")
+        hidden.performClick()
+        compose.runOnIdle { generation++ }
+        entry.assertDoesNotExist()
+        hidden.assertDoesNotExist()
+        compose.runOnIdle { generation++ }
+        compose.onNodeWithTag("studio-settings").performClick()
+        compose.onNodeWithTag("studio-tips-reset").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("studio-settings-done").performClick()
+        entry.performClick()
+        hidden.assertExists()
+    }
+
+    @Test fun studio019TipPersistenceDoesNotChangeOtherTipsOrTheme() {
+        val context = compose.activity.applicationContext
+        val first = StudioSettingsStore(context)
+        first.setAppearance(StudioAppearance.DARK)
+        first.setStyle(StudioStyle.FOREST)
+        first.hideTip(StudioTip.FILTER)
+        val reopened = StudioSettingsStore(context)
+        assertEquals(setOf(StudioTip.FILTER), reopened.preferences.hiddenTips)
+        assertEquals(StudioStyle.FOREST, reopened.preferences.style)
+        assertEquals(StudioAppearance.DARK, reopened.preferences.appearance)
+        reopened.resetTips()
+        assertEquals(StudioPreferences(StudioAppearance.DARK, StudioStyle.FOREST), StudioSettingsStore(context).preferences)
+    }
+
+    @Test fun studio019HomeScreenshots() {
+        val context = compose.activity.applicationContext
+        val profile = WifiProfile("Nikon_Z8_DEMO", "demo-password-unused")
+        compose.setContent {
+            val store = remember { StudioSettingsStore(context) }
+            StudioSettingsTheme(store) {
+                TransferContent(AppState(storageReady = true, savedWifiProfile = profile, wifiProfileReady = true),
+                    {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onFtp = {}, onProfileConnect = {})
+            }
+        }
+        compose.onNodeWithTag("workspace-action-3").assertIsDisplayed()
+        for (appearance in listOf(StudioAppearance.LIGHT, StudioAppearance.DARK)) {
+            val mode = appearance.name.lowercase()
+            for (style in StudioStyle.entries) {
+                val name = style.name.lowercase()
+                compose.onNodeWithTag("studio-settings").performClick()
+                compose.onNodeWithTag("studio-appearance-$mode").performScrollTo().performClick().assertIsSelected()
+                compose.onNodeWithTag("studio-style-$name").performScrollTo().performClick().assertIsSelected()
+                if (appearance == StudioAppearance.LIGHT && style == StudioStyle.AMBER) {
+                    compose.onNodeWithTag("studio-appearance-system").performScrollTo()
+                    snapshot("v0191-settings-light")
+                }
+                compose.onNodeWithTag("studio-settings-done").assertIsDisplayed().performClick()
+                snapshot("v0191-home-$name-$mode")
+            }
+        }
+    }
+
+    @Test fun studio019GalleryScreenshotShowsBatchDownload() {
+        val files = (1..9).flatMap { n ->
+            listOf(photo(n, "DSC_%04d.NEF".format(n)), photo(100 + n, "DSC_%04d.JPG".format(n), PhotoKind.JPEG))
+        }
+        val state = connected(files).copy(selected = setOf(files[0].key, files[2].key))
+        compose.setContent {
+            StudioSettingsTheme {
+                TransferContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, { null })
+            }
+        }
+        compose.onNodeWithTag("gallery-filter-RAW").performClick()
+        compose.onNodeWithText("DSC_0001.NEF").assertIsDisplayed()
+        compose.onNodeWithText("DSC_0001.JPG").assertDoesNotExist()
+        compose.onNodeWithText("已选 2 个文件").assertIsDisplayed()
+        snapshot("v0191-gallery-batch")
+    }
+
+    @Test fun studio019RemoteScreenshotShowsExposure() {
+        val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, 180f, 0xFF263D63.toInt(), 0xFFE3AE78.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, 320f, 180f, paint)
+        paint.shader = null
+        paint.color = 0xFF182530.toInt()
+        val mountains = android.graphics.Path().apply {
+            moveTo(0f, 155f); lineTo(72f, 66f); lineTo(115f, 132f); lineTo(205f, 76f)
+            lineTo(320f, 145f); lineTo(320f, 180f); lineTo(0f, 180f); close()
+        }
+        canvas.drawPath(mountains, paint)
+        val parameters = listOf(
+            ShootingParameter(ShootingSetting.MODE, DeviceProperty(0x500e, 4, true, 1, listOf(1, 2, 3, 4))),
+            ShootingParameter(ShootingSetting.SHUTTER, DeviceProperty(0xd100, 6, true, 0x100fa, listOf(0x100fa))),
+            ShootingParameter(ShootingSetting.APERTURE, DeviceProperty(0x5007, 4, true, 400, listOf(400, 560))),
+            ShootingParameter(ShootingSetting.ISO, DeviceProperty(0x500f, 4, true, 100, listOf(100, 200, 400))),
+            ShootingParameter(ShootingSetting.EXPOSURE, DeviceProperty(0x5010, 3, true, 0, listOf(-333, 0, 333))),
+        )
+        compose.setContent {
+            StudioSettingsTheme {
+                RemoteCameraContent(
+                    com.liuzh.z8transfer.RemoteUiState(open = true, frame = bitmap,
+                        status = RemoteStatus(live = true, parameters = parameters, parametersLoaded = true),
+                        receivedAt = android.os.SystemClock.elapsedRealtime(), fps = 6.5),
+                    RemoteCapabilities(true, true, true, true), {}, {}
+                )
+            }
+        }
+        compose.onNodeWithTag("monitor-toggle-grid").performClick()
+        compose.onNodeWithTag("monitor-toggle-histogram").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("monitor-histogram").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("quick-ISO").assertIsDisplayed()
+        compose.onNodeWithTag("remote-shutter").assertIsDisplayed()
+        snapshot("v0191-remote-exposure")
     }
 
     private fun snapshot(name: String) {

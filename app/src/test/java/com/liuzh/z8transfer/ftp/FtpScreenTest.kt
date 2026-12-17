@@ -24,12 +24,18 @@ class FtpScreenTest {
     @get:Rule val compose = createAndroidComposeRule<FtpActivity>()
 
     @Test fun receiverActionRemainsVisibleWhileEditingScrolledSettings() {
+        compose.onNodeWithText("启动 FTP 收片").assertIsDisplayed()
+        System.getProperty("z8.screenshotDir")?.let { saveScreenshot(File(it, "v0191-ftp-default.png")) }
         compose.onNodeWithText("端口（1024–65535）").performScrollTo().performTextReplacement("0")
         compose.onNodeWithText("启动 FTP 收片").assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithText("手机未启动 FTP 收片").assertIsDisplayed()
         compose.onNodeWithText("保存位置").performScrollTo()
         compose.onNodeWithText("启动 FTP 收片").assertIsDisplayed()
-        val output = File("build/screenshots/v011-ftp.png").apply { parentFile?.mkdirs() }
+        saveScreenshot(File("build/screenshots/v011-ftp.png"))
+    }
+
+    private fun saveScreenshot(output: File) {
+        output.parentFile?.mkdirs()
         compose.runOnIdle {
             val view = compose.activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
