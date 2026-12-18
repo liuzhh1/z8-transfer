@@ -373,7 +373,8 @@
       "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
       "notes": "v0.20.1.md",
       "github_release_status": "prepared",
-      "github_prerelease": true
+      "github_prerelease": true,
+      "source_commit": "d97b8cc9981926eb588184485e7f33467d3df679"
     }
   ]
 }
