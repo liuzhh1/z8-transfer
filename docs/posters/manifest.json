@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "app_version": "0.14.0",
-  "date": "2026-12-05",
+  "app_version": "0.20.1",
+  "date": "2026-12-18",
   "kind": "generated_illustrations_not_app_screenshots",
   "images": [
     {
@@ -10,7 +10,8 @@
       "width": 1024,
       "height": 1536,
       "size_bytes": 2096692,
-      "sha256": "14b11590b5e7035ccdf266ef43b8756606d23aa63dd24bd0238a82ecc5e7eafa"
+      "sha256": "14b11590b5e7035ccdf266ef43b8756606d23aa63dd24bd0238a82ecc5e7eafa",
+      "app_version": "0.14.0"
     },
     {
       "file": "01-home-and-connection.png",
@@ -18,7 +19,8 @@
       "width": 1024,
       "height": 1536,
       "size_bytes": 1891247,
-      "sha256": "c7e68ec7559281573cfa88cdcdeda5856e4f2c5f5e1ca10b8b25764b53d7daca"
+      "sha256": "c7e68ec7559281573cfa88cdcdeda5856e4f2c5f5e1ca10b8b25764b53d7daca",
+      "app_version": "0.14.0"
     },
     {
       "file": "02-photo-loading-and-selection.png",
@@ -26,7 +28,8 @@
       "width": 1024,
       "height": 1536,
       "size_bytes": 2006155,
-      "sha256": "7abcf697bdc470eb0424940050506a2301df6ac232d970ded461a7309020b16c"
+      "sha256": "7abcf697bdc470eb0424940050506a2301df6ac232d970ded461a7309020b16c",
+      "app_version": "0.14.0"
     },
     {
       "file": "03-preview-download-and-management.png",
@@ -34,7 +37,8 @@
       "width": 1024,
       "height": 1536,
       "size_bytes": 1963115,
-      "sha256": "f50f056873280945a167df40b546e525007e0870361ebc7310b31e5838f4ec4d"
+      "sha256": "f50f056873280945a167df40b546e525007e0870361ebc7310b31e5838f4ec4d",
+      "app_version": "0.14.0"
     },
     {
       "file": "04-remote-shooting-and-monitoring.png",
@@ -42,7 +46,8 @@
       "width": 1024,
       "height": 1536,
       "size_bytes": 1942583,
-      "sha256": "63d31486883e191bf97e216a3c80838f0a4b0a785487f1c7f74a2b5e21e7ab1b"
+      "sha256": "63d31486883e191bf97e216a3c80838f0a4b0a785487f1c7f74a2b5e21e7ab1b",
+      "app_version": "0.14.0"
     },
     {
       "file": "05-ftp-and-storage.png",
@@ -50,7 +55,19 @@
       "width": 1024,
       "height": 1536,
       "size_bytes": 1950581,
-      "sha256": "c4f74527cfe667a3cc75e077f70b6c9dde0b47b234698bf08837cb4dacb52958"
+      "sha256": "c4f74527cfe667a3cc75e077f70b6c9dde0b47b234698bf08837cb4dacb52958",
+      "app_version": "0.14.0"
+    },
+    {
+      "file": "v0.20.1-update.png",
+      "title": "v0.20.1 Beta 交互焕新更新海报",
+      "app_version": "0.20.1",
+      "date": "2026-12-18",
+      "width": 1024,
+      "height": 1536,
+      "size_bytes": 1913232,
+      "sha256": "62bbbb5268c3c861f4a5209fe560d3e342630ddab8da3d65eba8b243c8bb5301",
+      "release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1"
     }
   ]
 }

@@ -4,11 +4,19 @@
 
 [完整安装包与版本发布](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1) · [本版更新与验证](docs/releases/v0.20.1.md) · [交互验收](docs/releases/v0.20.0.md) · [安装包校验记录](docs/releases/README.md)
 
+## v0.20.1 更新海报
+
+[查看或下载原图](docs/posters/v0.20.1-update.png) · [海报索引](docs/posters/README.md) · [完整安装包与发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1)
+
+<img src="docs/posters/v0.20.1-update.png" alt="Z8 Transfer v0.20.1 Beta 交互焕新更新海报" width="540">
+
+海报为生成式功能示意，非 App 实机截图；实机联调状态见[验证记录](docs/releases/v0.20.1.md)。
+
 ## 项目介绍与页面指南
 
 从首页选择遥控、照片导入或 FTP 收片：照片可按日期和格式加载，已有结果可提前使用；遥控独立进入取景；FTP 接收相机拍后上传，并可保存到授权外接目录。
 
-[完整页面与功能说明](docs/FEATURE_GUIDE.md) · [六张介绍海报原图](docs/posters/README.md) · [逐版更新与安装包核验](docs/releases/README.md) · [相机参数适配矩阵](CAMERA_CONTROLS.md)
+[完整页面与功能说明](docs/FEATURE_GUIDE.md) · [更新海报与六张功能介绍](docs/posters/README.md) · [逐版更新与安装包核验](docs/releases/README.md) · [相机参数适配矩阵](CAMERA_CONTROLS.md)
 
 ![Z8 Transfer 项目介绍总览](docs/posters/00-overview.png)
 
