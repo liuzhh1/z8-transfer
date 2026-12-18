@@ -372,9 +372,57 @@
       "sha256": "85461cda16ac5879fb9660da587b84a8017ff076a621ba66e059a932fa4b3736",
       "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
       "notes": "v0.20.1.md",
-      "github_release_status": "prepared",
+      "github_release_status": "published",
       "github_prerelease": true,
-      "source_commit": "d97b8cc9981926eb588184485e7f33467d3df679"
+      "source_commit": "d97b8cc9981926eb588184485e7f33467d3df679",
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.20.1/Z8Transfer-v0.20.1-beta-full.apk",
+      "release_commit": "037ab34f5bd1e957dedc6f679944e16831fe2ddb",
+      "github_pr_number": 11,
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-18",
+      "release_assets": [
+        {
+          "name": "Z8Transfer-v0.20.0-HIG-validation.zip",
+          "size": 1172378,
+          "sha256": "d21b396ed4608c8f5ab343a146311709724f91c510ce1cc3da60b77dcc91627b"
+        },
+        {
+          "name": "Z8Transfer-v0.20.1-ISO-dial-before-after.png",
+          "size": 88515,
+          "sha256": "703534f700eb0773665f004ee673626ea9ea08e4374235880f9e910b678c6cf0"
+        },
+        {
+          "name": "Z8Transfer-v0.20.1-beta-full.apk",
+          "size": 3487549,
+          "sha256": "85461cda16ac5879fb9660da587b84a8017ff076a621ba66e059a932fa4b3736"
+        },
+        {
+          "name": "Z8Transfer-v0.20.1-integration-checks.zip",
+          "size": 50170,
+          "sha256": "bb8d645edbc13dc6789456ca767cc7458ba725adcc4723a3a7396484be95535c"
+        },
+        {
+          "name": "Z8Transfer-v0.20.1-source-changes.zip",
+          "size": 296503,
+          "sha256": "09c3773ad75a596fae63d90a58f40f397cc924771d2b6ed3004e57d1a7fa18b3"
+        },
+        {
+          "name": "Z8Transfer-v0.20.1-source-full.zip",
+          "size": 11496121,
+          "sha256": "26a4e2690b92f2446d954e379969f6c2544a3b2d73473d2b78d31dd9d6aebc8c"
+        },
+        {
+          "name": "Z8Transfer-v0.20.1-validation.md",
+          "size": 3027,
+          "sha256": "b70af3471be19bc7e7de70e84fa09128768aef05141684816a7af774a96522d9"
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "size": 726,
+          "sha256": "a2ca83023442e371a27177add349b4fecba461415925db43f6a509067a7247d1"
+        }
+      ]
     }
   ]
 }

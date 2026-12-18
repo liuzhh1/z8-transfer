@@ -2,6 +2,8 @@
 
 ## v0.20.1 · 2026-12-18 GitHub 集成验证
 
+发布已完成：PR #11 合入 main，v0.20.1 为公开 Beta 预发布。8 个 GitHub 附件均核对大小及 SHA-256，原始完整 APK 未改变；发布标签为 `037ab34f5bd1e957dedc6f679944e16831fe2ddb`。
+
 源码来自 dot 的 v0.20.0 完整包及 v0.20.1 修改。离线执行 `:app:testDebugUnitTest :app:lintBeta` 成功：45 个套件、363 项测试，0 失败、0 错误、0 跳过；Lint 0 错误、5 条警告。发布原始完整 Beta APK，版本 0.20.1 / 34；APK v2 签名、16 KB 对齐、原 Beta 证书及 SHA-256 均已核验。
 
 [累计更新、完整包校验及来源](docs/releases/v0.20.1.md) · [v0.20.0 原始交互验收](docs/releases/v0.20.0.md)。本轮没有真实手机与 Z8 联调，模拟界面测试不代表实机动画流畅性已验收。

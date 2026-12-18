@@ -6,7 +6,7 @@
 
 ## GitHub 发布状态
 
-v0.20.1 源码与完整独立 Beta APK 正在同步发布，APK 版本为 0.20.1 / 34。来源为 dot 的 v0.20.0 完整源码及 v0.20.1 修改；集成回归 363 项通过。发布完成后在此记录远端校验结果。
+v0.20.1 已于 2026-12-18 发布为 [Beta 预发布](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1)，源码通过 [PR #11](https://github.com/liuzhh1/z8-transfer/pull/11) 合入 main。包含 [完整独立 APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.20.1/Z8Transfer-v0.20.1-beta-full.apk)、完整源码、原始修改包、交互验收、界面对比及集成测试报告。版本 0.20.1 / 34；363 项测试通过。已核验 GitHub 全部附件的大小及 SHA-256 与本地上传文件一致，APK 保持 dot 原包字节。发布标签指向 `037ab34f5bd1e957dedc6f679944e16831fe2ddb`。
 
 v0.19.1 已有 GitHub 发布页但无 APK 附件；v0.20.0 的累计工作随 v0.20.1 同步。[开发交互验收](v0.20.0.md)。
 
