@@ -421,6 +421,11 @@
           "name": "SHA256SUMS.txt",
           "size": 726,
           "sha256": "a2ca83023442e371a27177add349b4fecba461415925db43f6a509067a7247d1"
+        },
+        {
+          "name": "Z8Transfer-v0.20.1-update-poster.png",
+          "size": 1913232,
+          "sha256": "62bbbb5268c3c861f4a5209fe560d3e342630ddab8da3d65eba8b243c8bb5301"
         }
       ]
     }
