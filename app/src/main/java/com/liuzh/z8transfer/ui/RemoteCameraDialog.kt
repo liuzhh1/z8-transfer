@@ -30,6 +30,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,6 +93,7 @@ private fun RemoteCameraSurface(state: RemoteUiState, capabilities: RemoteCapabi
     var edgeThreshold by rememberSaveable { mutableIntStateOf(38) }
     var monitorSettings by rememberSaveable { mutableStateOf(false) }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = monitorSettings) { monitorSettings = false }
     BackHandler(enabled = fullscreen) { fullscreen = false }
     BackHandler(enabled = showParameters) { if (selected != null) selected = null else showParameters = false }
     val owner = LocalLifecycleOwner.current
@@ -111,6 +115,7 @@ private fun RemoteCameraSurface(state: RemoteUiState, capabilities: RemoteCapabi
     }
     fun openParameters(setting: ShootingSetting? = null) {
         if (showParameters && selected == setting && setting != null) { selected = null; showParameters = false; return }
+        monitorSettings = false
         selected = setting; showParameters = true
         if (!state.status.parametersLoaded || state.status.parameterGroup != ShootingGroup.COMMON)
             onAction(RemoteAction.ReadParameters)
@@ -122,7 +127,7 @@ private fun RemoteCameraSurface(state: RemoteUiState, capabilities: RemoteCapabi
         state.status.parameterGroup != ShootingGroup.VIDEO
     val fresh = liveFrameIsFresh(state.status.live,state.frame != null,state.receivedAt,now)
     val fontScale = LocalDensity.current.fontScale
-    val touchEnabled = fresh && !state.busy && !showParameters && capabilities.focusPoint && state.liveViewInfo != null
+    val touchEnabled = fresh && !state.busy && !showParameters && !monitorSettings && capabilities.focusPoint && state.liveViewInfo != null
     BoxWithConstraints(Modifier.fillMaxSize().background(camera.background).imePadding().safeDrawingPadding().testTag("remote-camera")) {
         val landscape = maxWidth > maxHeight && maxWidth >= 600.dp
         val sideWidth = (212.dp * fontScale.coerceIn(1f, 1.3f)).coerceAtMost(maxWidth * .4f)
@@ -147,7 +152,7 @@ private fun RemoteCameraSurface(state: RemoteUiState, capabilities: RemoteCapabi
                         }
                         if (state.frame == null) Text(if (capabilities.liveView) "等待相机实时画面…" else "当前连接不提供实时取景",
                             color = camera.muted, fontSize = 12.sp)
-                        TextButton(onClick = { fullscreen = !fullscreen; showParameters = false },
+                        TextButton(onClick = { fullscreen = !fullscreen; showParameters = false; monitorSettings = false },
                             modifier = Modifier.align(Alignment.TopEnd).testTag("monitor-fullscreen")) {
                             Surface(shape = CircleShape, color = Color.Black.copy(alpha = .82f)) {
                                 Text(if (fullscreen) "恢复控件" else "全屏监看", color = Color.White, fontSize = 12.sp,
@@ -159,6 +164,11 @@ private fun RemoteCameraSurface(state: RemoteUiState, capabilities: RemoteCapabi
                             modifier = Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = .7f)).padding(8.dp))
                         if (state.closing) Text("正在结束相机控制…", color = Color.White,
                             modifier = Modifier.background(Color.Black.copy(alpha = .8f)).padding(16.dp))
+                        if (monitorSettings && !fullscreen) MonitorOptions(
+                            rgb, { rgb = it }, zebraThreshold, { zebraThreshold = it }, edgeThreshold, { edgeThreshold = it },
+                            Modifier.align(Alignment.BottomCenter).widthIn(max = 460.dp).fillMaxWidth()
+                                .heightIn(max = maxHeight * .50f)
+                        ) { monitorSettings = false }
                         if (showParameters && !fullscreen) ShootingParametersPanel(state, onAction, selected, { selected = it },
                             Modifier.align(Alignment.BottomCenter)
                                 .widthIn(max = if (editorStyle == ParameterEditorStyle.DIAL && selected != null) 600.dp else 440.dp).fillMaxWidth()
@@ -193,8 +203,10 @@ private fun RemoteCameraSurface(state: RemoteUiState, capabilities: RemoteCapabi
                             MonitorChip("斑马纹", zebra, "monitor-toggle-zebra") { zebra = !zebra }
                             MonitorChip("峰值", peaking, "monitor-toggle-peaking") { peaking = !peaking }
                             MonitorChip("网格", grid, "monitor-toggle-grid") { grid = !grid }
-                            TextButton(onClick = { monitorSettings = true }, contentPadding = PaddingValues(horizontal = 7.dp),
-                                modifier = Modifier.testTag("monitor-settings")) { Text("设置", color = camera.muted, fontSize = 11.sp) }
+                            TextButton(onClick = { monitorSettings = !monitorSettings }, contentPadding = PaddingValues(horizontal = 7.dp),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("monitor-settings")) {
+                                Text(if (monitorSettings) "收起监看设置" else "监看设置", color = camera.accent, fontSize = 12.sp)
+                            }
                         }
                     }
                     if (!fullscreen) CameraExposureStrip(quick, !state.closing && capabilities.parameters &&
@@ -225,25 +237,46 @@ private fun RemoteCameraSurface(state: RemoteUiState, capabilities: RemoteCapabi
             if (!fullscreen || state.status.focusRequest != null || state.status.error != null) Text(state.status.error ?: state.status.message.ifBlank { "照片保存在相机存储卡 · 监看基于预览画面" },
                 color = if (state.status.error != null) camera.error else camera.muted, fontSize = 10.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
-                    .semantics { contentDescription = "相机状态" })
+                    .semantics { if (state.status.error != null) liveRegion = LiveRegionMode.Polite })
         }
     }
-    if (monitorSettings) AlertDialog(onDismissRequest = { monitorSettings = false }, containerColor = camera.panel,
-        titleContentColor = Color.White, textContentColor = Color.White, title = { Text("监看设置") }, text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("RGB 彩色直方图", modifier = Modifier.weight(1f))
-                    Switch(rgb, { rgb = it }, modifier = Modifier.testTag("histogram-rgb"))
-                }
-                Text("斑马纹亮度阈值  $zebraThreshold / 255", fontSize = 13.sp)
-                Slider(zebraThreshold.toFloat(), { zebraThreshold = it.roundToInt() }, valueRange = 180f..255f, steps = 74,
-                    modifier = Modifier.testTag("zebra-threshold"))
-                Text("峰值对焦边缘阈值  $edgeThreshold", fontSize = 13.sp)
-                Slider(edgeThreshold.toFloat(), { edgeThreshold = it.roundToInt() }, valueRange = 16f..80f, steps = 63)
-                Text("边缘阈值越低，标记越多。直方图与斑马纹基于 8 位预览亮度，不能代表 RAW 曝光；阈值不是 IRE。",
-                    color = camera.muted, fontSize = 11.sp)
+
+}
+
+// These controls adjust the phone preview, not camera parameters. Keep the
+// live frame mounted so histogram, zebra and peaking reflect edits immediately.
+@Composable
+private fun MonitorOptions(rgb: Boolean, setRgb: (Boolean) -> Unit, zebra: Int, setZebra: (Int) -> Unit,
+    edge: Int, setEdge: (Int) -> Unit, modifier: Modifier, onDone: () -> Unit) {
+    val camera = LocalStudioPalette.current.camera
+    Surface(modifier.testTag("monitor-options"), color = camera.panel, contentColor = camera.onPanel,
+        shape = MaterialTheme.shapes.large, border = BorderStroke(1.dp, camera.border)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("监看设置", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp)) { Text("完成", color = camera.accent) }
             }
-        }, confirmButton = { TextButton(onClick = { monitorSettings = false }) { Text("完成", color = camera.accent) } })
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Text("只影响手机取景，不改变相机设置。", style = MaterialTheme.typography.bodySmall, color = camera.muted)
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("histogram-rgb")
+                    .toggleable(value = rgb, role = Role.Switch, onValueChange = setRgb),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("RGB 彩色直方图", modifier = Modifier.weight(1f))
+                    Switch(rgb, onCheckedChange = null)
+                }
+                Text("斑马纹亮度阈值  $zebra / 255", style = MaterialTheme.typography.bodySmall)
+                Slider(zebra.toFloat(), { setZebra(it.roundToInt()) }, valueRange = 180f..255f, steps = 74,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("zebra-threshold")
+                        .semantics { contentDescription = "斑马纹亮度阈值" })
+                Text("峰值对焦边缘阈值  $edge", style = MaterialTheme.typography.bodySmall)
+                Slider(edge.toFloat(), { setEdge(it.roundToInt()) }, valueRange = 16f..80f, steps = 63,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("peaking-threshold")
+                        .semantics { contentDescription = "峰值对焦边缘阈值" })
+                Text("边缘阈值越低，标记越多。监看依据预览画面，不代表 RAW 曝光。",
+                    style = MaterialTheme.typography.bodySmall, color = camera.muted)
+            }
+        }
+    }
 }
 
 @Composable
@@ -319,7 +352,7 @@ private fun CameraExposureStrip(parameters: List<ShootingParameter>, enabled: Bo
 private fun ParameterMenuButton(enabled: Boolean, onClick: () -> Unit) {
     val camera = LocalStudioPalette.current.camera
     OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, camera.border),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp), modifier = Modifier.testTag("remote-parameters")) {
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp), modifier = Modifier.heightIn(min = 48.dp).testTag("remote-parameters")) {
         Text("i  拍摄参数", color = if (enabled) Color.White else camera.muted, fontSize = 12.sp)
     }
 }

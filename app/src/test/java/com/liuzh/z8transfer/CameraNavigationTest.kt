@@ -432,6 +432,16 @@ class CameraNavigationTest {
         assertEquals(2,source.scans.get()); assertEquals(2,controller.state.value.photos.size)
         assertEquals(setOf(old.key),controller.state.value.selected)
     }
+    @Test fun enteringGalleryBeforeExplicitLoadDoesNotScan() = runBlocking {
+        connect(); await { it.connected }
+        controller.selectPage(CameraPage.PHOTOS, allowPhotoLoad = false)
+        await { it.page == CameraPage.PHOTOS && !it.switchingPage }
+        assertEquals(0, source.scans.get())
+        controller.loadPhotos(PhotoLoadOptions())
+        await { it.photosCurrent }
+        assertEquals(1, source.scans.get())
+    }
+
     @Test fun reenteringDownloadsRefreshesOnceButRepeatedTapOnCurrentPageDoesNot() = runBlocking {
         connect(); await { it.connected }; controller.selectPage(CameraPage.PHOTOS); await { it.photosCurrent }
         controller.selectPage(CameraPage.PHOTOS)

@@ -286,7 +286,7 @@ class FtpActivity : ComponentActivity() {
             FtpPhase.STARTING, FtpPhase.STOPPING -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text(if (status.phase == FtpPhase.STARTING) "正在启动…" else "正在停止并清理未完成文件…")
-                if (status.phase == FtpPhase.STARTING) TextButton(onClick = { FtpReceiverService.stop(this@FtpActivity) }) { Text("取消启动") }
+                if (status.phase == FtpPhase.STARTING) TextButton(onClick = { FtpReceiverService.stop(this@FtpActivity) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("取消启动") }
             }
             FtpPhase.IDLE -> Button(onClick = ::startReceiver, enabled = host.isNotBlank() && portValid && !loadingHosts && !camera.connected && !camera.busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("启动 FTP 收片") }
@@ -295,6 +295,11 @@ class FtpActivity : ComponentActivity() {
             status.receiving != null -> "正在接收 ${status.receiving} · ${Formatter.formatFileSize(this@FtpActivity, status.receivedBytes)}"
             status.phase == FtpPhase.LISTENING && status.camera != null -> "最近连接 ${status.camera} · 已保存 ${status.count} 个文件"
             status.phase == FtpPhase.LISTENING -> "等待相机连接"
+            status.phase == FtpPhase.IDLE && loadingHosts -> "正在读取手机局域网地址…"
+            status.phase == FtpPhase.IDLE && !portValid -> "先填写有效端口（1024–65535），再启动收片"
+            status.phase == FtpPhase.IDLE && host.isBlank() -> "先连接 Wi-Fi 或打开热点，再刷新并选择局域网地址"
+            status.phase == FtpPhase.IDLE && camera.connected -> "先断开相机遥控连接，再启动 FTP 收片"
+            status.phase == FtpPhase.IDLE && camera.busy -> "等待当前相机操作完成，再启动收片"
             status.count > 0 -> "本次已保存 ${status.count} 个文件"
             else -> "手机未启动 FTP 收片"
         }

@@ -1,10 +1,14 @@
 # 版本更新与安装包记录
 
-本页集中保存各版本更新、源码、验证记录及安装包 SHA-256。主分支为 **v0.17.6**，见[完整功能说明](v0.17.6.md)。公开安装包以 GitHub Releases 的附件为准。
+本页集中保存各版本更新、源码、验证记录及安装包 SHA-256。当前同步版本为 **v0.20.1 Beta**，见[更新与集成验证](v0.20.1.md)。公开安装包以 GitHub Releases 的附件为准。
 
 [项目首页](../../README.md) · [完整版本历史](../../CHANGELOG.md) · [页面与功能说明](../FEATURE_GUIDE.md) · [全部海报](../posters/README.md)
 
 ## GitHub 发布状态
+
+v0.20.1 源码与完整独立 Beta APK 正在同步发布，APK 版本为 0.20.1 / 34。来源为 dot 的 v0.20.0 完整源码及 v0.20.1 修改；集成回归 363 项通过。发布完成后在此记录远端校验结果。
+
+v0.19.1 已有 GitHub 发布页但无 APK 附件；v0.20.0 的累计工作随 v0.20.1 同步。[开发交互验收](v0.20.0.md)。
 
 v0.17.5 已发布为 [预发布](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.5)，包含 [完整独立 Beta APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.5/Z8Transfer-v0.17.5-beta-full.apk)、原始源码修改包、更新说明和验证记录。GitHub 附件大小及 SHA-256 与上传原包一致，源码已通过 PR #10 合入 main。见 [更新与集成验证](v0.17.5.md)。
 
@@ -30,6 +34,9 @@ v0.16.1 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/re
 | 版本 | 主要更新 | 详细记录 | 对应源码 |
 | --- | --- | --- | --- |
 | v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
+| v0.20.1 Beta | 拨盘中央背景透明，累计交互工作流更新 | [更新与验证](v0.20.1.md) | [主线](https://github.com/liuzhh1/z8-transfer/tree/main) |
+| v0.20.0 Beta | 导航、加载、选片、删除与局部反馈 | [交互验收](v0.20.0.md) | 随 v0.20.1 同步 |
+| v0.19.1 Beta | 三款主题与设置预览 | [设计与验证](v0.19.1.md) | [f41a3a8](https://github.com/liuzhh1/z8-transfer/commit/f41a3a8cd226fd1a6ffc2ce5b4c01f263230e22e) |
 | v0.17.6 | 调参设置入口调整、连续监看与参数可用性核查 | [完整功能](v0.17.6.md) | [主线](https://github.com/liuzhh1/z8-transfer/tree/main) |
 | v0.17.5 | 单击调参、自动应用队列、连接复用 | [更新与验证](v0.17.5.md) | [主线](https://github.com/liuzhh1/z8-transfer/tree/main) |
 | v0.17.4 | 底部长按调参、固定布局与展开收起动画 | [更新与验证](v0.17.4.md) | [开发分支](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.17.3-half-circle-dial) |

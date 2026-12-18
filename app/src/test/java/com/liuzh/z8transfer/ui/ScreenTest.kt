@@ -45,17 +45,19 @@ class ScreenTest {
         snapshot("v02-disconnected")
     }
 
-    @Test fun featureEntryConnectsTheSavedWifiProfileDirectly() {
+    @Test fun photoTabOnlyNavigatesAndExplicitConnectUsesSavedProfile() {
         val profile = WifiProfile("Nikon_Z8_TEST", "camera-test-123")
         var requested: WifiProfile? = null
-        var destination: CameraPage? = null
-        compose.setContent { Z8Theme { TransferContent(AppState(storageReady = true, savedWifiProfile = profile, wifiProfileReady = true),
-            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onPageChange = { destination = it }, onProfileConnect = { requested = it }) } }
-        compose.onNodeWithTag("open-photos").assertIsEnabled().performClick()
-        assertEquals(CameraPage.PHOTOS, destination)
+        var state by mutableStateOf(AppState(storageReady = true, savedWifiProfile = profile, wifiProfileReady = true))
+        compose.setContent { Z8Theme { TransferContent(state,
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onPageChange = { state = state.copy(page = it) },
+            onProfileConnect = { requested = it }) } }
+        compose.onNodeWithTag("open-photos").assertIsEnabled().performClick().assertIsSelected()
+        assertEquals(CameraPage.PHOTOS, state.page)
+        assertNull(requested)
+        compose.onNodeWithTag("photo-connect-camera").performClick()
         assertEquals(profile, requested)
         compose.onNodeWithText("连接 Z8 Wi-Fi").assertDoesNotExist()
-        snapshot("v013-saved-profile-home")
     }
 
     @Test fun firstRemoteEntryOffersInlineConfigurationBeforeSavingCredentials() {
@@ -109,6 +111,8 @@ class ScreenTest {
             onReconnect = { retries++; state = state.copy(connecting = true) }) } }
         compose.onNodeWithTag("open-remote").performClick()
         compose.onNodeWithTag("remote-connection").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, profileConnections) }
+        compose.onNodeWithTag("remote-retry-connection").assertIsEnabled().performClick()
         compose.onNodeWithTag("remote-retry-connection").assertIsNotEnabled()
         compose.onNodeWithTag("remote-configure-connection").assertIsNotEnabled()
         compose.onNodeWithText("连接 Z8 Wi-Fi").assertDoesNotExist()
@@ -139,10 +143,14 @@ class ScreenTest {
         compose.onNodeWithText("连接 Z8 Wi-Fi").assertIsDisplayed()
     }
 
-    @Test fun photoEntryWithoutSavedProfileStillOpensConnectionSetup() {
-        compose.setContent { Z8Theme { TransferContent(AppState(storageReady = true, wifiProfileReady = true),
-            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onProfileConnect = {}) } }
+    @Test fun photoEntryWithoutSavedProfileOffersConnectionSetupExplicitly() {
+        var state by mutableStateOf(AppState(storageReady = true, wifiProfileReady = true))
+        compose.setContent { Z8Theme { TransferContent(state,
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onPageChange = { state = state.copy(page = it) },
+            onProfileConnect = {}) } }
         compose.onNodeWithTag("open-photos").performClick()
+        compose.onNodeWithText("保存并连接").assertDoesNotExist()
+        compose.onNodeWithTag("photo-connect-camera").performClick()
         compose.onNodeWithText("保存并连接").assertIsDisplayed().assertIsNotEnabled()
     }
 
@@ -233,13 +241,16 @@ class ScreenTest {
 
     @Test fun photoEntryAsksForLoadConditionsBeforeStartingAScan() {
         var requested: PhotoLoadOptions? = null
-        compose.setContent { Z8Theme { TransferContent(connected().copy(page = CameraPage.HOME),
-            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onLoadPhotos = { requested = it }) } }
-        compose.onNodeWithTag("open-photos").performClick()
+        var state by mutableStateOf(connected(emptyList()).copy(page = CameraPage.HOME, photosCurrent = false))
+        compose.setContent { Z8Theme { TransferContent(state,
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onPageChange = { state = state.copy(page = it) }, onLoadPhotos = { requested = it }) } }
+        compose.onNodeWithTag("open-photos").performClick().assertIsSelected()
         assertNull(requested)
-        compose.onNodeWithText("选择加载范围").assertIsDisplayed()
+        compose.onNodeWithTag("apply-photo-load").assertDoesNotExist()
+        snapshot("v020-photo-first-entry")
+        compose.onNodeWithTag("photo-first-load").performClick()
         compose.onNodeWithText("JPEG").performScrollTo().performClick()
-        snapshot("v014-load-options")
+        snapshot("v020-photo-load-options")
         compose.onNodeWithTag("apply-photo-load").assertIsEnabled().performClick()
         assertEquals(PhotoLoadPeriod.TODAY, requested?.period)
         assertEquals(PhotoLoadKind.JPEG, requested?.kind)
@@ -247,12 +258,15 @@ class ScreenTest {
 
     @Test fun cancellingLoadConditionsDoesNotStartLoading() {
         var requests = 0
-        compose.setContent { Z8Theme { TransferContent(connected().copy(page = CameraPage.HOME),
-            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onLoadPhotos = { requests++ }) } }
+        var state by mutableStateOf(connected(emptyList()).copy(page = CameraPage.HOME, photosCurrent = false))
+        compose.setContent { Z8Theme { TransferContent(state,
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onPageChange = { state = state.copy(page = it) }, onLoadPhotos = { requests++ }) } }
         compose.onNodeWithTag("open-photos").performClick()
+        compose.onNodeWithTag("photo-first-load").performClick()
         compose.onNodeWithText("取消").performClick()
         assertEquals(0, requests)
-        compose.onNodeWithText("选择加载范围").assertDoesNotExist()
+        compose.onNodeWithTag("apply-photo-load").assertDoesNotExist()
+        compose.onNodeWithTag("open-photos").assertIsSelected()
     }
 
     @Test fun stoppingEnumerationMakesPublishedFilesSelectableAndDownloadable() {
@@ -278,7 +292,7 @@ class ScreenTest {
         compose.onNodeWithTag("full-media-viewer").assertDoesNotExist()
     }
 
-    @Test fun upwardSwipeHidesToolsAndExpandsGridAndCanRestore() {
+    @Test fun upwardSwipeHidesToolsButKeepsTabsAndSystemBars() {
         var immersive = false
         compose.setContent { Z8Theme { TransferContent(connected(), {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onImmersiveChange = { immersive = it }) } }
         val before = compose.onNodeWithTag("file-grid").fetchSemanticsNode().boundsInRoot.height
@@ -286,8 +300,9 @@ class ScreenTest {
         compose.onNodeWithTag("browser-tools").assertDoesNotExist()
         val after = compose.onNodeWithTag("file-grid").fetchSemanticsNode().boundsInRoot.height
         assertTrue(after > before + 100)
-        compose.runOnIdle { assertTrue(immersive) }
-        snapshot("v02-fullscreen-grid")
+        compose.onNodeWithTag("main-navigation").assertIsDisplayed()
+        compose.runOnIdle { assertFalse(immersive) }
+        snapshot("v020-gallery-scroll-tabs-stay")
         compose.onNodeWithText("展开工具栏").performClick()
         compose.onNodeWithTag("browser-tools").assertExists()
         compose.runOnIdle { assertFalse(immersive) }
@@ -1026,6 +1041,72 @@ class ScreenTest {
         compose.onNodeWithTag("quick-ISO").assertIsDisplayed()
         compose.onNodeWithTag("remote-shutter").assertIsDisplayed()
         snapshot("v0191-remote-exposure")
+    }
+
+    @Test fun gallerySelectionUsesWholeTileAndBackExitsModeBeforeHome() {
+        val raw = photo(1, "ONE.NEF")
+        val jpeg = photo(2, "TWO.JPG", PhotoKind.JPEG)
+        var state by mutableStateOf(connected(listOf(raw, jpeg)))
+        compose.setContent { Z8Theme { TransferContent(state, {}, {}, {},
+            { file -> state = state.copy(selected = if (file.key in state.selected) state.selected - file.key else state.selected + file.key) },
+            {}, { state = state.copy(selected = emptySet()) }, {}, {}, {}, { null },
+            onPageChange = { state = state.copy(page = it) }) } }
+        compose.onNodeWithTag("gallery-selection-mode").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("photo-tile-${raw.key}").performClick()
+        compose.onNodeWithTag("selection-dock").assertIsDisplayed()
+        compose.onNodeWithTag("full-media-viewer").assertDoesNotExist()
+        assertEquals(setOf(raw.key), state.selected)
+        compose.onNodeWithTag("gallery-filter-JPEG").performClick()
+        compose.onNodeWithTag("gallery-hidden-selection").assertIsDisplayed()
+        snapshot("v020-selection-visible")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("selection-dock").assertDoesNotExist()
+        compose.onNodeWithTag("open-photos").assertIsSelected()
+        assertTrue(state.selected.isEmpty())
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("open-home").assertIsSelected()
+    }
+
+    @Test fun galleryTabKeepsFilterSelectionAndScrollPosition() {
+        val files = (1..50).map { photo(it, "N${it}.NEF") } + photo(51, "OTHER.JPG", PhotoKind.JPEG)
+        val selected = files[0].key
+        var state by mutableStateOf(connected(files).copy(selected = setOf(selected), photoLoadConfigured = true))
+        compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, { null },
+            onPageChange = { state = state.copy(page = it) }, onLoadPhotos = { fail("returning to the gallery must not reopen the load dialog") }) } }
+        compose.onNodeWithTag("gallery-filter-RAW").performClick()
+        val gallery = compose.onNodeWithTag("file-grid")
+        gallery.performScrollToIndex(16)
+        val scrollKey = androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+        fun position() = gallery.fetchSemanticsNode().config[scrollKey].value()
+        val before = position()
+        assertTrue(before > 0)
+        compose.onNodeWithTag("open-home").performClick().assertIsSelected()
+        compose.onNodeWithTag("open-photos").performClick().assertIsSelected()
+        compose.waitForIdle()
+        assertEquals(before, position(), 0.1f)
+        assertEquals(setOf(selected), state.selected)
+        compose.onNodeWithTag("gallery-filter-RAW").assertIsSelected()
+        compose.onNodeWithTag("apply-photo-load").assertDoesNotExist()
+    }
+
+    @Test fun transferFeedbackIsInlineAndNavigationCannotInterruptCurrentFile() {
+        var state by mutableStateOf(connected().copy(progress = TransferProgress(running = true, totalFiles = 3,
+            finishedFiles = 1, currentName = "WORKING.NEF", currentBytes = 512, currentSize = 1024)))
+        var retries = 0
+        compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, { if (it) retries++ }, {}, {}, { null },
+            onPageChange = { state = state.copy(page = it) }) } }
+        compose.onNodeWithTag("transfer-file-count-progress").assertIsDisplayed()
+        compose.onNodeWithTag("transfer-current-bytes").assertIsDisplayed()
+        compose.onNodeWithTag("open-home").performClick()
+        compose.onNodeWithTag("navigation-block-reason").assertIsDisplayed()
+        compose.onNodeWithTag("open-photos").assertIsSelected()
+        snapshot("v020-transfer-progress")
+        compose.runOnIdle { state = state.copy(progress = TransferProgress(totalFiles = 3, finishedFiles = 3,
+            totals = OutcomeTotals(saved = 2, failed = 1))) }
+        compose.onNodeWithTag("gallery-transfer-result").assertIsDisplayed()
+        compose.onNodeWithTag("gallery-transfer-retry").performClick()
+        assertEquals(1, retries)
+        snapshot("v020-transfer-result")
     }
 
     private fun snapshot(name: String) {
