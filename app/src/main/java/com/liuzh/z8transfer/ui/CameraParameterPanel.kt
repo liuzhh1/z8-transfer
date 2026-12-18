@@ -16,6 +16,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -71,35 +73,35 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
     Surface(modifier.fillMaxWidth().testTag("shooting-parameters-panel"),
         color = if (editingScale) Color.Transparent else camera.panel, contentColor = camera.onPanel) {
         Column(Modifier.fillMaxSize().padding(horizontal = if (editingScale) 0.dp else 10.dp)) {
-            if (!editingScale) Row(Modifier.fillMaxWidth().background(camera.panel).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(selected?.title ?: "i  拍摄参数", fontSize = 15.sp, fontWeight = FontWeight.Medium,
+            if (!editingScale) Row(Modifier.fillMaxWidth().background(camera.panel).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(selected?.title ?: "相机参数", fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f).clickable(enabled = selected != null, onClick = onToggleExpanded)
-                        .testTag("parameter-panel-title"))
+                        .semantics { heading() }.testTag("parameter-panel-title"))
                 TextButton(onClick = { keyboard?.hide(); if (selected != null) onSelect(null) else onClose() },
-                    contentPadding = PaddingValues(6.dp)) { Text(if (selected != null) "返回参数" else "返回取景", color = camera.accent, fontSize = 11.sp) }
+                    modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(6.dp)) { Text(if (selected != null) "返回参数" else "返回取景", color = camera.accent, fontSize = 11.sp) }
             }
             if (selected == null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onToggleExpanded, modifier = Modifier.testTag("parameter-expand"),
+                TextButton(onClick = onToggleExpanded, modifier = Modifier.heightIn(min = 48.dp).testTag("parameter-expand"),
                     contentPadding = PaddingValues(6.dp)) { Text(if (expanded) "还原布局" else "展开设置", color = camera.accent, fontSize = 11.sp) }
-                TextButton(onClick = { coverage = true }, enabled = state.status.parameterCoverage != null,
+                TextButton(onClick = { coverage = true }, enabled = state.status.parameterCoverage != null, modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(6.dp)) { Text("能力", color = camera.muted, fontSize = 10.sp) }
                 TextButton(onClick = {
                     keyboard?.hide()
                     onAction(if (group == ShootingGroup.COMMON) RemoteAction.ReadParameters else RemoteAction.ReadParameterGroup(group))
-                }, enabled = !state.busy, contentPadding = PaddingValues(6.dp)) { Text("刷新", color = camera.muted, fontSize = 11.sp) }
+                }, enabled = !state.busy, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(6.dp)) { Text("刷新", color = camera.muted, fontSize = 11.sp) }
             }
-            if (selected == null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            if (selected == null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 ShootingGroup.entries.forEach { next ->
-                    Box(Modifier.background(if (next == group) camera.accent else camera.elevated, RoundedCornerShape(5.dp))
-                        .clickable(enabled = !state.busy) { onSelect(null); onAction(RemoteAction.ReadParameterGroup(next)) }
-                        .testTag("parameter-group-${next.name}").padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).background(if (next == group) camera.accent else camera.elevated, RoundedCornerShape(5.dp))
+                        .selectable(selected = next == group, enabled = !state.busy, role = Role.Tab) { onSelect(null); onAction(RemoteAction.ReadParameterGroup(next)) }
+                        .testTag("parameter-group-${next.name}").padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                         Text(next.title, color = if (next == group) camera.onAccent else camera.onPanel, fontSize = 11.sp)
                     }
                 }
             }
             if (!editingScale) {
-                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = camera.accent, trackColor = camera.panel)
+                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = "正在与相机同步参数" }, color = camera.accent, trackColor = camera.panel)
                 else Spacer(Modifier.height(2.dp))
             }
             AnimatedContent(targetState = selected, modifier = Modifier.weight(1f).fillMaxWidth(), label = "parameter-navigation",
@@ -147,12 +149,13 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
         titleContentColor = camera.onPanel, textContentColor = camera.onPanel,
         title = { Text("调参控件设置") }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("parameter-control-settings")) {
-                Text("调节方式", fontSize = 13.sp)
+                Text("只改变手机端调参控件，不改变当前相机档位。", style = MaterialTheme.typography.bodySmall, color = camera.muted)
+                Text("调节方式", fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     ParameterEditorStyle.entries.forEachIndexed { index, style ->
                         SegmentedButton(selected = editorStyle == style, onClick = { onEditorStyle(style) },
                             shape = SegmentedButtonDefaults.itemShape(index, 2),
-                            modifier = Modifier.testTag("parameter-style-${style.name}")) {
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("parameter-style-${style.name}")) {
                             Text(if (style == ParameterEditorStyle.RULER) "标尺" else "拨盘")
                         }
                     }
@@ -160,7 +163,7 @@ internal fun ShootingParametersPanel(state: RemoteUiState, onAction: (RemoteActi
                 Spacer(Modifier.height(20.dp))
                 Text("控件透明度 ${((1f - backgroundOpacity) * 100).roundToInt()}%", fontSize = 13.sp)
                 Slider(1f - backgroundOpacity, { onOpacity(1f - it) }, valueRange = 0f.. .85f,
-                    modifier = Modifier.testTag("parameter-opacity"))
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("parameter-opacity").semantics { contentDescription = "控件透明度" })
             }
         }, confirmButton = { TextButton(onClick = { appearance = false }, modifier = Modifier.testTag("parameter-settings-done")) {
             Text("完成", color = camera.accent)
@@ -192,7 +195,7 @@ private fun ParameterHelp(group: ShootingGroup) {
 private fun ParameterCell(parameter: ShootingParameter, busy: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val camera = LocalStudioPalette.current.camera
     val enabled = parameter.editable && !busy
-    Column(modifier.background(camera.elevated, RoundedCornerShape(5.dp))
+    Column(modifier.heightIn(min = 48.dp).background(camera.elevated, RoundedCornerShape(5.dp))
         .clickable(enabled = enabled, onClick = onClick).testTag("parameter-${parameter.setting.name}")
         .padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(parameter.setting.title, color = camera.muted, fontSize = 10.sp)
@@ -208,7 +211,7 @@ private fun ParameterChoice(label: String, selected: Boolean, enabled: Boolean, 
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
         .background(if (selected) camera.accent.copy(alpha = .13f) else camera.elevated, RoundedCornerShape(6.dp))
         .border(if (selected) 1.dp else 0.dp, if (selected) camera.accent else Color.Transparent, RoundedCornerShape(6.dp))
-        .clickable(enabled = enabled, onClick = onClick).testTag(tag).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        .heightIn(min = 48.dp).selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick).testTag(tag).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = if (selected) camera.accent else camera.onPanel, fontSize = 14.sp, modifier = Modifier.weight(1f))
         if (selected) Text("✓", color = camera.accent)
     }
@@ -247,7 +250,7 @@ private fun RulerParameterEditor(parameter: ShootingParameter, state: RemoteUiSt
                 Box(Modifier.fillMaxWidth()) {
                     ArcParameterDial(parameter, scale, draft, !state.closing,
                         ::change, { scrolling = it }, controlOpacity, showReadout = false)
-                    Column(Modifier.align(Alignment.TopCenter).padding(top = 72.dp).background(camera.panel, RoundedCornerShape(6.dp)).padding(horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.align(Alignment.TopCenter).padding(top = 72.dp).padding(horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(parameter.label(draft), color = camera.accent, fontSize = 25.sp,
                             modifier = Modifier.testTag("parameter-draft-value"))
                         Text(parameter.setting.title, color = camera.muted, fontSize = 10.sp)

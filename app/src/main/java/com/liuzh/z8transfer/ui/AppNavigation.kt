@@ -21,7 +21,7 @@ import com.liuzh.z8transfer.core.CameraPage
 internal fun studioNavigationHeight(): Dp = (72 + ((LocalDensity.current.fontScale - 1f).coerceIn(0f, 1f) * 32)).dp
 
 @Composable
-internal fun AppNavigation(page: CameraPage, enabled: Boolean, navigate: (CameraPage) -> Unit, ftp: (() -> Unit)?) {
+internal fun AppNavigation(page: CameraPage, navigate: (CameraPage) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val itemColors = NavigationBarItemDefaults.colors(
         selectedIconColor = scheme.onPrimaryContainer, selectedTextColor = scheme.primary,
@@ -33,7 +33,7 @@ internal fun AppNavigation(page: CameraPage, enabled: Boolean, navigate: (Camera
         NavigationBar(Modifier.height(studioNavigationHeight()).testTag("main-navigation"),
             containerColor = scheme.surfaceContainerLow, tonalElevation = 0.dp, windowInsets = WindowInsets(0, 0, 0, 0)) {
             CameraPage.entries.forEach { destination ->
-                NavigationBarItem(selected = page == destination, enabled = enabled,
+                NavigationBarItem(selected = page == destination,
                     onClick = { navigate(destination) },
                     icon = { NavigationSymbol(destination.ordinal) },
                     label = { NavLabel(destination.label, active = page == destination) },
@@ -44,9 +44,6 @@ internal fun AppNavigation(page: CameraPage, enabled: Boolean, navigate: (Camera
                         CameraPage.PHOTOS -> "open-photos"
                     }))
             }
-            if (ftp != null) NavigationBarItem(selected = false, enabled = enabled, onClick = ftp,
-                icon = { NavigationSymbol(3) }, label = { NavLabel("FTP 收片") }, colors = itemColors,
-                modifier = Modifier.testTag("open-ftp"))
         }
     }
 }

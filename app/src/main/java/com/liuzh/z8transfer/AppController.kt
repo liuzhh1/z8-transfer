@@ -141,6 +141,7 @@ class AppController(context: Context) {
     private val remoteActionGate = Any()
     private val parameterWrites = ParameterWriteQueue()
     private var startPageAfterWifi = false
+    private var photoLoadRequested = false
     @Volatile private var foreground = true
     private var queued: List<CameraPhoto> = emptyList()
     private var queuedDeletion: DeletionPlan? = null
@@ -329,7 +330,7 @@ class AppController(context: Context) {
         }
     }
 
-    fun selectPage(page: CameraPage) {
+    fun selectPage(page: CameraPage, allowPhotoLoad: Boolean = true) {
         val current = state.value
         if (current.progress.running || current.deletion.running || current.switchingPage) return
         if (page == current.page && when (page) {
@@ -337,6 +338,7 @@ class AppController(context: Context) {
             CameraPage.REMOTE -> current.remote.open || current.connecting
             CameraPage.PHOTOS -> current.scanning || current.photosCurrent || current.connecting
         }) return
+        if (page == CameraPage.PHOTOS) photoLoadRequested = allowPhotoLoad
         // Hide the gallery immediately. Its current transaction may finish, but no remaining files are enumerated.
         mutableState.update { it.copy(page = page, switchingPage = true,
             remotePaused = it.remotePaused && page == CameraPage.REMOTE,
@@ -356,7 +358,7 @@ class AppController(context: Context) {
         when (state.value.page) {
             CameraPage.HOME -> { startPageAfterWifi = false }
             CameraPage.REMOTE -> beginRemote()
-            CameraPage.PHOTOS -> { startPageAfterWifi = false; if (!state.value.photosCurrent && !state.value.scanPaused) scanCamera(true) }
+            CameraPage.PHOTOS -> { startPageAfterWifi = false; if (photoLoadRequested && !state.value.photosCurrent && !state.value.scanPaused) scanCamera(true) }
         }
     }
 
@@ -368,11 +370,14 @@ class AppController(context: Context) {
         mutableState.update { it.copy(scanning = false, stoppingScan = false) }
     }
 
-    fun refresh() { if (state.value.page == CameraPage.PHOTOS) scanCamera(false) }
+    fun refresh() {
+        if (state.value.page == CameraPage.PHOTOS && photoLoadRequested) scanCamera(false)
+    }
 
     fun loadPhotos(options: PhotoLoadOptions) {
         val current = state.value
         if (current.progress.running || current.deletion.running || current.switchingPage || current.stoppingScan) return
+        photoLoadRequested = true
         mutableState.update { it.copy(photoLoad = options, photoLoadConfigured = true, photosCurrent = false, scanPaused = false) }
         if (current.page != CameraPage.PHOTOS) selectPage(CameraPage.PHOTOS)
         else {

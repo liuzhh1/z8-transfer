@@ -28,7 +28,7 @@ class FtpScreenTest {
         System.getProperty("z8.screenshotDir")?.let { saveScreenshot(File(it, "v0191-ftp-default.png")) }
         compose.onNodeWithText("端口（1024–65535）").performScrollTo().performTextReplacement("0")
         compose.onNodeWithText("启动 FTP 收片").assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithText("手机未启动 FTP 收片").assertIsDisplayed()
+        compose.onNodeWithText("先填写有效端口（1024–65535），再启动收片").assertIsDisplayed()
         compose.onNodeWithText("保存位置").performScrollTo()
         compose.onNodeWithText("启动 FTP 收片").assertIsDisplayed()
         saveScreenshot(File("build/screenshots/v011-ftp.png"))
