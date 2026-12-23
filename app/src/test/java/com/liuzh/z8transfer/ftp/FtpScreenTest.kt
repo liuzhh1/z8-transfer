@@ -1,6 +1,8 @@
 package com.liuzh.z8transfer.ftp
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -18,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w393dp-h852dp-xhdpi", application = Z8Application::class)
+@Config(sdk = [35], qualifiers = "w393dp-h852dp-xhdpi", application = FtpScreenTestApplication::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FtpScreenTest {
     @get:Rule val compose = createAndroidComposeRule<FtpActivity>()
@@ -34,6 +36,23 @@ class FtpScreenTest {
         saveScreenshot(File("build/screenshots/v011-ftp.png"))
     }
 
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun overviewShowsSetupWithoutExposingPasswordInCompactLayout() {
+        compose.onNodeWithTag("ftp-receiver-overview").assertIsDisplayed()
+        compose.onNodeWithText("准备 FTP 收片").assertIsDisplayed()
+        compose.onNodeWithText("端口  2121").assertIsDisplayed()
+        compose.onNodeWithTag("ftp-visible-password").assertDoesNotExist()
+    }
+
+    @Test fun passwordOnlyShowsAfterExplicitActionAndCanBeHidden() {
+        compose.onNodeWithTag("ftp-visible-password").assertDoesNotExist()
+        compose.onNodeWithText("显示密码").performScrollTo().performClick()
+        compose.onNodeWithTag("ftp-visible-password").assertIsDisplayed()
+        compose.onNodeWithText("隐藏密码").performClick()
+        compose.onNodeWithTag("ftp-visible-password").assertDoesNotExist()
+    }
+
     private fun saveScreenshot(output: File) {
         output.parentFile?.mkdirs()
         compose.runOnIdle {
@@ -42,5 +61,14 @@ class FtpScreenTest {
             view.draw(Canvas(bitmap))
             output.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+    }
+}
+
+class FtpScreenTestApplication : Z8Application() {
+    override fun onCreate() {
+        super.onCreate()
+        check(acceptPrivacy())
+        // A synthetic test-only password is used if visibility changes; screenshots never reveal it.
+        getSharedPreferences("ftp-receiver", MODE_PRIVATE).edit().putString("password", "0000012121").commit()
     }
 }

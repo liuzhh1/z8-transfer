@@ -102,10 +102,15 @@ class FtpReceiverService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!(application as Z8Application).privacyAccepted) return
         notifications.createNotificationChannel(NotificationChannel(CHANNEL, "Z8 FTP 收片", NotificationManager.IMPORTANCE_LOW))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!(application as Z8Application).privacyAccepted) {
+            stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
         if (intent?.action == STOP) {
             requestStop()
             if (!started) stopSelf()
@@ -248,8 +253,9 @@ class FtpReceiverService : Service() {
         internal val status = mutableStatus.asStateFlow()
 
         internal fun start(context: Context, host: String, port: Int, password: String, tree: Uri?) {
-            if (status.value.active) return
-            val camera = (context.applicationContext as Z8Application).controller.state.value
+            val app = context.applicationContext as Z8Application
+            if (!app.privacyAccepted || status.value.active) return
+            val camera = app.controller.state.value
             if (camera.busy || camera.connected) {
                 mutableStatus.value = FtpStatus(error = "请先断开当前相机连接，再启动 FTP 收片")
                 return

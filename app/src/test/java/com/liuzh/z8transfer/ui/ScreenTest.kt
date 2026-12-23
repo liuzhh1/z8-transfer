@@ -384,7 +384,8 @@ class ScreenTest {
         compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }) } }
         compose.onNodeWithText("● Wi-Fi 已连接 · 照片与视频").assertIsDisplayed()
         compose.onNodeWithText("下载 1 个原文件").assertIsEnabled()
-        compose.onNodeWithText("删除相机文件").assertIsNotEnabled()
+        compose.onNodeWithTag("gallery-selection-more").performClick()
+        compose.onNodeWithTag("gallery-delete-selection").assertIsNotEnabled()
     }
 
     @Test fun wifiSetupCannotStartDuplicateConnectionWhileBusy() {
@@ -514,7 +515,9 @@ class ScreenTest {
         val p = photo()
         compose.setContent { Z8Theme { TransferContent(connected().copy(connectionLabel = "Wi-Fi", selected = setOf(p.key)),
             {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }) } }
-        compose.onNodeWithText("删除相机文件").assertIsEnabled().performClick()
+        compose.onNodeWithText("删除相机文件").assertDoesNotExist()
+        compose.onNodeWithTag("gallery-selection-more").performClick()
+        compose.onNodeWithTag("gallery-delete-selection").assertIsEnabled().performClick()
         compose.onNodeWithText("永久删除 1 个文件").assertIsNotEnabled()
     }
 
@@ -825,6 +828,7 @@ class ScreenTest {
         var resumed=0
         compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, { null },
             onResumeDownloads={resumed++}) } }
+        compose.onNodeWithTag("transfer-center-entry").performClick()
         compose.onNodeWithTag("resume-downloads").assertIsNotEnabled()
         compose.runOnIdle { state=state.copy(photosCurrent=true) }
         compose.onNodeWithTag("resume-downloads").assertIsEnabled().performClick()
@@ -1087,6 +1091,40 @@ class ScreenTest {
         assertEquals(setOf(selected), state.selected)
         compose.onNodeWithTag("gallery-filter-RAW").assertIsSelected()
         compose.onNodeWithTag("apply-photo-load").assertDoesNotExist()
+    }
+
+    @Test fun hiddenItemsMustBeReviewedBeforeImporting() {
+        val raw = photo()
+        val jpeg = photo(2, "JPEG_ONLY.JPG", PhotoKind.JPEG)
+        var state by mutableStateOf(connected(listOf(raw, jpeg)).copy(selected = setOf(raw.key, jpeg.key)))
+        var downloads = 0
+        compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, { downloads++ }, {}, {}, { null },
+            onSelectionChange = { state = state.copy(selected = it) }) } }
+        compose.onNodeWithTag("gallery-filter-RAW").performClick()
+        compose.onNodeWithTag("gallery-download-primary").performClick()
+        compose.onNodeWithTag("download-scope-dialog").assertIsDisplayed()
+        assertEquals(0, downloads)
+        snapshot("v021-import-scope")
+        compose.onNodeWithTag("download-keep-visible").performClick()
+        assertEquals(setOf(raw.key), state.selected)
+        assertEquals(0, downloads)
+        compose.onNodeWithTag("gallery-download-primary").performClick()
+        assertEquals(1, downloads)
+    }
+
+    @Test fun transferCenterShowsSameQueueOnHomeAndPhotoRoutes() {
+        var state by mutableStateOf(connected().copy(page = CameraPage.HOME, pendingDownloadCount = 2, photosCurrent = true))
+        var resumed = 0
+        compose.setContent { Z8Theme { TransferContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, { null },
+            onPageChange = { state = state.copy(page = it) }, onResumeDownloads = { resumed++ }) } }
+        compose.onNodeWithTag("transfer-center-entry").performClick()
+        compose.onNodeWithTag("resume-downloads").assertIsNotEnabled()
+        snapshot("v021-transfer-center-home")
+        compose.onNodeWithTag("transfer-center-open-gallery").performClick()
+        compose.onNodeWithTag("open-photos").assertIsSelected()
+        compose.onNodeWithTag("transfer-center-entry").performClick()
+        compose.onNodeWithTag("resume-downloads").assertIsEnabled().performClick()
+        assertEquals(1, resumed)
     }
 
     @Test fun transferFeedbackIsInlineAndNavigationCannotInterruptCurrentFile() {

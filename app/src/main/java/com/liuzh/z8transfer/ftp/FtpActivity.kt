@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -49,11 +50,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -64,6 +65,7 @@ import com.liuzh.z8transfer.ui.LocalStudioPalette
 import com.liuzh.z8transfer.ui.StudioTip
 import com.liuzh.z8transfer.ui.StudioTips
 import com.liuzh.z8transfer.ui.StudioSettingsTheme
+import com.liuzh.z8transfer.MainActivity
 import com.liuzh.z8transfer.Z8Application
 import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
@@ -102,6 +104,7 @@ class FtpActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!canEnter()) return
         enableEdgeToEdge()
         destination = preferences.getString("directory", null)?.toUri()
         destinationLabel = label(destination)
@@ -115,7 +118,17 @@ class FtpActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); refreshAddresses() }
+    override fun onResume() {
+        super.onResume()
+        if (!isFinishing && canEnter()) refreshAddresses()
+    }
+
+    private fun canEnter(): Boolean {
+        if ((application as Z8Application).privacyAccepted) return true
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
+        return false
+    }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("host", host)
@@ -173,7 +186,12 @@ class FtpActivity : ComponentActivity() {
         val shownHost = if (active) status.host else host
         val shownPort = if (active) status.port.toString() else port
         val portValid = (port.toIntOrNull() ?: 0) in 1024..65535
-        var copied by remember(shownHost, shownPort) { mutableStateOf(false) }
+        var copied by remember(shownHost, shownPort, status.phase) { mutableStateOf(false) }
+        var showPassword by remember(shownHost, shownPort, status.phase) { mutableStateOf(false) }
+        var seenSession by remember { mutableStateOf(false) }
+        LaunchedEffect(status.phase) {
+            if (status.phase != FtpPhase.IDLE) seenSession = true
+        }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = {
             Surface(color = colors.surfaceContainerHigh, contentColor = colors.onSurface, shadowElevation = 2.dp) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp)) {
@@ -193,7 +211,42 @@ class FtpActivity : ComponentActivity() {
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton(onClick = { finish() }) { Text("返回") }
+                        TextButton(onClick = { finish() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("返回") }
+                    }
+                }
+                item {
+                    val palette = LocalStudioPalette.current
+                    val listening = status.phase == FtpPhase.LISTENING
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().testTag("ftp-receiver-overview"),
+                        color = if (listening) palette.success else colors.surfaceContainer,
+                        contentColor = if (listening) palette.onSuccess else colors.onSurface,
+                        shape = MaterialTheme.shapes.large,
+                        border = BorderStroke(1.dp, colors.outlineVariant),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val phaseTitle = when (status.phase) {
+                                FtpPhase.STARTING -> "正在启动收片"
+                                FtpPhase.LISTENING -> if (status.receiving != null) "正在接收文件" else "FTP 收片运行中"
+                                FtpPhase.STOPPING -> "正在停止收片"
+                                FtpPhase.IDLE -> if (seenSession || status.count > 0) "FTP 收片已停止" else "准备 FTP 收片"
+                            }
+                            Text(phaseTitle, style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
+                            SelectionContainer {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("服务器地址  ${shownHost.ifBlank { "未获取" }}", style = MaterialTheme.typography.bodyMedium)
+                                    Text("端口  ${shownPort.ifBlank { "未填写" }}", style = MaterialTheme.typography.bodyMedium)
+                                    Text("用户  ${CameraFtpServer.USER}", style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                            Text("保存到  $destinationLabel", style = MaterialTheme.typography.bodyMedium)
+                            if (showPassword) Text("密码  $password", style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.testTag("ftp-visible-password"))
+                            TextButton(onClick = { showPassword = !showPassword }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(if (showPassword) "隐藏密码" else "显示密码")
+                            }
+                        }
                     }
                 }
                 item { StudioTips("ftp", StudioTip.FTP) }
@@ -217,7 +270,7 @@ class FtpActivity : ComponentActivity() {
                             FtpSectionTitle("相机连接参数")
                             if (!active) {
                                 Text("手机局域网地址", style = MaterialTheme.typography.labelLarge)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column {
                                     TextButton(enabled = !loadingHosts, onClick = ::refreshAddresses) { Text("刷新") }
                                     TextButton(onClick = { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }) { Text("Wi-Fi 设置") }
                                 }
@@ -231,19 +284,6 @@ class FtpActivity : ComponentActivity() {
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.fillMaxWidth())
                             }
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
-                                color = colors.surfaceContainer,
-                                contentColor = colors.onSurface,
-                                border = BorderStroke(1.dp, colors.outlineVariant),
-                            ) {
-                                SelectionContainer {
-                                    Text("地址  ${shownHost.ifBlank { "—" }}\n端口  $shownPort\n用户  ${CameraFtpServer.USER}\n密码  $password",
-                                        modifier = Modifier.padding(12.dp), fontFamily = FontFamily.Monospace,
-                                        style = MaterialTheme.typography.bodyMedium)
-                                }
-                            }
                             Text("服务器类型 FTP · 被动模式开启 · 目标选主文件夹",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -252,7 +292,7 @@ class FtpActivity : ComponentActivity() {
                                 clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
                                 getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
                                 copied = true
-                            }) { Text(if (copied) "已复制连接参数" else "复制连接参数") }
+                            }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (copied) "已复制连接参数" else "复制连接参数") }
                         }
                     }
                 }

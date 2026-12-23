@@ -29,6 +29,7 @@ internal fun PhotoBrowserControls(
     onColumns: (Int) -> Unit, onSort: (PhotoSort) -> Unit, onCategory: (String) -> Unit, onToggleFilters: () -> Unit,
     onCard: (Int?) -> Unit, onDay: (String) -> Unit, onQuery: (String) -> Unit,
     onSelectAll: () -> Unit, onResetSearch: () -> Unit,
+    onPhotoScoring: (() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().testTag("gallery-controls")) {
         Row(Modifier.fillMaxWidth().padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -48,6 +49,8 @@ internal fun PhotoBrowserControls(
             verticalAlignment = Alignment.CenterVertically) {
             FilterMenu("${columns}列", (1..6).map { it to "${it}列" }, onColumns)
             FilterMenu("排序", PhotoSort.entries.map { it to it.label }, onSort)
+            if (onPhotoScoring != null) TextButton(onClick = onPhotoScoring, contentPadding = PaddingValues(8.dp),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("gallery-ai-scoring")) { Text("AI 选片", style = MaterialTheme.typography.labelMedium) }
             TextButton(onClick = onSelectionMode, enabled = canToggleSelection, contentPadding = PaddingValues(8.dp),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("gallery-selection-mode")) {
                 Text(if (selectionMode) "退出选片" else "选择文件", style = MaterialTheme.typography.labelMedium)

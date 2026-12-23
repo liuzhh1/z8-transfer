@@ -1,5 +1,6 @@
 import java.util.Properties
 import java.security.KeyStore
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -31,12 +32,13 @@ tasks.configureEach {
 android {
     namespace = "com.liuzh.z8transfer"
     compileSdk = 36
+    testBuildType = "beta"
     defaultConfig {
         applicationId = "com.liuzh.z8transfer"
         minSdk = 29
         targetSdk = 36
-        versionCode = 34
-        versionName = "0.20.1"
+        versionCode = 36
+        versionName = "0.22.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -76,6 +78,7 @@ android {
         }
     }
     buildFeatures { compose = true }
+    androidResources { noCompress += "tflite" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -92,6 +95,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(files("libs/litert-1.4.2.aar", "libs/litert-api-1.4.2.aar"))
     implementation(platform("androidx.compose:compose-bom:2025.08.00"))
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.activity:activity-compose:1.10.1")
@@ -112,3 +116,22 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+val verifyScoringAssets = tasks.register("verifyScoringAssets") {
+    val expected = mapOf(
+        "src/main/assets/scoring/nima_mobilenet_ava.tflite" to "0a1aebdc35f055fda21a7ed9ee142e558397438c49eda7f54221dbb75f862d60",
+        "libs/litert-1.4.2.aar" to "9b02cdf9db0a698b341b59e75c54ab8221d6304577cc43830d01024caf1fca74",
+        "libs/litert-api-1.4.2.aar" to "66c2ba8086bd5cbf89bec2bd81c3de6c1a852312829cd55bc30c9dd26ffa357c",
+    )
+    inputs.files(expected.keys.map { project.file(it) })
+    doLast {
+        expected.forEach { (path, digest) ->
+            val asset = project.file(path)
+            check(asset.isFile) { "Missing offline scoring asset: $path" }
+            val actual = MessageDigest.getInstance("SHA-256").digest(asset.readBytes())
+                .joinToString("") { "%02x".format(it) }
+            check(actual == digest) { "Offline scoring asset checksum mismatch: $path" }
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn(verifyScoringAssets) }

@@ -155,10 +155,10 @@ class ParameterLayoutRegressionTest {
         compose.waitForIdle()
         val last = actions.filterIsInstance<RemoteAction.SetParameter>().last()
         assertNotEquals(first.value,last.value)
-        compose.runOnIdle { remote = remote.copy(status=remote.status.copy(parameters=listOf(iso.copy(property=iso.property!!.copy(current=last.value))))) }
+        compose.runOnIdle { remote = remote.copy(status=remote.status.copy(parameters=listOf(iso.copy(property=iso.property!!.copy(current=last.value))), message = "${ShootingSetting.ISO.title}已由相机确认")) }
         compose.onNodeWithTag("parameter-dial").performTouchInput { up() }
-        compose.onNodeWithText("应用中…").assertDoesNotExist()
-        compose.onNodeWithText("已同步相机").assertIsDisplayed()
+        compose.onNodeWithText("写入中 · 等待机身回读").assertDoesNotExist()
+        compose.onNodeWithText("机身回读匹配").assertIsDisplayed()
     }
 
     @Test fun dialMovesBeforeCrossingAStop() {
