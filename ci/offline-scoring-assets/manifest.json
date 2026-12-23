@@ -1,0 +1,127 @@
+{
+  "upstream_revision": "dceaf7c2d218bc6e80b21d6e147e3b56a21b7f31",
+  "upstream_weight_blob": "003fb321ce92445e41d708144a3656589f9214e7",
+  "upstream_weight_sha256": "e563ad91b3d47410e45f7238f07ab8f6abd1bd0c4b18a4b0af9c681a21a91cb2",
+  "tensorflow": "2.15.1",
+  "selected_precision": "fp32",
+  "model_parameters": 3239114,
+  "files": [
+    {
+      "name": "litert-1.4.2.aar",
+      "size": 8305790,
+      "sha256": "9b02cdf9db0a698b341b59e75c54ab8221d6304577cc43830d01024caf1fca74",
+      "parts": [
+        "litert-1.4.2.aar.000.b64",
+        "litert-1.4.2.aar.001.b64",
+        "litert-1.4.2.aar.002.b64",
+        "litert-1.4.2.aar.003.b64",
+        "litert-1.4.2.aar.004.b64",
+        "litert-1.4.2.aar.005.b64",
+        "litert-1.4.2.aar.006.b64",
+        "litert-1.4.2.aar.007.b64",
+        "litert-1.4.2.aar.008.b64",
+        "litert-1.4.2.aar.009.b64",
+        "litert-1.4.2.aar.010.b64",
+        "litert-1.4.2.aar.011.b64",
+        "litert-1.4.2.aar.012.b64",
+        "litert-1.4.2.aar.013.b64",
+        "litert-1.4.2.aar.014.b64",
+        "litert-1.4.2.aar.015.b64",
+        "litert-1.4.2.aar.016.b64",
+        "litert-1.4.2.aar.017.b64",
+        "litert-1.4.2.aar.018.b64",
+        "litert-1.4.2.aar.019.b64",
+        "litert-1.4.2.aar.020.b64",
+        "litert-1.4.2.aar.021.b64"
+      ]
+    },
+    {
+      "name": "litert-1.4.2.pom",
+      "size": 1833,
+      "sha256": "9528ce669b5bb545a03cd14d92f429064af04a644f2cd8e306e7705e8bf40a30",
+      "parts": [
+        "litert-1.4.2.pom.000.b64"
+      ]
+    },
+    {
+      "name": "litert-api-1.4.2.aar",
+      "size": 23589,
+      "sha256": "66c2ba8086bd5cbf89bec2bd81c3de6c1a852312829cd55bc30c9dd26ffa357c",
+      "parts": [
+        "litert-api-1.4.2.aar.000.b64"
+      ]
+    },
+    {
+      "name": "litert-api-1.4.2.pom",
+      "size": 1666,
+      "sha256": "da9af6af75d05c7af53571cf45833fdbd80271a99306b397090dac199c38c0d8",
+      "parts": [
+        "litert-api-1.4.2.pom.000.b64"
+      ]
+    },
+    {
+      "name": "nima-LICENSE.txt",
+      "size": 11416,
+      "sha256": "835bc2574a1aa994f6adaa3ae62c47fb700c1e03ec5d33af81824406aa2aa494",
+      "parts": [
+        "nima-LICENSE.txt.000.b64"
+      ]
+    },
+    {
+      "name": "nima_fixture.png",
+      "size": 150968,
+      "sha256": "8384f83c8c9506a8d84d0bbc9afebe5a117578e9fa98e7f11dd70d6202cd73ec",
+      "parts": [
+        "nima_fixture.png.000.b64"
+      ]
+    },
+    {
+      "name": "nima_golden.json",
+      "size": 6891,
+      "sha256": "4932111a3a6d69e7d7174eaae14e020f27776e56572436033c2fda41f71a54e3",
+      "parts": [
+        "nima_golden.json.000.b64"
+      ]
+    },
+    {
+      "name": "nima_mobilenet_ava.tflite",
+      "size": 12840748,
+      "sha256": "0a1aebdc35f055fda21a7ed9ee142e558397438c49eda7f54221dbb75f862d60",
+      "parts": [
+        "nima_mobilenet_ava.tflite.000.b64",
+        "nima_mobilenet_ava.tflite.001.b64",
+        "nima_mobilenet_ava.tflite.002.b64",
+        "nima_mobilenet_ava.tflite.003.b64",
+        "nima_mobilenet_ava.tflite.004.b64",
+        "nima_mobilenet_ava.tflite.005.b64",
+        "nima_mobilenet_ava.tflite.006.b64",
+        "nima_mobilenet_ava.tflite.007.b64",
+        "nima_mobilenet_ava.tflite.008.b64",
+        "nima_mobilenet_ava.tflite.009.b64",
+        "nima_mobilenet_ava.tflite.010.b64",
+        "nima_mobilenet_ava.tflite.011.b64",
+        "nima_mobilenet_ava.tflite.012.b64",
+        "nima_mobilenet_ava.tflite.013.b64",
+        "nima_mobilenet_ava.tflite.014.b64",
+        "nima_mobilenet_ava.tflite.015.b64",
+        "nima_mobilenet_ava.tflite.016.b64",
+        "nima_mobilenet_ava.tflite.017.b64",
+        "nima_mobilenet_ava.tflite.018.b64",
+        "nima_mobilenet_ava.tflite.019.b64",
+        "nima_mobilenet_ava.tflite.020.b64",
+        "nima_mobilenet_ava.tflite.021.b64",
+        "nima_mobilenet_ava.tflite.022.b64",
+        "nima_mobilenet_ava.tflite.023.b64",
+        "nima_mobilenet_ava.tflite.024.b64",
+        "nima_mobilenet_ava.tflite.025.b64",
+        "nima_mobilenet_ava.tflite.026.b64",
+        "nima_mobilenet_ava.tflite.027.b64",
+        "nima_mobilenet_ava.tflite.028.b64",
+        "nima_mobilenet_ava.tflite.029.b64",
+        "nima_mobilenet_ava.tflite.030.b64",
+        "nima_mobilenet_ava.tflite.031.b64",
+        "nima_mobilenet_ava.tflite.032.b64"
+      ]
+    }
+  ]
+}
