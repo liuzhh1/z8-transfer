@@ -42,7 +42,7 @@ jobs:
       - name: Build minified Beta and run checks
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --console=plain --max-workers=2 :app:testDebugUnitTest :app:lintBeta :app:assembleBeta :app:assembleBetaAndroidTest
+          ./gradlew -I ci/offline-scoring-mirrors.init.gradle --no-daemon --console=plain --max-workers=2 :app:testDebugUnitTest :app:lintBeta :app:assembleBeta :app:assembleBetaAndroidTest
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 app/build/outputs/apk/beta/app-beta.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/beta/app-beta.apk
       - uses: actions/upload-artifact@v4

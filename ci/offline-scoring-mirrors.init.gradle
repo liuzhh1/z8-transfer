@@ -1,0 +1,16 @@
+allprojects {
+    tasks.withType(Test).configureEach {
+        systemProperty 'robolectric.dependency.repo.url', 'https://maven.aliyun.com/repository/central'
+        systemProperty 'z8.screenshotDir', new File(rootProject.projectDir, 'build/ui-screenshots').absolutePath
+        maxParallelForks = 1
+    }
+}
+settingsEvaluated { settings ->
+    settings.pluginManagement.repositories.clear()
+    settings.pluginManagement.repositories.maven { url = uri('https://maven.aliyun.com/repository/google') }
+    settings.pluginManagement.repositories.maven { url = uri('https://maven.aliyun.com/repository/central') }
+    settings.pluginManagement.repositories.maven { url = uri('https://maven.aliyun.com/repository/gradle-plugin') }
+    settings.dependencyResolutionManagement.repositories.clear()
+    settings.dependencyResolutionManagement.repositories.maven { url = uri('https://maven.aliyun.com/repository/google') }
+    settings.dependencyResolutionManagement.repositories.maven { url = uri('https://maven.aliyun.com/repository/central') }
+}
