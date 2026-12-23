@@ -85,7 +85,7 @@ jobs:
             adb install -r -t package/outputs/apk/beta/app-beta.apk
             adb install -r -t package/outputs/apk/androidTest/beta/app-beta-androidTest.apk
             adb logcat -c
-            adb shell am instrument -w -r -e class com.liuzh.z8transfer.scoring.NimaDeviceTest com.liuzh.z8transfer.wifi.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
+            adb shell am instrument -w -r com.liuzh.z8transfer.wifi.test/com.liuzh.z8transfer.scoring.NimaInstrumentation | tee instrumentation.txt
             adb logcat -d -v time > android-logcat.txt
             cat android-logcat.txt | grep -E 'AndroidRuntime|TestRunner|Z8_SCORE_BENCHMARK|FATAL EXCEPTION|Caused by|Fatal signal|NoClassDefFoundError' || true
             cat android-logcat.txt | grep 'Z8_SCORE_BENCHMARK' | tee native-benchmark.txt || true

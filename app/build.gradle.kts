@@ -39,7 +39,7 @@ android {
         targetSdk = 36
         versionCode = 36
         versionName = "0.22.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.liuzh.z8transfer.scoring.NimaInstrumentation"
         testProguardFiles("proguard-test-rules.pro")
     }
     signingConfigs {
@@ -112,10 +112,6 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.16")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.test.espresso:espresso-core:3.6.1")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2025.08.00"))
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("com.google.errorprone:error_prone_annotations:2.36.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
