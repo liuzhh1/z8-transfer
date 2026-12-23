@@ -40,29 +40,41 @@ jobs:
           model = tf.keras.Model(base.inputs, result)
           model.load_weights(str(weight_path))
           converter = tf.lite.TFLiteConverter.from_keras_model(model)
+          fp32 = converter.convert()
+          converter = tf.lite.TFLiteConverter.from_keras_model(model)
           converter.optimizations = [tf.lite.Optimize.DEFAULT]
           converter.target_spec.supported_types = [tf.float16]
-          converted = converter.convert()
-          (staging / 'nima_mobilenet_ava_fp16.tflite').write_bytes(converted)
+          fp16 = converter.convert()
           rng = np.random.default_rng(7321)
           fixture = rng.integers(0,256,size=(224,224,3),dtype=np.uint8)
           Image.fromarray(fixture).save(staging / 'nima_fixture.png')
-          interpreter = tf.lite.Interpreter(model_content=converted, num_threads=2)
-          interpreter.allocate_tensors()
-          input_index = interpreter.get_input_details()[0]['index']
-          output_index = interpreter.get_output_details()[0]['index']
-          cases = []
-          for name, rgb in [('fixture',fixture),('black',np.zeros_like(fixture)),('white',np.full_like(fixture,255)),('gray',np.full_like(fixture,128))]:
-              value = rgb.astype(np.float32)[None] / 127.5 - 1.0
-              expected = model(value, training=False).numpy()[0]
-              interpreter.set_tensor(input_index,value)
-              interpreter.invoke()
-              actual = interpreter.get_tensor(output_index)[0]
-              delta = float(np.max(np.abs(actual-expected)))
-              score_delta = float(abs(np.dot(actual-expected,np.arange(1,11))))
-              assert delta < 0.01 and score_delta < 0.05, (name,delta,score_delta)
-              cases.append(dict(name=name,distribution=actual.tolist(),score=float(np.dot(actual,np.arange(1,11))),max_distribution_delta=delta,score_delta=score_delta))
-          (staging / 'nima_golden.json').write_text(json.dumps(dict(input_shape=[1,224,224,3],preprocessing='RGB / 127.5 - 1; bilinear resize 224x224',cases=cases),indent=2))
+          test_images = [('fixture',fixture),('black',np.zeros_like(fixture)),('white',np.full_like(fixture,255)),('gray',np.full_like(fixture,128))]
+          evaluations = {}
+          selected_precision = None
+          selected_cases = None
+          for precision, candidate in [('fp16',fp16),('fp32',fp32)]:
+              interpreter = tf.lite.Interpreter(model_content=candidate, num_threads=2)
+              interpreter.allocate_tensors()
+              input_index = interpreter.get_input_details()[0]['index']
+              output_index = interpreter.get_output_details()[0]['index']
+              cases = []
+              for name, rgb in test_images:
+                  value = rgb.astype(np.float32)[None] / 127.5 - 1.0
+                  expected = model(value, training=False).numpy()[0]
+                  interpreter.set_tensor(input_index,value)
+                  interpreter.invoke()
+                  actual = interpreter.get_tensor(output_index)[0]
+                  delta = float(np.max(np.abs(actual-expected)))
+                  score_delta = float(abs(np.dot(actual-expected,np.arange(1,11))))
+                  cases.append(dict(name=name,distribution=actual.tolist(),score=float(np.dot(actual,np.arange(1,11))),max_distribution_delta=delta,score_delta=score_delta))
+              passed = all(c['max_distribution_delta'] < 0.01 and c['score_delta'] < 0.05 for c in cases)
+              evaluations[precision] = dict(passed=passed,cases=cases,size_bytes=len(candidate))
+              if passed and selected_precision is None:
+                  selected_precision = precision
+                  selected_cases = cases
+                  (staging / 'nima_mobilenet_ava.tflite').write_bytes(candidate)
+          assert selected_precision is not None, evaluations
+          (staging / 'nima_golden.json').write_text(json.dumps(dict(input_shape=[1,224,224,3],preprocessing='RGB / 127.5 - 1; bilinear resize 224x224',selected_precision=selected_precision,cases=selected_cases,evaluations=evaluations),indent=2))
           (staging / 'nima-LICENSE.txt').write_bytes(urllib.request.urlopen(root+'LICENSE',timeout=60).read())
           for artifact in ['litert','litert-api']:
               relative = 'com/google/ai/edge/litert/'+artifact+'/1.4.2/'+artifact+'-1.4.2'
@@ -76,7 +88,7 @@ jobs:
                           if error.code != 404: raise
                   if content is None: raise RuntimeError('Missing official runtime artifact '+relative+'.'+extension)
                   (staging / (artifact+'-1.4.2.'+extension)).write_bytes(content)
-          manifest = dict(upstream_revision=revision, upstream_weight_blob='003fb321ce92445e41d708144a3656589f9214e7',upstream_weight_sha256=hashlib.sha256(weights).hexdigest(),tensorflow=tf.__version__,model_parameters=model.count_params(),files=[])
+          manifest = dict(upstream_revision=revision, upstream_weight_blob='003fb321ce92445e41d708144a3656589f9214e7',upstream_weight_sha256=hashlib.sha256(weights).hexdigest(),tensorflow=tf.__version__,selected_precision=selected_precision,model_parameters=model.count_params(),files=[])
           for file in sorted(staging.iterdir()):
               if file.name == 'aesthetic.hdf5': continue
               payload = file.read_bytes()
@@ -102,7 +114,7 @@ jobs:
         with:
           name: verified-offline-scoring-assets
           path: |
-            asset-staging/nima_mobilenet_ava_fp16.tflite
+            asset-staging/nima_mobilenet_ava.tflite
             asset-staging/nima_fixture.png
             asset-staging/nima_golden.json
             asset-staging/nima-LICENSE.txt
