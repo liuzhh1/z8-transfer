@@ -28,9 +28,9 @@ internal enum class ScoreFilter(val label: String) {
     ALL("全部评分"), RATED("已评分"), UNRATED("待评分"), SEVEN("≥7 分"), SIX("≥6 分"), LOW("<5 分");
     fun matches(value: PhotoScore?) = when (this) {
         ALL -> true; RATED -> value != null; UNRATED -> value == null
-        SEVEN -> value != null && value.aesthetic >= 7f
-        SIX -> value != null && value.aesthetic >= 6f
-        LOW -> value != null && value.aesthetic < 5f
+        SEVEN -> value != null && value.displayedAesthetic >= 7f
+        SIX -> value != null && value.displayedAesthetic >= 6f
+        LOW -> value != null && value.displayedAesthetic < 5f
     }
 }
 
@@ -40,7 +40,7 @@ internal enum class ScoreOrder(val label: String) {
 
 internal fun applyScoreOptions(files: List<CameraPhoto>, scores: Map<String, PhotoScore>, filter: ScoreFilter, order: ScoreOrder): List<CameraPhoto> {
     if (filter == ScoreFilter.ALL && order == ScoreOrder.ORIGINAL) return files
-    val filtered = files.filter { filter.matches(scores[it.importKey]) }
+    val filtered = files.filter { (filter == ScoreFilter.ALL || it.kind.isPhoto) && filter.matches(scores[it.importKey]) }
     if (order == ScoreOrder.ORIGINAL) return filtered
     return filtered.sortedWith { a, b ->
         val first = scores[a.importKey]?.aesthetic

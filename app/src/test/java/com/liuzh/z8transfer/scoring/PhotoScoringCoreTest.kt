@@ -78,4 +78,13 @@ class PhotoScoringCoreTest {
         assertFalse(value.advice.contains("细节较少"))
         assertTrue(value.copy(source = ScoreSource.PREVIEW, width = 1024, height = 768).advice.contains("放大核对"))
     }
+
+    @Test fun scoreFiltersMatchDisplayedRoundingAndExcludeVideosFromPendingPhotos() {
+        assertEquals("7.0", score(6.96f).label)
+        assertTrue(ScoreFilter.SEVEN.matches(score(6.96f)))
+        assertFalse(ScoreFilter.LOW.matches(score(4.96f)))
+        val image = photo(1)
+        val video = photo(2).copy(kind = PhotoKind.MOV, name = "A.MOV")
+        assertEquals(listOf(image), applyScoreOptions(listOf(image, video), emptyMap(), ScoreFilter.UNRATED, ScoreOrder.ORIGINAL))
+    }
 }

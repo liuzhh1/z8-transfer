@@ -28,6 +28,7 @@ data class PhotoScore(
     val evaluatedAt: Long,
 ) {
     val label: String = String.format(Locale.ROOT, "%.1f", aesthetic)
+    val displayedAesthetic: Float = label.toFloat()
     val advice: String = buildList {
         if (brightFraction >= .20f) add("高亮区域较多")
         if (darkFraction >= .45f) add("暗部占比较高")
