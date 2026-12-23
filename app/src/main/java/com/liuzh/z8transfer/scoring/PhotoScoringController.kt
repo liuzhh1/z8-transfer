@@ -73,9 +73,9 @@ class PhotoScoringController(
     val completedRevision = mutableRevision.asStateFlow()
     private val results = mutableStateMapOf<String, PhotoScore>()
     private val generation = AtomicLong()
-    private var job: Job? = null
-    private var loadJob: Job? = null
-    private var releaseJob: Job? = null
+    @Volatile private var job: Job? = null
+    @Volatile private var loadJob: Job? = null
+    @Volatile private var releaseJob: Job? = null
     private var engine: PhotoScoringEngine? = null
     private val storeDelegate = lazy(LazyThreadSafetyMode.NONE) {
         val identity = identityOverride ?: JSONObject(app.assets.open("scoring/nima_model.json").bufferedReader().use { it.readText() })

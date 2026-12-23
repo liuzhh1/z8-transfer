@@ -373,6 +373,7 @@ class AppController(context: Context) {
     }
 
     private suspend fun cancelPhotoScan() {
+        mutableScoring.value?.cancel()
         val previous = scanJob
         scanGeneration++
         scanJob = null
@@ -404,6 +405,7 @@ class AppController(context: Context) {
     fun pausePhotoScan() {
         if (!state.value.scanning || state.value.stoppingScan || state.value.switchingPage) return
         val previous = scanJob
+        mutableScoring.value?.cancel()
         val generation = ++scanGeneration
         mutableState.update { it.copy(stoppingScan = true) }
         scope.launch {
@@ -419,6 +421,7 @@ class AppController(context: Context) {
         val source = transport ?: return
         if (state.value.page != CameraPage.PHOTOS || state.value.busy || !source.attached) return
         scanJob?.cancel()
+        mutableScoring.value?.cancel()
         val generation = ++scanGeneration
         val filter = state.value.photoLoad.resolve()
         fun currentScan() = generation == scanGeneration && source === transport &&
@@ -781,6 +784,7 @@ class AppController(context: Context) {
         if (plan.sessionId != source.sessionId || plan.files.any { selected -> state.value.photos.none { it.key == selected.key } }) {
             showError("文件列表已变化，请重新选择文件并确认删除"); return false
         }
+        mutableScoring.value?.cancel()
         queuedDeletion = plan; stop.set(false)
         mutableState.update { it.copy(deletion = DeletionProgress(running = true, total = plan.files.size), error = null) }
         return true

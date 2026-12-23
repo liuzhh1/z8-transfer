@@ -1,22 +1,20 @@
 # Z8 Transfer
 
-**当前版本 v0.20.1 Beta**：包含 dot 最新的交互工作流重构及半圆拨盘中央背景透明修复，继承三款主题工作台。
+> v0.22.0：新增 NIMA MobileNet 离线 AI 选片、美学评分、预览质量提示、评分排序与持久缓存。按需加载、单任务后台推理，优先保障相机任务和滚动。详见 [功能与构建说明](docs/releases/v0.22.0.md)。
 
-[完整安装包与版本发布](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1) · [本版更新与验证](docs/releases/v0.20.1.md) · [交互验收](docs/releases/v0.20.0.md) · [安装包校验记录](docs/releases/README.md)
+**本地 Beta v0.19.1** 重做三款工作台主题及设置页，支持即时预览、低光遥控与较大字号。[设计与验证说明](docs/releases/v0.19.1.md)。
 
-## v0.20.1 更新海报
+**上游主分支 v0.17.6** 将标尺和拨盘设置移入调参控件，改善实时监看叠层的连续显示，并更新拍摄参数可用性说明。
 
-[查看或下载原图](docs/posters/v0.20.1-update.png) · [海报索引](docs/posters/README.md) · [完整安装包与发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1)
+[本版完整功能](docs/releases/v0.17.6.md) · [应用及历史版本下载](https://github.com/liuzhh1/z8-transfer/releases) · [安装包校验记录](docs/releases/README.md)
 
-<img src="docs/posters/v0.20.1-update.png" alt="Z8 Transfer v0.20.1 Beta 交互焕新更新海报" width="540">
-
-海报为生成式功能示意，非 App 实机截图；实机联调状态见[验证记录](docs/releases/v0.20.1.md)。
+**本地 Beta v0.20.0**：重做导航、选片、相机删除确认、连接与下载反馈，以及取景内监看设置。[交互验收](docs/releases/v0.20.0.md)。
 
 ## 项目介绍与页面指南
 
 从首页选择遥控、照片导入或 FTP 收片：照片可按日期和格式加载，已有结果可提前使用；遥控独立进入取景；FTP 接收相机拍后上传，并可保存到授权外接目录。
 
-[完整页面与功能说明](docs/FEATURE_GUIDE.md) · [更新海报与六张功能介绍](docs/posters/README.md) · [逐版更新与安装包核验](docs/releases/README.md) · [相机参数适配矩阵](CAMERA_CONTROLS.md)
+[完整页面与功能说明](docs/FEATURE_GUIDE.md) · [六张介绍海报原图](docs/posters/README.md) · [逐版更新与安装包核验](docs/releases/README.md) · [相机参数适配矩阵](CAMERA_CONTROLS.md)
 
 ![Z8 Transfer 项目介绍总览](docs/posters/00-overview.png)
 
@@ -38,9 +36,6 @@
 
 | 版本 | 日期 | 主要变更 | 源码与验证 |
 | --- | --- | --- | --- |
-| v0.20.1 Beta | 2026-12-17 | 半圆拨盘中央背景透明；2026-12-18 完成 GitHub 集成回归，363 项测试通过。 | [更新与验证](docs/releases/v0.20.1.md) |
-| v0.20.0 Beta | 2026-12-17 | 三个底栏目的地、显式加载、选片模式、删除确认、局部反馈与取景内设置。 | [交互验收](docs/releases/v0.20.0.md) |
-| v0.19.1 Beta | 2026-12-17 | 三款主题工作台、设置实时预览、低光与较大字号适配。 | [设计与验证](docs/releases/v0.19.1.md) |
 | v0.17.6 | 2026-12-08 | 调参设置入口调整、连续监看与参数可用性核查。 | [完整功能](docs/releases/v0.17.6.md) |
 | v0.17.5 | 2026-12-08 | 单击调参、自动应用及串行回读队列、连接复用。 | [更新与验证](docs/releases/v0.17.5.md) |
 | v0.17.4 | 2026-12-08 | 底部长按调参、固定取景与快门布局、展开收起动画。 | [更新与验证](docs/releases/v0.17.4.md) |
@@ -82,7 +77,7 @@
 
 使用 **Kotlin + Jetpack Compose** 开发，当前优先适配 **小米 17 Pro Max**。
 
-> 当前源码版本为 **0.20.1**（versionCode 34）。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
+> 当前源码版本为 **0.17.6**。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
 
 ## 功能
 
@@ -307,11 +302,11 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | --- | --- | --- |
 | 应用名称 | Z8 Transfer | Z8 Transfer 测试版 |
 | applicationId | `com.liuzh.z8transfer` | `com.liuzh.z8transfer.wifi` |
-| versionName / versionCode | 0.20.1 / 34（源码配置） | 0.20.1 / 34（已核验 APK） |
+| versionName / versionCode | 0.17.6 / 28 | 0.17.6 / 28 |
 | debuggable | false | false |
 | 签名 | 仓库外私有密钥 | 公开测试密钥 |
 
-本版交付完整独立 Beta 安装包，无需旧版本即可安装；沿用原测试签名，也支持升级旧 Wi-Fi 测试版并保留其数据。本次未另行构建私有签名 Release APK。Release 独立安装，不会读取 Beta 的私有数据库。正式私钥及密码不在仓库或公开 Release 中；构建缺少私有配置或误用公开测试证书会失败。配置模板、构建和恢复步骤见 [传输恢复与发布安全](docs/RELIABLE_TRANSFERS.md)。本地 Debug 仅用于开发。
+Beta 使用原测试签名，可覆盖旧 Wi-Fi 测试版并保留其数据。Release 独立安装，不会读取 Beta 的私有数据库。正式私钥及密码不在仓库或公开 Release 中；构建缺少私有配置或误用公开测试证书会失败。配置模板、构建和恢复步骤见 [传输恢复与发布安全](docs/RELIABLE_TRANSFERS.md)。本地 Debug 仅用于开发。
 
 ### 自动化检查
 
@@ -322,7 +317,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:assembleRelease :app:lintRelease
 ```
 
-v0.20.1 的 **363 项自动化测试通过**（45 个套件，0 失败、0 错误、0 跳过），覆盖导航、选片、删除确认、反馈与拨盘透明背景；Lint 为 0 错误、5 条警告。构建验证和设备测试状态见 [验证记录](VALIDATION.md)。
+v0.17.6 的 **344 项自动化测试通过**，覆盖调参设置入口、取景与分析配对、网格及监看中断恢复。构建验证和设备测试状态见 [验证记录](VALIDATION.md)。
 
 这些检查使用模拟协议流、本机 TCP 和 Robolectric，不能替代真实相机、手机及视频编码测试。具体用例数量、APK 校验和待验证项目见 [VALIDATION.md](VALIDATION.md)。
 
