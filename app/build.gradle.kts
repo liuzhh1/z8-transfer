@@ -40,6 +40,7 @@ android {
         versionCode = 36
         versionName = "0.22.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testProguardFiles("proguard-test-rules.pro")
     }
     signingConfigs {
         if (privateSigningReady) create("privateRelease") {
