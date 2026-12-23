@@ -1,0 +1,111 @@
+name: Prepare offline photo scoring assets
+on:
+  push:
+    branches: [codex/offline-scoring-20261223-7f2b]
+    paths: [.github/workflows/offline-scoring-assets.yml]
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install conversion tools
+        run: python -m pip install tensorflow-cpu==2.15.1 numpy==1.26.4 pillow==10.4.0
+      - name: Convert pinned pretrained weights and verify parity
+        env:
+          TF_CPP_MIN_LOG_LEVEL: '2'
+        run: |
+          python - <<'PY'
+          import base64, hashlib, json, pathlib, urllib.request, urllib.error
+          import numpy as np
+          import tensorflow as tf
+          from PIL import Image
+          output = pathlib.Path('ci/offline-scoring-assets')
+          output.mkdir(parents=True, exist_ok=True)
+          staging = pathlib.Path('asset-staging')
+          staging.mkdir(exist_ok=True)
+          revision = 'dceaf7c2d218bc6e80b21d6e147e3b56a21b7f31'
+          root = 'https://raw.githubusercontent.com/idealo/image-quality-assessment/' + revision + '/'
+          weights = urllib.request.urlopen(root + 'models/MobileNet/weights_mobilenet_aesthetic_0.07.hdf5', timeout=90).read()
+          assert hashlib.sha1(b'blob ' + str(len(weights)).encode() + b'\0' + weights).hexdigest() == '003fb321ce92445e41d708144a3656589f9214e7'
+          weight_path = staging / 'aesthetic.hdf5'
+          weight_path.write_bytes(weights)
+          base = tf.keras.applications.MobileNet(input_shape=(224,224,3), weights=None, include_top=False, pooling='avg')
+          result = tf.keras.layers.Dense(10, activation='softmax')(tf.keras.layers.Dropout(0)(base.output))
+          model = tf.keras.Model(base.inputs, result)
+          model.load_weights(str(weight_path))
+          converter = tf.lite.TFLiteConverter.from_keras_model(model)
+          converter.optimizations = [tf.lite.Optimize.DEFAULT]
+          converter.target_spec.supported_types = [tf.float16]
+          converted = converter.convert()
+          (staging / 'nima_mobilenet_ava_fp16.tflite').write_bytes(converted)
+          rng = np.random.default_rng(7321)
+          fixture = rng.integers(0,256,size=(224,224,3),dtype=np.uint8)
+          Image.fromarray(fixture).save(staging / 'nima_fixture.png')
+          interpreter = tf.lite.Interpreter(model_content=converted, num_threads=2)
+          interpreter.allocate_tensors()
+          input_index = interpreter.get_input_details()[0]['index']
+          output_index = interpreter.get_output_details()[0]['index']
+          cases = []
+          for name, rgb in [('fixture',fixture),('black',np.zeros_like(fixture)),('white',np.full_like(fixture,255)),('gray',np.full_like(fixture,128))]:
+              value = rgb.astype(np.float32)[None] / 127.5 - 1.0
+              expected = model(value, training=False).numpy()[0]
+              interpreter.set_tensor(input_index,value)
+              interpreter.invoke()
+              actual = interpreter.get_tensor(output_index)[0]
+              delta = float(np.max(np.abs(actual-expected)))
+              score_delta = float(abs(np.dot(actual-expected,np.arange(1,11))))
+              assert delta < 0.01 and score_delta < 0.05, (name,delta,score_delta)
+              cases.append(dict(name=name,distribution=actual.tolist(),score=float(np.dot(actual,np.arange(1,11))),max_distribution_delta=delta,score_delta=score_delta))
+          (staging / 'nima_golden.json').write_text(json.dumps(dict(input_shape=[1,224,224,3],preprocessing='RGB / 127.5 - 1; bilinear resize 224x224',cases=cases),indent=2))
+          (staging / 'nima-LICENSE.txt').write_bytes(urllib.request.urlopen(root+'LICENSE',timeout=60).read())
+          for artifact in ['litert','litert-api']:
+              relative = 'com/google/ai/edge/litert/'+artifact+'/1.4.2/'+artifact+'-1.4.2'
+              for extension in ['pom','aar']:
+                  content = None
+                  for prefix in ['https://dl.google.com/dl/android/maven2/','https://repo.maven.apache.org/maven2/']:
+                      try:
+                          content = urllib.request.urlopen(prefix+relative+'.'+extension,timeout=90).read()
+                          break
+                      except urllib.error.HTTPError as error:
+                          if error.code != 404: raise
+                  if content is None: raise RuntimeError('Missing official runtime artifact '+relative+'.'+extension)
+                  (staging / (artifact+'-1.4.2.'+extension)).write_bytes(content)
+          manifest = dict(upstream_revision=revision, upstream_weight_blob='003fb321ce92445e41d708144a3656589f9214e7',upstream_weight_sha256=hashlib.sha256(weights).hexdigest(),tensorflow=tf.__version__,model_parameters=model.count_params(),files=[])
+          for file in sorted(staging.iterdir()):
+              if file.name == 'aesthetic.hdf5': continue
+              payload = file.read_bytes()
+              encoded = base64.b64encode(payload).decode('ascii')
+              pieces = [encoded[i:i+524288] for i in range(0,len(encoded),524288)]
+              names=[]
+              for i, piece in enumerate(pieces):
+                  part_name = file.name+'.'+str(i).zfill(3)+'.b64'
+                  (output / part_name).write_text(piece)
+                  names.append(part_name)
+              manifest['files'].append(dict(name=file.name,size=len(payload),sha256=hashlib.sha256(payload).hexdigest(),parts=names))
+          (output / 'manifest.json').write_text(json.dumps(manifest,indent=2))
+          print(json.dumps(manifest,indent=2))
+          PY
+      - name: Retain reproducible build assets on temporary branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci/offline-scoring-assets
+          git commit -m "build: retain verified offline scoring assets for integration"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-offline-scoring-assets
+          path: |
+            asset-staging/nima_mobilenet_ava_fp16.tflite
+            asset-staging/nima_fixture.png
+            asset-staging/nima_golden.json
+            asset-staging/nima-LICENSE.txt
+            asset-staging/litert*
+            ci/offline-scoring-assets/manifest.json
+          retention-days: 7
