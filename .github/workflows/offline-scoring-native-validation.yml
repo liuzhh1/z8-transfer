@@ -1,0 +1,58 @@
+name: Validate packaged offline model
+on:
+  push:
+    branches: [codex/offline-scoring-20261223-7f2b]
+    paths: ['.github/workflows/offline-scoring-native-validation.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-scoring-beta-and-checks
+          path: package
+          run-id: 51230664710
+          github-token: ${{ github.token }}
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Verify packaged model on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            adb install -r -t package/outputs/apk/beta/app-beta.apk
+            adb install -r -t package/outputs/apk/androidTest/beta/app-beta-androidTest.apk
+            adb shell monkey -p com.liuzh.z8transfer.wifi -c android.intent.category.LAUNCHER 1
+            adb shell sleep 3
+            adb logcat -d -b crash | tee app-startup-crash.txt
+            adb logcat -c
+            adb shell am instrument -w -r -e class com.liuzh.z8transfer.scoring.NimaDeviceTest com.liuzh.z8transfer.wifi.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
+            adb logcat -d -v time > android-logcat.txt
+            cat android-logcat.txt | grep -E 'AndroidRuntime|TestRunner|Z8_SCORE_BENCHMARK|FATAL EXCEPTION|Caused by|Fatal signal|NoClassDefFoundError' || true
+            cat android-logcat.txt | grep 'Z8_SCORE_BENCHMARK' | tee native-benchmark.txt || true
+            grep -F 'OK (1 test)' instrumentation.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-scoring-android-validation
+          path: |
+            instrumentation.txt
+            native-benchmark.txt
+            app-startup-crash.txt
+            android-logcat.txt
+          retention-days: 7
