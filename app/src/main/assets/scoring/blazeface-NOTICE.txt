@@ -1,0 +1,7 @@
+# 端侧选片：BlazeFace short-range
+Google MediaPipe BlazeFace Short Range, unmodified. SHA-256 b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f, 229746 bytes.
+Source: https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite
+Model card and license (Apache License, Version 2.0): https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20%28Short%20Range%29.pdf
+Model checksum and tensor specs (linked from Google AI Edge documentation): https://huggingface.co/litert-community/MediaPipe-FaceDetector-BlazeFace-Short-Range
+Reference tensor preprocessing, anchors and decoding: https://github.com/google-ai-edge/mediapipe/tree/master/mediapipe/modules/face_detection
+Copyright Google LLC. Apache 2.0 full text: scoring/blazeface-LICENSE.txt in the app assets. Custom wrapper uses 0.75 confidence and IoU suppression. Designed for nearby human faces; no identity recognition or proof of focus.

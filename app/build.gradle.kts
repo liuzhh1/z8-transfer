@@ -37,8 +37,8 @@ android {
         applicationId = "com.liuzh.z8transfer"
         minSdk = 29
         targetSdk = 36
-        versionCode = 38
-        versionName = "0.24.0"
+        versionCode = 40
+        versionName = "0.25.1"
         testInstrumentationRunner = "com.liuzh.z8transfer.scoring.NimaInstrumentation"
         testProguardFiles("proguard-test-rules.pro")
     }

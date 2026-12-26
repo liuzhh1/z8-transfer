@@ -154,6 +154,7 @@ internal fun PreviewScoreControls(photo: CameraPhoto, bitmap: Bitmap?, scoring: 
                 Text(result?.advice ?: "用当前显示的预览评价，不额外读取原片", color = matte.muted, style = MaterialTheme.typography.labelSmall)
                 if (!progress.running && progress.error != null) Text(progress.error!!, color = matte.error, style = MaterialTheme.typography.labelSmall)
             }
+            ReviewEntry(photo, bitmap, false, enabled, result?.label, if (progress.running) null else ({ bitmap?.let { onScore(photo, it) }; Unit }))
             TextButton(onClick = { bitmap?.let { onScore(photo, it) } }, enabled = enabled && bitmap != null && !progress.running,
                 modifier = Modifier.testTag("preview-ai-score")) { Text(if (progress.running) "评分中" else if (result == null) "评分" else "复核", color = matte.accent) }
         }

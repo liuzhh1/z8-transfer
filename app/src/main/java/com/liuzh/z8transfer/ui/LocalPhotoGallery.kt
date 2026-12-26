@@ -173,8 +173,9 @@ internal fun LocalPhotoGallery(state: AppState, ftpActive: Boolean,
                         }) { Text("去系统设置调整权限") }
                     }
                     current != null -> {
+                        var reviewImage by remember(current.importKey, revision) { mutableStateOf<ScoreImage?>(null) }
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            key(current.importKey, revision) { LocalBitmapView(current, true) }
+                            key(current.importKey, revision) { LocalBitmapView(current, true) { reviewImage = it } }
                         }
                         Column(Modifier.fillMaxWidth().weight(.55f).verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -184,6 +185,7 @@ internal fun LocalPhotoGallery(state: AppState, ftpActive: Boolean,
                                 Text("美学参考 " + score.label + " / 10 · " + score.source.label)
                                 Text(score.advice, style = MaterialTheme.typography.bodyMedium)
                             } else Text("尚未评价。评分仅供选片参考。")
+                            ReviewEntry(current, reviewImage?.bitmap, true, pause == null, score?.label, if (progress.running) null else ({ scorer.start(listOf(current), photos, false) }))
                             Button(onClick = { scorer.start(listOf(current), photos, false) },
                                 enabled = !progress.running, modifier = Modifier.testTag("local-rate-one")) { Text("离线评价此照片") }
                             Text("RAW 依赖系统解码或缩略图，不支持时会跳过。", style = MaterialTheme.typography.bodySmall)
@@ -253,12 +255,14 @@ internal fun LocalPhotoGallery(state: AppState, ftpActive: Boolean,
 }
 
 @Composable
-private fun LocalBitmapView(photo: CameraPhoto, preview: Boolean) {
+private fun LocalBitmapView(photo: CameraPhoto, preview: Boolean, onLoaded: ((ScoreImage?) -> Unit)? = null) {
+    val notifyLoaded by rememberUpdatedState(onLoaded)
     val app = LocalContext.current.applicationContext
     var image by remember(photo.importKey, preview) { mutableStateOf<ScoreImage?>(null) }
     var finished by remember(photo.importKey, preview) { mutableStateOf(false) }
     LaunchedEffect(photo.importKey, preview) {
         image = withContext(albumIo) { localBitmap(app, photo, if (preview) 1600 else 224, !preview) }
+        notifyLoaded?.invoke(image)
         finished = true
     }
     val shown = image
