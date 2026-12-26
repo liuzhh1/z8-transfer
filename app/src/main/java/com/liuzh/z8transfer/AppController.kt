@@ -195,10 +195,17 @@ class AppController(context: Context) {
         }
     }
 
-    fun connect(device: UsbDevice) {
+    private val connectionPolicies = com.liuzh.z8transfer.core.ConnectionPolicyStore(app)
+    private var autoHandshake = false
+    private var connectingUsb: Int? = null
+    fun pauseActiveStartupConnection() { if (autoHandshake && state.value.connecting) cancelConnection() }
+
+    fun connect(device: UsbDevice, automatic: Boolean = false) {
         startPageAfterWifi = false
+        if (state.value.busy || FtpReceiverService.status.value.active) return
+        connectingUsb = device.deviceId
         val mode = state.value.usbMode
-        connectCamera { attempt ->
+        connectConfigured(automatic, { manager.hasPermission(device) && manager.deviceList.values.any { it.deviceId == device.deviceId && it.deviceName == device.deviceName } }) { attempt ->
             val opened = try { openSelectedUsb<CameraTransport>(mode,
                 system = { UsbMtpTransport.open(manager, device, attempt) },
                 standard = { UsbPtpTransport.open(manager, device, attempt) }) }
@@ -228,6 +235,7 @@ class AppController(context: Context) {
     }
 
     fun forgetWifiProfile() {
+        pauseActiveStartupConnection()
         scope.launch {
             try {
                 wifiProfileGate.withLock {
@@ -242,12 +250,12 @@ class AppController(context: Context) {
 
     fun resumeAutoConnection() { mutableState.update { it.copy(autoConnectPaused = false) } }
 
-    fun connectWifiProfile(profile: WifiProfile) = connectCamera { attempt ->
+    fun connectWifiProfile(profile: WifiProfile, automatic: Boolean = false) = connectConfigured(automatic, { !automatic || state.value.savedWifiProfile == profile }) { attempt ->
         startPageAfterWifi = true
-        mutableState.update { it.copy(connectionMessage = "正在连接 ${profile.ssid}…") }
+        mutableState.update { it.copy(connectionMessage = "正在连接 ${profile.ssid} · 第 ${attempt.number}/${attempt.total} 次") }
         val lease = SavedWifiNetwork.join(app, profile, attempt)
         attempt.ensureActive()
-        mutableState.update { it.copy(connectionMessage = "热点已连接，正在建立相机会话…") }
+        mutableState.update { it.copy(connectionMessage = "热点已连接，正在建立相机会话 · 第 ${attempt.number}/${attempt.total} 次") }
         WifiPtpTransport.open(app, profile.endpoint, attempt, lease.network, lease::close)
     }
 
@@ -270,14 +278,18 @@ class AppController(context: Context) {
         return runCatching { WifiEndpoint(prefs.getString("last-host", "") ?: "", prefs.getInt("last-port", 15740)) }.getOrDefault(WifiEndpoint())
     }
 
-    private fun connectCamera(open: suspend (ConnectionAttempt) -> CameraTransport) {
+    private fun connectCamera(open: suspend (ConnectionAttempt) -> CameraTransport) = connectConfigured(false, {true}, open)
+
+    private fun connectConfigured(automatic: Boolean, valid: () -> Boolean, open: suspend (ConnectionAttempt) -> CameraTransport) {
         if (state.value.busy) return
         if (FtpReceiverService.status.value.active) {
             showError("请先停止 FTP 收片，再连接到遥控或下载模式")
             return
         }
-        lastConnection = open
-        val attempt = ConnectionAttempt()
+        lastConnection = { attempt -> if (!valid()) throw com.liuzh.z8transfer.core.DoNotRetryConnection("请重新选择可用连接"); open(attempt) }
+        val policy = connectionPolicies.read()
+        autoHandshake = automatic
+        var attempt = ConnectionAttempt(policy.seconds * 1000L)
         connectionAttempt = attempt
         mutableState.update { it.copy(connecting = true, cancellingConnection = false, canReconnect = true,
             connectionMessage = "正在建立相机连接…", error = null) }
@@ -292,7 +304,11 @@ class AppController(context: Context) {
                 thumbnailCache.evictAll()
                 previewCache.evictAll()
                 mutableState.update { it.copy(cameraName = null, photos = emptyList(), selected = emptySet(), downloaded = emptySet(), supportsDeletion = false) }
-                val source = open(attempt)
+                val source = com.liuzh.z8transfer.core.connectWithPolicy(policy,
+                    allowed = { valid() && !FtpReceiverService.status.value.active && (!automatic || connectionPolicies.read().launchAuto && !state.value.autoConnectPaused) },
+                    report = { next, index -> attempt = next; connectionAttempt = next
+                        mutableState.update { it.copy(connectionMessage = "建立相机连接 · 第 " + index + "/" + policy.attempts + " 次") }
+                    }, open = open)
                 opened = source
                 ensureActive()
                 attempt.complete()
@@ -333,6 +349,8 @@ class AppController(context: Context) {
                     if (connectionAttempt === attempt) {
                         connectionAttempt = null
                         connectionJob = null
+                        autoHandshake = false
+                        connectingUsb = null
                         mutableState.update { it.copy(connecting = false, cancellingConnection = false) }
                     }
                 }
@@ -348,6 +366,7 @@ class AppController(context: Context) {
             CameraPage.REMOTE -> current.remote.open || current.connecting
             CameraPage.PHOTOS -> current.scanning || current.photosCurrent || current.connecting
         }) return
+        if (page != current.page && current.connecting) cancelConnection()
         if (page == CameraPage.PHOTOS) photoLoadRequested = allowPhotoLoad
         // Hide the gallery immediately. Its current transaction may finish, but no remaining files are enumerated.
         mutableState.update { it.copy(page = page, switchingPage = true,
@@ -472,7 +491,8 @@ class AppController(context: Context) {
     fun disconnect() {
         startPageAfterWifi = false
         pauseAutoConnection()
-        if (state.value.progress.running || state.value.deletion.running || state.value.connecting) return
+        if (state.value.connecting) { cancelConnection(); return }
+        if (state.value.progress.running || state.value.deletion.running) return
         if (state.value.remote.open) { closeRemote(); return }
         mutableScoring.value?.cancel()
         synchronized(remoteActionGate) { parameterWrites.clear() }
@@ -487,6 +507,7 @@ class AppController(context: Context) {
     }
 
     fun onDetached(device: UsbDevice) {
+        if (state.value.connecting && connectingUsb == device.deviceId) { cancelConnection(); return }
         val previous = transport ?: return
         if (previous.usbDeviceId != device.deviceId) return
         onConnectionLost(previous, "相机已断开。已完成的照片已保留；未完成照片可在重连后重新下载")

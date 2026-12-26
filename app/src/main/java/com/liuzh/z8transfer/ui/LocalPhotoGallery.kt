@@ -156,6 +156,7 @@ internal fun LocalPhotoGallery(state: AppState, ftpActive: Boolean,
                         Text(if (current == null) "本地照片" else "本地预览", style = MaterialTheme.typography.titleLarge)
                         Text("手机相册 · 只读", style = MaterialTheme.typography.labelSmall)
                     }
+                    LocalStudioOpenSettings.current?.let { open -> TextButton(onClick = open) { Text("设置") } }
                     TextButton(onClick = { if (current != null) preview = null else onClose() }) {
                         Text(if (current == null) "返回相机照片" else "返回相册")
                     }

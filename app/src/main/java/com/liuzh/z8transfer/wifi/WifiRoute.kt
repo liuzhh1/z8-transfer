@@ -68,7 +68,7 @@ internal class WifiRoute private constructor(
             socket.keepAlive = true
             socket.receiveBufferSize = 4 * 1024 * 1024
             network.bindSocket(socket)
-            socket.connect(InetSocketAddress(InetAddress.getByName(endpoint.host), endpoint.port), 10_000)
+            socket.connect(InetSocketAddress(InetAddress.getByName(endpoint.host), endpoint.port), attempt?.timeoutMs?.toInt() ?: 10_000)
             check(available) { "相机 Wi-Fi 已断开" }
             return socket
         } catch (error: Exception) { runCatching { socket.close() }; throw error }

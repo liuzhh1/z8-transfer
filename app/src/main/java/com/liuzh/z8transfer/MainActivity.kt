@@ -63,8 +63,10 @@ class MainActivity : ComponentActivity() {
     private var retryAfterPermission = false
     private var resumeAfterPermission = false
     private var profileRequest: Job? = null
-    private var automaticAttempts = 0
-    private var automaticProfile: WifiProfile? = null
+    private val connectionPolicies by lazy { com.liuzh.z8transfer.core.ConnectionPolicyStore(this) }
+    private var startupConsumed = false
+    private var startupDispatch: Job? = null
+    private var pendingUsbPermissionId: Int? = null
     private val wifiPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (!z8App.privacyAccepted) return@registerForActivityResult
         if (grants[wifiPermissionName()] == true) controller.state.value.savedWifiProfile?.let { requestProfileConnection(it) }
@@ -81,6 +83,8 @@ class MainActivity : ComponentActivity() {
         override fun onReceive(context: Context, intent: Intent) {
             if (!z8App.privacyAccepted || intent.action != permissionAction) return
             val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java) ?: return
+            if (pendingUsbPermissionId != device.deviceId) return
+            pendingUsbPermissionId = null
             val attached = usbManager.deviceList.values.firstOrNull { it.deviceName == device.deviceName && it.deviceId == device.deviceId }
             if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) && attached != null && usbManager.hasPermission(attached)) {
                 controller.connect(attached)
@@ -90,6 +94,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        startupConsumed = savedInstanceState?.getBoolean("startup_connection_consumed") ?: false
+        pendingUsbPermissionId = savedInstanceState?.getInt("pending_usb_id", -1)?.takeIf { it >= 0 }
         retryAfterPermission = savedInstanceState?.getBoolean("retryAfterPermission") ?: false
         resumeAfterPermission = savedInstanceState?.getBoolean("resumeAfterPermission") ?: false
         enableEdgeToEdge()
@@ -113,7 +119,10 @@ class MainActivity : ComponentActivity() {
                     openSystemPermissions = ::openAppPermissions,
                     withdraw = ::withdrawPrivacy,
                 )
-                StudioSettingsTheme(lowLightChrome = lowLight, privacyActions = privacyActions) {
+                StudioSettingsTheme(lowLightChrome = lowLight, privacyActions = privacyActions, onStartupToggle = { enabled ->
+                    startupConsumed = true
+                    if (!enabled) { startupDispatch?.cancel(); camera.pauseActiveStartupConnection() }
+                }) {
                     Z8Screen(camera, onConnect = ::discover, onDownload = ::download,
                         onDelete = ::beginDeletion, onImmersiveChange = ::setViewerImmersive,
                         onWifiSettings = ::openWifiSettings, onFtp = ::openFtp,
@@ -131,7 +140,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        if (z8App.privacyAccepted) handleAttach(intent)
+        if (z8App.privacyAccepted && savedInstanceState == null) handleAttach(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 z8App.privacyConsent.collectLatest { accepted ->
@@ -140,11 +149,12 @@ class MainActivity : ComponentActivity() {
                     camera.setForeground(true)
                     camera.state.collect { state ->
                         val profile = state.savedWifiProfile
-                        if (profile != automaticProfile) { automaticProfile = profile; automaticAttempts = 0 }
-                        if (state.connected) automaticAttempts = 0
-                        if (z8App.privacyAccepted && profile?.autoConnect == true && state.wifiProfileReady &&
-                            !state.autoConnectPaused && !state.connected && !state.busy && automaticAttempts < 3 && hasWifiPermission() &&
-                            !FtpReceiverService.status.value.active) requestProfileConnection(profile, automatic = true)
+                        if (profile != null && com.liuzh.z8transfer.core.shouldAutoJoin(connectionPolicies.read(), startupConsumed,
+                            z8App.privacyAccepted, profile.autoConnect, state.wifiProfileReady, state.autoConnectPaused,
+                            state.connected || state.busy, hasWifiPermission(), FtpReceiverService.status.value.active)) {
+                            startupConsumed = true
+                            requestProfileConnection(profile, automatic = true)
+                        }
                     }
                 }
             }
@@ -176,22 +186,24 @@ class MainActivity : ComponentActivity() {
             if (automatic) return
             profileRequest?.cancel()
         }
+        startupConsumed = true
+        if (!automatic) pendingUsbPermissionId = null
+        val initialPage = controller.state.value.page
         profileRequest = lifecycleScope.launch {
             try {
-                if (automatic) delay(listOf(400L, 1_500L, 4_000L)[automaticAttempts.coerceAtMost(2)])
-                else { automaticAttempts = 0; controller.saveWifiProfile(profile) }
+                if (automatic) delay(400L)
+                else controller.saveWifiProfile(profile)
                 ensureActive()
                 val state = controller.state.first { !it.switchingPage }
                 if (!z8App.privacyAccepted || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || state.busy || FtpReceiverService.status.value.active) return@launch
-                if (automatic && (state.connected || state.autoConnectPaused || profile != state.savedWifiProfile)) return@launch
+                if (automatic && (state.page != initialPage || !connectionPolicies.read().launchAuto || state.connected || state.autoConnectPaused || profile != state.savedWifiProfile)) return@launch
                 if (!hasWifiPermission()) {
                     if (!automatic) wifiPermission.launch(if (Build.VERSION.SDK_INT >= 33) arrayOf(wifiPermissionName())
                         else arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
                     return@launch
                 }
                 if (!automatic) controller.resumeAutoConnection()
-                automaticAttempts++
-                controller.connectWifiProfile(profile)
+                controller.connectWifiProfile(profile, automatic)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 if (!z8App.privacyAccepted) return@launch
@@ -199,6 +211,7 @@ class MainActivity : ComponentActivity() {
                 controller.showError("保存或连接 Wi-Fi 失败：${error.message}")
             }
         }
+        if (automatic) startupDispatch = profileRequest
     }
 
     private fun discover() {
@@ -215,6 +228,7 @@ class MainActivity : ComponentActivity() {
         if (!z8App.privacyAccepted) return
         controller.pauseAutoConnection()
         profileRequest?.cancel()
+        pendingUsbPermissionId = null
         if (controller.state.value.connecting) controller.cancelConnection()
         startActivity(Intent(this, FtpActivity::class.java))
     }
@@ -225,14 +239,17 @@ class MainActivity : ComponentActivity() {
         catch (_: Exception) { controller.showError("无法打开系统设置，请手动在手机设置中连接相机 Wi-Fi 后返回") }
     }
 
-    private fun requestConnection(device: UsbDevice) {
+    private fun requestConnection(device: UsbDevice, automatic: Boolean = false) {
         if (!z8App.privacyAccepted) return
         if (controller.state.value.busy) return
-        controller.pauseAutoConnection()
-        if (usbManager.hasPermission(device)) controller.connect(device) else {
+        startupConsumed = true
+        profileRequest?.cancel()
+        if (!automatic) controller.pauseAutoConnection()
+        if (usbManager.hasPermission(device)) controller.connect(device, automatic) else {
             // Package-scoped mutable intent lets the USB system supply its result extras.
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
             val result = PendingIntent.getBroadcast(this, device.deviceId, Intent(permissionAction).setPackage(packageName), flags)
+            pendingUsbPermissionId = device.deviceId
             usbManager.requestPermission(device, result)
         }
     }
@@ -274,10 +291,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleAttach(intent: Intent?) {
-        if (z8App.privacyAccepted && intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+        if (z8App.privacyAccepted && !controller.state.value.connected && !controller.state.value.busy && !controller.state.value.autoConnectPaused && connectionPolicies.read().launchAuto && intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
             if (device?.vendorId == 0x04b0) {
-                if (usbManager.hasPermission(device)) requestConnection(device)
+                if (usbManager.hasPermission(device)) requestConnection(device, automatic = true)
                 else controller.showError("USB 相机已接入，请点击连接相机并按系统提示授权")
             }
         }
@@ -287,6 +304,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() { if (z8App.privacyAccepted) controller.setForeground(false); super.onStop() }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); handleAttach(intent) }
-    override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("retryAfterPermission", retryAfterPermission); outState.putBoolean("resumeAfterPermission", resumeAfterPermission); super.onSaveInstanceState(outState) }
+    override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("startup_connection_consumed", startupConsumed); outState.putInt("pending_usb_id", pendingUsbPermissionId ?: -1); outState.putBoolean("retryAfterPermission", retryAfterPermission); outState.putBoolean("resumeAfterPermission", resumeAfterPermission); super.onSaveInstanceState(outState) }
     override fun onDestroy() { unregisterReceiver(permissionReceiver); super.onDestroy() }
 }

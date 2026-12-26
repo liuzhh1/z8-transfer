@@ -3,7 +3,7 @@ package com.liuzh.z8transfer.core
 import kotlinx.coroutines.CancellationException
 
 /** Owns abort handlers until a completed handshake hands its resources to a transport. */
-class ConnectionAttempt {
+class ConnectionAttempt(val timeoutMs: Long = 45_000L, val number: Int = 1, val total: Int = 1) {
     private val handlers = mutableListOf<() -> Unit>()
     private var cancelled = false
     private var completed = false

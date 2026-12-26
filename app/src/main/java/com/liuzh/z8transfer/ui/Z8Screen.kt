@@ -413,6 +413,7 @@ internal fun TransferContent(
                     }
                     if (state.page == CameraPage.PHOTOS) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("相机照片", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        LocalStudioOpenSettings.current?.let { open -> TextButton(onClick = open, modifier = Modifier.testTag("gallery-settings")) { Text("设置") } }
                         OutlinedButton(onClick = { localOpen = true }, modifier = Modifier.testTag("open-local-gallery")) { Text("本地照片") }
                     }
                     Surface(color = chromeColors.surfaceContainerHigh, shape = MaterialTheme.shapes.large, contentColor = chromeColors.onSurface,

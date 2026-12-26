@@ -30,7 +30,7 @@ internal class SavedWifiNetwork private constructor(private val manager: Connect
 
     companion object {
         suspend fun join(context: Context, profile: WifiProfile, attempt: ConnectionAttempt): SavedWifiNetwork =
-            withTimeoutOrNull(45_000) { suspendCancellableCoroutine<SavedWifiNetwork> { result ->
+            withTimeoutOrNull(attempt.timeoutMs) { suspendCancellableCoroutine<SavedWifiNetwork> { result ->
                 val manager = context.getSystemService(ConnectivityManager::class.java)
                 val lease = SavedWifiNetwork(manager)
                 val specifier = WifiNetworkSpecifier.Builder().setSsid(profile.ssid).apply {
@@ -60,14 +60,14 @@ internal class SavedWifiNetwork private constructor(private val manager: Connect
                     }
                     override fun onUnavailable() {
                         lease.close()
-                        if (result.isActive) result.resumeWithException(IOException("未能连接保存的相机热点，请检查相机 Wi-Fi、热点名称和密码"))
+                        if (result.isActive) result.resumeWithException(com.liuzh.z8transfer.core.DoNotRetryConnection("系统未同意或找不到相机热点，本次不会重复弹窗。请检查热点名称和密码后手动连接。"))
                     }
                 }
                 lease.callback = callback
                 result.invokeOnCancellation { lease.close() }
                 try {
                     attempt.onAbort(lease::close)
-                    manager.requestNetwork(request, callback, 30_000)
+                    manager.requestNetwork(request, callback, attempt.timeoutMs.toInt())
                     if (lease.closed.get()) runCatching { manager.unregisterNetworkCallback(callback) }
                 } catch (error: Exception) {
                     lease.close()

@@ -6,6 +6,7 @@ import android.os.Build
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -46,11 +47,14 @@ internal enum class StudioTip { CONNECTION, SELECTION, FILTER, DOWNLOAD, REMOTE,
 internal data class StudioPreferences(
     val appearance: StudioAppearance = StudioAppearance.SYSTEM,
     val style: StudioStyle = StudioStyle.AMBER,
-    val hiddenTips: Set<StudioTip> = emptySet()
+    val hiddenTips: Set<StudioTip> = emptySet(),
+    val connection: com.liuzh.z8transfer.core.ConnectionPolicy = com.liuzh.z8transfer.core.ConnectionPolicy()
 )
 
 internal class StudioSettingsStore(context: Context) {
     private val data = context.applicationContext.getSharedPreferences("studio_preferences_v1", Context.MODE_PRIVATE)
+    private val connections = com.liuzh.z8transfer.core.ConnectionPolicyStore(context)
+    internal fun setConnection(value: com.liuzh.z8transfer.core.ConnectionPolicy) { connections.write(value); preferences=read() }
     internal var preferences by mutableStateOf(read())
         private set
 
@@ -80,7 +84,7 @@ internal class StudioSettingsStore(context: Context) {
         return StudioPreferences(
             StudioAppearance.entries.firstOrNull { it.name == appearance } ?: StudioAppearance.SYSTEM,
             StudioStyle.entries.firstOrNull { it.name == style } ?: StudioStyle.AMBER,
-            StudioTip.entries.filterTo(linkedSetOf()) { it.name in keys }
+            StudioTip.entries.filterTo(linkedSetOf()) { it.name in keys }, connections.read()
         )
     }
 }
@@ -98,6 +102,7 @@ internal fun StudioSettingsTheme(
     store: StudioSettingsStore = rememberStudioStore(),
     lowLightChrome: Boolean = false,
     privacyActions: PrivacyActions? = null,
+    onStartupToggle: (Boolean) -> Unit = {},
     content: @Composable () -> Unit
 ) {
     DisposableEffect(store) {
@@ -121,7 +126,7 @@ internal fun StudioSettingsTheme(
     CompositionLocalProvider(LocalStudioSettings provides access, LocalStudioOpenSettings provides open) {
         Z8Theme(darkTheme = dark, style = prefs.style, highContrast = highContrast) {
             content()
-            if (show) StudioSettingsDialog(store, privacyActions) { show = false }
+            if (show) StudioSettingsDialog(store, privacyActions, onStartupToggle) { show = false }
         }
     }
 }
@@ -154,26 +159,26 @@ private fun rememberSystemContrast(): Boolean {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StudioSettingsDialog(store: StudioSettingsStore, privacyActions: PrivacyActions?, onClose: () -> Unit) {
+private fun StudioSettingsDialog(store: StudioSettingsStore, privacyActions: PrivacyActions?, onStartupToggle: (Boolean) -> Unit, onClose: () -> Unit) {
     val preferences = store.preferences
     val palette = LocalStudioPalette.current
     val colors = palette.colors
     val type = MaterialTheme.typography
     var resetDone by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 14.dp, vertical = 10.dp),
+        BoxWithConstraints(Modifier.fillMaxSize().background(colors.surface).safeDrawingPadding(),
             contentAlignment = Alignment.Center) {
             val panelHeight = maxHeight
             Surface(
-                modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().heightIn(max = panelHeight)
+                modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth().height(panelHeight)
                     .testTag("studio-settings-dialog"),
-                shape = MaterialTheme.shapes.extraLarge, color = colors.surface, contentColor = colors.onSurface,
+                shape = androidx.compose.ui.graphics.RectangleShape, color = colors.surface, contentColor = colors.onSurface,
                 border = BorderStroke(1.dp, colors.outlineVariant),
             ) {
                 Column {
                     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)) {
-                        Text("工作台设置", style = type.headlineSmall, modifier = Modifier.semantics { heading() })
-                        Text("外观与提示", color = colors.onSurfaceVariant, style = type.bodySmall)
+                        Text("全局设置", style = type.headlineSmall, modifier = Modifier.semantics { heading() })
+                        Text("连接、外观、功能提示与隐私", color = colors.onSurfaceVariant, style = type.bodySmall)
                     }
                     HorizontalDivider(color = colors.outlineVariant)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
@@ -186,6 +191,11 @@ private fun StudioSettingsDialog(store: StudioSettingsStore, privacyActions: Pri
                             StudioAppearance.entries.forEach { option ->
                                 AppearanceOption(option, preferences.appearance == option) { store.setAppearance(option) }
                             }
+                        }
+                        HorizontalDivider(color = colors.outlineVariant)
+                        ConnectionSettingsSection(preferences.connection) { next ->
+                            val toggleChanged = next.launchAuto != preferences.connection.launchAuto
+                            store.setConnection(next); if (toggleChanged) onStartupToggle(next.launchAuto)
                         }
                         HorizontalDivider(color = colors.outlineVariant)
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

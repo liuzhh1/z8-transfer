@@ -63,7 +63,7 @@ internal fun WifiConnectionDialog(enabled: Boolean, initial: WifiEndpoint,
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(automatic, { automatic = it })
-                        Text("打开 App 时自动连接")
+                        Text("允许此热点用于启动自动连接（同时受全局设置控制）")
                     }
                     if (initialProfile != null) TextButton(onClick = { onForget(); onDismiss() }) { Text("删除已保存配置") }
                 } else {

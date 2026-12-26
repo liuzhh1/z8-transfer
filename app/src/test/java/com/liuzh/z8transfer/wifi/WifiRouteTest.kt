@@ -101,12 +101,12 @@ class WifiRouteTest {
 
     @Test fun cancellingHandshakeClosesItsSocketAndReleasesItsRoute() {
         addWifi()
-        val attempt = ConnectionAttempt()
+        val attempt = ConnectionAttempt(60_000L)
         WifiRoute.acquire(context, WifiEndpoint()).use { route ->
             attempt.onAbort(route::close)
             var closed = false
             val socket = object : Socket() {
-                override fun connect(address: SocketAddress, timeout: Int) = Unit
+                override fun connect(address: SocketAddress, timeout: Int) { assertEquals(60_000,timeout) }
                 override fun close() { closed = true }
             }
             route.socket(socket, attempt)
