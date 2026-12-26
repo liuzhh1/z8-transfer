@@ -11,6 +11,12 @@ Android 10 及以上、ARM64。当前 GitHub 下载包沿用 `com.liuzh.z8transf
 | GitHub 发布页 | versionCode | 发布状态与渠道 | 安装包 |
 | --- | ---: | --- | --- |
 | [v0.27.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0) | 42 | Latest · ARM64 兼容版 | [Z8Transfer-v0.27.0-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk) |
+| [v0.26.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.26.0) | 41 | 历史预发布 · Beta | [Z8Transfer-v0.26.0-beta-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.26.0/Z8Transfer-v0.26.0-beta-arm64-full.apk) |
+| [v0.25.1](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.25.1) | 40 | 历史预发布 · Beta | [Z8Transfer-v0.25.1-beta-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.25.1/Z8Transfer-v0.25.1-beta-arm64-full.apk) |
+| [v0.24.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.24.0) | 38 | 历史预发布 · Beta | [Z8Transfer-v0.24.0-beta-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.24.0/Z8Transfer-v0.24.0-beta-arm64-full.apk) |
+| [v0.23.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.23.0) | 37 | 历史预发布 · Beta | [Z8Transfer-v0.23.0-beta-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.23.0/Z8Transfer-v0.23.0-beta-arm64-full.apk) |
+| [v0.22.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.22.0) | 36 | 历史预发布 · Beta | [Z8Transfer-v0.22.0-beta-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.22.0/Z8Transfer-v0.22.0-beta-arm64-full.apk) |
+| [v0.21.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.21.0) | 35 | 历史预发布 · Beta | [Z8Transfer-v0.21.0-beta-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.21.0/Z8Transfer-v0.21.0-beta-full.apk) |
 | [v0.20.1](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1) | 34 | 预发布 · Beta | [Z8Transfer-v0.20.1-beta-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.20.1/Z8Transfer-v0.20.1-beta-full.apk) |
 | [v0.19.1](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.19.1) | 32 | 预发布 · Beta | [Z8Transfer-v0.19.1-beta-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.19.1/Z8Transfer-v0.19.1-beta-full.apk) |
 | [v0.17.5](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.5) | 27 | 预发布 · Beta | [Z8Transfer-v0.17.5-beta-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.5/Z8Transfer-v0.17.5-beta-full.apk) |
@@ -28,7 +34,7 @@ Android 10 及以上、ARM64。当前 GitHub 下载包沿用 `com.liuzh.z8transf
 | [v0.14.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.14.0) | 16 | 预发布 | [Z8Transfer-v0.14.0.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.14.0/Z8Transfer-v0.14.0.apk) |
 | [v0.13.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.13.0) | 15 | 预发布 | [Z8Transfer-v0.13.0.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.13.0/Z8Transfer-v0.13.0.apk) |
 
-v0.19.1 已补齐原始 APK，文件摘要与发布时记录一致。v0.21.0 至 v0.26.0 的改动随 v0.27.0 集中发布。下表另列开发版本，只有上表中的包提供 GitHub 下载。
+v0.19.1 已补齐原始 APK，文件摘要与发布时记录一致。v0.21.0、v0.22.0、v0.23.0、v0.24.0、v0.25.1、v0.26.0 已补发原始 APK，标为历史预发布。下表另列开发版本，只有上表中的包提供 GitHub 下载。
 
 ## 逐版说明
 
