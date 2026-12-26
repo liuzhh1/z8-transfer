@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -175,6 +176,9 @@ internal fun TransferContent(
         }
     }
     var report by remember { mutableStateOf(false) }
+    var transferCenter by rememberSaveable { mutableStateOf(false) }
+    var reviewDownloadScope by rememberSaveable { mutableStateOf(false) }
+    var selectionMenu by remember { mutableStateOf(false) }
     var deleteReport by remember { mutableStateOf(false) }
     var deletionPlan by remember { mutableStateOf<DeletionPlan?>(null) }
     var viewing by remember { mutableStateOf<Pair<List<CameraPhoto>, Int>?>(null) }
@@ -197,9 +201,15 @@ internal fun TransferContent(
         }
     }
     val selectionMode = selectionModeRequested || state.selected.isNotEmpty()
-    val hiddenSelections = remember(state.selected, visible) {
-        val visibleKeys = visible.asSequence().map { it.key }.toSet()
-        state.selected.count { it !in visibleKeys }
+    val visibleKeys = remember(visible) { visible.asSequence().map { it.key }.toSet() }
+    val visibleSelection = remember(selected, visibleKeys) { selected.filter { it.key in visibleKeys } }
+    val hiddenSelections = selected.size - visibleSelection.size
+    val queueAvailable = state.progress.running || state.pendingDownloadCount > 0 || state.progress.totalFiles > 0 ||
+        state.progress.stopped || state.progress.saved + state.progress.skipped + state.progress.failed > 0
+    fun applyGallerySelection(keys: Set<String>) {
+        if (onSelectionChange != null) onSelectionChange(keys) else {
+            state.photos.filter { (it.key in keys) != (it.key in state.selected) }.forEach(onToggle)
+        }
     }
     val navBlock = when {
         state.progress.running -> "下载进行中，请等当前任务结束再切换页面。"
@@ -237,11 +247,7 @@ internal fun TransferContent(
         }
     }
     LaunchedEffect(navBlock, state.connecting) { if (navBlock == null && !state.connecting) tabNotice = false }
-    val selectionGesture = Modifier.dragSelect(grid, visible, state.selected, !state.busy) { keys ->
-        if (onSelectionChange != null) onSelectionChange(keys) else {
-            state.photos.filter { (it.key in keys) != (it.key in state.selected) }.forEach(onToggle)
-        }
-    }
+    val selectionGesture = Modifier.dragSelect(grid, visible, state.selected, !state.busy, ::applyGallerySelection)
     // One transition coordinates every chrome element. Keep the grid instance and its scroll state.
     val chrome = updateTransition(collapsed, label = "photo-chrome")
     val bottomNav = updateTransition(immersiveGallery, label = "photo-tab-visibility")
@@ -307,6 +313,7 @@ internal fun TransferContent(
     val chromeColors = studioPalette.colors
     val navigationHeight = studioNavigationHeight()
     val hasDock = state.page == CameraPage.PHOTOS && (selected.isNotEmpty() || state.progress.running || state.deletion.running)
+    var dockMeasuredHeight by remember { mutableIntStateOf(0) }
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         val density = LocalDensity.current
         val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -373,8 +380,8 @@ internal fun TransferContent(
                         modifier = Modifier.fillMaxWidth().testTag("camera-connection-card")) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(state.cameraName ?: "Nikon Z8", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(if (state.connected) "● ${state.connectionLabel} 已连接 · 照片与视频" else state.savedWifiProfile?.let { "已保存 · ${it.ssid}" } ?: "配置相机后即可自动连接", color = chromeColors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Text(state.cameraName ?: "相机未连接", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (state.connected) "● ${state.connectionLabel} 已连接 · 照片与视频" else state.savedWifiProfile?.let { "上次 Wi-Fi · ${it.ssid}" } ?: "支持相机 Wi-Fi 与 USB 直连", color = chromeColors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             }
                             Button(onClick = if (!state.connected) ::connectPreferred
                                 else if (state.page == CameraPage.PHOTOS) { { if (firstLoadNeeded) loadDialog = true else onRefresh() } }
@@ -427,19 +434,9 @@ internal fun TransferContent(
                     if (state.page == CameraPage.PHOTOS && state.connected) StudioTips(
                         "photos", StudioTip.SELECTION, StudioTip.FILTER, StudioTip.DOWNLOAD, showSummary = false,
                     )
-                    if (state.pendingDownloadCount > 0 && state.page == CameraPage.PHOTOS) {
-                        Surface(color = studioPalette.warning, contentColor = studioPalette.onWarning,
-                            modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
-                            Row(Modifier.fillMaxWidth().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("待恢复 ${state.pendingDownloadCount} 个文件", style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.weight(1f))
-                                TextButton(onClick = onResumeDownloads, enabled = state.connected && state.photosCurrent && state.storageReady && !state.busy,
-                                    colors = ButtonDefaults.textButtonColors(contentColor = studioPalette.onWarning),
-                                    modifier = Modifier.heightIn(min = 48.dp).testTag("resume-downloads")) { Text("恢复下载") }
-                            }
-                        }
-                        if (!state.photosCurrent) Text("重连并读取对应存储卡的照片列表后可恢复", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    if (queueAvailable && state.page != CameraPage.REMOTE) TransferCenterEntry(
+                        state = state, onOpen = { transferCenter = true }, modifier = Modifier.padding(top = 8.dp),
+                    )
                     if (state.connected && state.page == CameraPage.PHOTOS && !firstLoadNeeded) {
                         if (onLoadPhotos != null) TextButton(onClick = { loadDialog = true },
                             enabled = !state.switchingPage && !state.stoppingScan && !state.progress.running && !state.deletion.running,
@@ -490,9 +487,9 @@ internal fun TransferContent(
                 if (tabNotice) Text(navBlock ?: "请先完成或取消连接，再进入 FTP 收片。",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 18.dp)
                         .testTag("navigation-block-reason").semantics { liveRegion = LiveRegionMode.Polite })
-                if (state.page == CameraPage.PHOTOS && !state.progress.running && state.progress.totalFiles > 0) {
+                if (state.page == CameraPage.PHOTOS && !state.progress.running && state.progress.failed > 0) {
                     GalleryTransferResult(state.progress,
-                        if (state.connected && !state.busy && state.progress.failed > 0) ({ onDownload(true) }) else null,
+                        if (state.connected && state.storageReady && !state.busy) ({ onDownload(true) }) else null,
                         onDetails = { report = true }, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
                 }
                 if (!state.connected && state.page == CameraPage.REMOTE) {
@@ -536,7 +533,10 @@ internal fun TransferContent(
                     }
                 } else if (state.page == CameraPage.HOME) {
                     HomeWorkspace(state.connected, state.page, state.savedWifiProfile, state.connecting, Modifier.weight(1f),
-                        ::navigate, { wifi = true }, onFtp?.let { ::openFtpWorkspace })
+                        ::navigate, { wifi = true }, onFtp?.let { ::openFtpWorkspace },
+                        openUsb = if (onProfileConnect != null) ({ onConnect() }) else null,
+                        onTransferCenter = { transferCenter = true }, hasTransferActivity = queueAvailable,
+                        connectionsEnabled = !state.busy && !ftpActive)
                 } else if (state.page != CameraPage.PHOTOS) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(if (state.page == CameraPage.REMOTE) {
@@ -571,7 +571,8 @@ internal fun TransferContent(
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                         contentPadding = PaddingValues(start = 4.dp, end = 4.dp,
                             top = gridTop,
-                            bottom = if (hasDock && !state.progress.running && !state.deletion.running) 230.dp else if (hasDock) 144.dp else 16.dp)) {
+                            bottom = if (hasDock && dockMeasuredHeight > 0) with(density) { dockMeasuredHeight.toDp() } + 20.dp
+                                else if (hasDock) 152.dp else 16.dp)) {
                         items(visible, key = { it.key }) { file ->
                             FileTile(file, file.key in state.selected, file.key in state.downloaded, state.busy,
                                 state.scanning || state.progress.running || state.deletion.running || grid.isScrollInProgress || chrome.isRunning, thumbnail,
@@ -602,7 +603,9 @@ internal fun TransferContent(
             if (hasDock) Surface(color = chromeColors.surfaceContainerHigh, contentColor = chromeColors.onSurface, shadowElevation = 4.dp,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shape = MaterialTheme.shapes.large,
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom=dockBottom)
-                    .padding(start=cutoutLeft,end=cutoutRight).padding(10.dp).testTag("selection-dock")) {
+                    .padding(start=cutoutLeft,end=cutoutRight).padding(10.dp)
+                    .heightIn(max = maxHeight * .54f).onSizeChanged { dockMeasuredHeight = it.height }
+                    .testTag("selection-dock")) {
                 Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp)) {
                     when {
                         state.deletion.running -> {
@@ -611,43 +614,66 @@ internal fun TransferContent(
                             TextButton(onClick = onStop) { Text("完成当前项后停止后续删除") }
                         }
                         state.progress.running -> {
-                            TransferWorkflowStatus(state.progress)
+                            Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                                TransferWorkflowStatus(state.progress)
+                            }
                             TextButton(onClick = onStop, enabled = !state.progress.stopRequested) { Text(if (state.progress.stopRequested) "正在停止后续…" else "完成当前文件后停止") }
                         }
                         else -> {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("已选 ${selected.size} 个文件", fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-                                TextButton(onClick = onClearSelection, enabled = !state.busy, contentPadding = PaddingValues(0.dp)) { Text("清空", fontSize = 11.sp) }
-                                Text(selectionSize(downloadPlan.files), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (hiddenSelections > 0) Text("含 ${hiddenSelections} 个不在当前筛选结果中的文件",
-                                style = MaterialTheme.typography.bodySmall, color = chromeColors.onSurfaceVariant,
-                                modifier = Modifier.testTag("gallery-hidden-selection"))
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = onMarkSelected, enabled = !state.busy, modifier = Modifier.testTag("mark-selected")) {
-                                    Text(if (selected.all { it.importKey in state.marked }) "取消标记" else "标记选片", fontSize = 12.sp)
+                            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("已选 ${selected.size} 个文件", fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+                                    TextButton(onClick = onClearSelection, enabled = !state.busy, contentPadding = PaddingValues(0.dp)) { Text("清空", fontSize = 11.sp) }
+                                    Text(selectionSize(downloadPlan.files), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                FilterMenu(state.rawJpegMode.label, RawJpegMode.entries.map { it to it.label }, onRawJpegModeChange)
-                                TextButton(onClick = { viewing = selected.toList() to 0 }, enabled = selected.isNotEmpty() && !state.busy,
-                                    modifier = Modifier.heightIn(min = 48.dp).testTag("gallery-preview-selected")) {
-                                    Text("预览选中", style = MaterialTheme.typography.labelMedium)
+                                if (hiddenSelections > 0) Text(
+                                    "当前显示 ${visibleSelection.size} 项 · 另选 ${hiddenSelections} 项不在此筛选中",
+                                    style = MaterialTheme.typography.bodySmall, color = chromeColors.onSurfaceVariant,
+                                    modifier = Modifier.testTag("gallery-hidden-selection"))
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = onMarkSelected, enabled = !state.busy, modifier = Modifier.testTag("mark-selected")) {
+                                        Text(if (selected.all { it.importKey in state.marked }) "取消标记" else "标记选片", fontSize = 12.sp)
+                                    }
+                                    FilterMenu(state.rawJpegMode.label, RawJpegMode.entries.map { it to it.label }, onRawJpegModeChange)
+                                    TextButton(onClick = { viewing = selected.toList() to 0 }, enabled = selected.isNotEmpty() && !state.busy,
+                                        modifier = Modifier.heightIn(min = 48.dp).testTag("gallery-preview-selected")) {
+                                        Text("预览选中", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                                if (state.rawJpegMode != RawJpegMode.SELECTED) Text(
+                                    "按同卡同目录配对 · 下载 ${downloadPlan.files.size} 个文件" +
+                                        if (downloadPlan.unmatchedPhotos > 0) " · ${downloadPlan.unmatchedPhotos} 项无对应格式" else "",
+                                    fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (collapsed) TextButton(onClick = ::endSelection, enabled = !state.busy,
+                                    modifier = Modifier.heightIn(min = 48.dp)) { Text("退出选片") }
+                                if (!state.supportsDeletion) Text(state.deletionUnavailableReason, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Button(onClick = { if (hiddenSelections == 0) onDownload(false) else reviewDownloadScope = true },
+                                    enabled = state.connected && !state.busy && state.storageReady && downloadPlan.files.isNotEmpty(),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("gallery-download-primary")) {
+                                    Text("下载 ${downloadPlan.files.size} 个原文件", style = MaterialTheme.typography.labelLarge)
+                                }
+                                Box {
+                                    OutlinedButton(onClick = { selectionMenu = true }, enabled = !state.busy,
+                                        contentPadding = PaddingValues(horizontal = 12.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp).testTag("gallery-selection-more")
+                                            .semantics { contentDescription = "更多选片操作" }) { Text("更多") }
+                                    DropdownMenu(selectionMenu, { selectionMenu = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text("删除相机文件", color = if (state.supportsDeletion) chromeColors.error else chromeColors.onSurfaceVariant) },
+                                            onClick = {
+                                                selectionMenu = false
+                                                selected.firstOrNull()?.let { deletionPlan = DeletionPlan(it.sessionId, selected.toList()) }
+                                            },
+                                            enabled = state.connected && !state.busy && state.supportsDeletion && selected.isNotEmpty(),
+                                            modifier = Modifier.testTag("gallery-delete-selection"),
+                                        )
+                                    }
                                 }
                             }
-                            if (state.rawJpegMode != RawJpegMode.SELECTED) Text(
-                                "按同卡同目录配对 · 下载 ${downloadPlan.files.size} 个文件" +
-                                    if (downloadPlan.unmatchedPhotos > 0) " · ${downloadPlan.unmatchedPhotos} 项无对应格式" else "",
-                                fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { deletionPlan = DeletionPlan(selected.first().sessionId, selected.toList()) },
-                                    enabled = state.connected && !state.busy && state.supportsDeletion,
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("删除相机文件", style = MaterialTheme.typography.labelLarge) }
-                                Button(onClick = { onDownload(false) }, enabled = state.connected && !state.busy && state.storageReady && downloadPlan.files.isNotEmpty(),
-                                    modifier = Modifier.weight(1.25f).heightIn(min = 48.dp)) { Text("下载 ${downloadPlan.files.size} 个原文件", style = MaterialTheme.typography.labelLarge) }
-                            }
-                            if (collapsed) TextButton(onClick = ::endSelection, enabled = !state.busy,
-                                modifier = Modifier.heightIn(min = 48.dp)) { Text("退出选片") }
-                            if (!state.supportsDeletion) Text(state.deletionUnavailableReason, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -669,8 +695,24 @@ internal fun TransferContent(
     if (wifi) WifiConnectionDialog(!state.busy, state.savedWifiProfile?.endpoint ?: wifiEndpoint, onWifiSettings,
         onConnect = { endpoint -> wifi = false; onWifiConnect(endpoint) }, onDismiss = { wifi = false }, initialProfile = state.savedWifiProfile, onForget = onForgetProfile,
         onProfileConnect = onProfileConnect?.let { connect -> { profile -> wifi = false; connect(profile) } })
+    if (transferCenter) TransferCenterDialog(
+        state = state, onClose = { transferCenter = false }, onStop = onStop,
+        onResume = onResumeDownloads, onRetry = { onDownload(true) },
+        onResults = { transferCenter = false; report = true },
+        onOpenPhotos = { transferCenter = false; if (state.page != CameraPage.PHOTOS) navigate(CameraPage.PHOTOS) },
+    )
+    if (reviewDownloadScope && hiddenSelections > 0) DownloadScopeDialog(
+        visibleCount = visibleSelection.size, hiddenCount = hiddenSelections, plannedCount = downloadPlan.files.size,
+        canDownload = state.connected && !state.busy && state.storageReady && downloadPlan.files.isNotEmpty(),
+        onDownloadAll = { reviewDownloadScope = false; onDownload(false) },
+        onKeepVisible = { reviewDownloadScope = false; applyGallerySelection(visibleSelection.map { it.key }.toSet()) },
+        onClose = { reviewDownloadScope = false },
+    )
+    LaunchedEffect(hiddenSelections, state.page) {
+        if (hiddenSelections == 0 || state.page != CameraPage.PHOTOS) reviewDownloadScope = false
+    }
     if (info) BasicDialog("连接信息", diagnosticReport.ifBlank { "正在读取本机连接环境…" }) { info = false }
-    if (report) ReportDialog(state.progress, { report = false }, if (state.connected && !state.busy && state.progress.failed > 0) {
+    if (report) ReportDialog(state.progress, { report = false }, if (state.connected && state.storageReady && !state.busy && state.progress.failed > 0) {
         { report = false; onDownload(true) }
     } else null)
     if (deleteReport) BasicDialog("相机删除结果", "已删除 ${state.deletion.deleted} · 未成功 ${state.deletion.failed}\n" +
@@ -737,7 +779,7 @@ private fun FileTile(file: CameraPhoto, selected: Boolean, downloaded: Boolean, 
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (selected) Box(Modifier.fillMaxSize().border(2.dp, MaterialTheme.colorScheme.primary, shape))
-        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (compact) 0.dp else 48.dp) {
+        if (selectionMode || !compact) CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (compact) 0.dp else 48.dp) {
             Checkbox(selected, if (selectionMode) null else ({ onSelect() }), enabled = !busy,
                 colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary, uncheckedColor = matte.onPanel,
                     checkmarkColor = MaterialTheme.colorScheme.onPrimary),

@@ -97,6 +97,7 @@ internal val LocalStudioOpenSettings = staticCompositionLocalOf<(() -> Unit)?> {
 internal fun StudioSettingsTheme(
     store: StudioSettingsStore = rememberStudioStore(),
     lowLightChrome: Boolean = false,
+    privacyActions: PrivacyActions? = null,
     content: @Composable () -> Unit
 ) {
     DisposableEffect(store) {
@@ -120,7 +121,7 @@ internal fun StudioSettingsTheme(
     CompositionLocalProvider(LocalStudioSettings provides access, LocalStudioOpenSettings provides open) {
         Z8Theme(darkTheme = dark, style = prefs.style, highContrast = highContrast) {
             content()
-            if (show) StudioSettingsDialog(store) { show = false }
+            if (show) StudioSettingsDialog(store, privacyActions) { show = false }
         }
     }
 }
@@ -153,7 +154,7 @@ private fun rememberSystemContrast(): Boolean {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StudioSettingsDialog(store: StudioSettingsStore, onClose: () -> Unit) {
+private fun StudioSettingsDialog(store: StudioSettingsStore, privacyActions: PrivacyActions?, onClose: () -> Unit) {
     val preferences = store.preferences
     val palette = LocalStudioPalette.current
     val colors = palette.colors
@@ -230,6 +231,10 @@ private fun StudioSettingsDialog(store: StudioSettingsStore, onClose: () -> Unit
                                 enabled = preferences.hiddenTips.isNotEmpty(),
                                 modifier = Modifier.heightIn(min = 48.dp).testTag("studio-tips-reset"),
                             ) { Text("恢复全部功能提示") }
+                        }
+                        if (privacyActions != null) {
+                            HorizontalDivider(color = colors.outlineVariant)
+                            PrivacySettingsSection(privacyActions)
                         }
                     }
                     HorizontalDivider(color = colors.outlineVariant)

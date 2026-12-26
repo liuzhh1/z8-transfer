@@ -222,26 +222,39 @@ private fun RulerParameterEditor(parameter: ShootingParameter, state: RemoteUiSt
     editorStyle: ParameterEditorStyle, controlOpacity: Float, onSettings: () -> Unit) {
     val camera = LocalStudioPalette.current.camera
     val scale = remember(parameter.setting, parameter.options, parameter.manualRange, parameter.property?.code) { ParameterScale(parameter) }
-    val actual = parameter.property?.current ?: scale.valueAt(0)
-    var draft by rememberSaveable(parameter.setting) { mutableLongStateOf(actual) }
-    var interacted by remember(parameter.setting) { mutableStateOf(false) }
-    var lastRequested by remember(parameter.setting) { mutableStateOf<Long?>(null) }
+    val actual = parameter.property?.current
+    val setting = parameter.setting
+    var draft by rememberSaveable(setting) { mutableLongStateOf(actual ?: scale.valueAt(0)) }
+    var lastRequested by remember(setting) { mutableStateOf<Long?>(null) }
+    var requestStatus by remember(setting) { mutableStateOf<RemoteStatus?>(null) }
     var scrolling by remember { mutableStateOf(false) }
-    LaunchedEffect(actual, state.busy, state.status.error, scrolling) {
-        if (!scrolling && !state.busy && (lastRequested == null || actual == lastRequested || state.status.error != null)) {
-            draft = actual
-            lastRequested = null
-            interacted = false
-        }
+    // The controller retains the last snapshot through errors and pending writes.
+    // A matching number by itself is not an acknowledgement for this request.
+    val hasNewStatus = requestStatus != null && state.status != requestStatus
+    val verified = lastRequested != null && hasNewStatus && !state.busy &&
+        state.status.parametersLoaded && state.status.error == null &&
+        state.status.message == "${setting.title}已由相机确认" && actual == lastRequested
+    val feedback = when {
+        lastRequested != null && state.busy -> "写入中 · 等待机身回读"
+        lastRequested != null && hasNewStatus && state.status.error != null -> "相机未确认修改"
+        verified -> "机身回读匹配"
+        lastRequested != null -> "尚未校验机身回读"
+        state.busy && !state.status.parametersLoaded -> "正在读取相机…"
+        state.status.error != null -> "相机参数未验证"
+        actual == null || !state.status.parametersLoaded -> "未读取机身档位"
+        else -> "当前机身档位"
+    }
+    LaunchedEffect(actual, state.busy, scrolling, lastRequested, state.status.error, verified) {
+        if (!scrolling && !state.busy && actual != null &&
+            (lastRequested == null || verified || hasNewStatus && state.status.error != null)) draft = actual
     }
     fun change(value: Long) {
         if (value == draft || !parameter.accepts(value)) return
         draft = value
-        interacted = true
+        requestStatus = state.status
         lastRequested = value
-        onAction(RemoteAction.SetParameter(parameter.setting, value))
+        onAction(RemoteAction.SetParameter(setting, value))
     }
-    val updating = state.busy || lastRequested != null
     Box(Modifier.fillMaxSize().testTag("parameter-editor-scroll"), contentAlignment = Alignment.BottomCenter) {
         Column(Modifier.fillMaxWidth().testTag("parameter-control-surface").semantics {
             stateDescription = "控件透明度 ${((1f - controlOpacity) * 100).roundToInt()}%"
@@ -258,7 +271,9 @@ private fun RulerParameterEditor(parameter: ShootingParameter, state: RemoteUiSt
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)) {
                             Text("设置", color = camera.onPanel, fontSize = 11.sp)
                         }
-                        Text(if (state.status.error != null && !interacted) state.status.error.orEmpty() else if (updating) "应用中…" else "已同步相机", color = camera.muted, fontSize = 9.sp)
+                        Text(feedback, color = if (hasNewStatus && state.status.error != null) camera.error else camera.muted,
+                            fontSize = 10.sp, modifier = Modifier.testTag("parameter-write-feedback")
+                                .semantics { liveRegion = LiveRegionMode.Polite })
                     }
                 }
             } else {
@@ -270,7 +285,9 @@ private fun RulerParameterEditor(parameter: ShootingParameter, state: RemoteUiSt
                         TextButton(onClick = onSettings, modifier = Modifier.testTag("parameter-appearance")) {
                             Text("设置", color = camera.onPanel, fontSize = 11.sp)
                         }
-                        Text(if (state.status.error != null && !interacted) state.status.error.orEmpty() else if (updating) "应用中…" else "已同步相机", color = camera.muted, fontSize = 9.sp)
+                        Text(feedback, color = if (hasNewStatus && state.status.error != null) camera.error else camera.muted,
+                            fontSize = 10.sp, modifier = Modifier.testTag("parameter-write-feedback")
+                                .semantics { liveRegion = LiveRegionMode.Polite })
                     }
                 }
                 Box(Modifier.background(camera.panel.copy(alpha = controlOpacity))) {

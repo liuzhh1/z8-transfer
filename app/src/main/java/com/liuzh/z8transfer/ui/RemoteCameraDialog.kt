@@ -135,7 +135,7 @@ private fun RemoteCameraSurface(state: RemoteUiState, capabilities: RemoteCapabi
             .coerceAtMost(if (expandedParameters) 480.dp else 360.dp), label = "parameter-panel-height")
         val consoleActionsWidth = maxWidth * .58f
         Column(Modifier.fillMaxSize()) {
-            RemoteConsoleHeader(fresh, state.status.live, capabilities.liveView, state.fps, state.closing,
+            RemoteConsoleHeader(fresh, state.status.live, state.frame != null, capabilities.liveView, state.fps, state.closing,
                 consoleActionsWidth, onClose, onBrowsePhotos)
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -150,7 +150,7 @@ private fun RemoteCameraSurface(state: RemoteUiState, capabilities: RemoteCapabi
                                 }
                             }
                         }
-                        if (state.frame == null) Text(if (capabilities.liveView) "等待相机实时画面…" else "当前连接不提供实时取景",
+                        if (state.frame == null) Text(when { !capabilities.liveView -> "当前连接不提供取景"; state.status.live -> "等待相机画面…"; else -> "取景尚未开启或已暂停" },
                             color = camera.muted, fontSize = 12.sp)
                         TextButton(onClick = { fullscreen = !fullscreen; showParameters = false; monitorSettings = false },
                             modifier = Modifier.align(Alignment.TopEnd).testTag("monitor-fullscreen")) {
@@ -234,7 +234,7 @@ private fun RemoteCameraSurface(state: RemoteUiState, capabilities: RemoteCapabi
                         { ParameterMenuButton(capabilities.parameters && !state.busy) { openParameters() } }
                     } else null)
             }
-            if (!fullscreen || state.status.focusRequest != null || state.status.error != null) Text(state.status.error ?: state.status.message.ifBlank { "照片保存在相机存储卡 · 监看基于预览画面" },
+            if (!fullscreen || state.status.focusRequest != null || state.status.error != null) Text(state.status.error ?: state.status.message.takeUnless { !fresh && it in setOf("实时画面传输中", "实时取景已暂停") }.orEmpty().ifBlank { "照片保存在相机存储卡 · 监看基于预览画面" },
                 color = if (state.status.error != null) camera.error else camera.muted, fontSize = 10.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
                     .semantics { if (state.status.error != null) liveRegion = LiveRegionMode.Polite })
@@ -280,21 +280,22 @@ private fun MonitorOptions(rgb: Boolean, setRgb: (Boolean) -> Unit, zebra: Int, 
 }
 
 @Composable
-private fun RemoteConsoleHeader(fresh: Boolean, live: Boolean, supportsLive: Boolean, fps: Double, closing: Boolean,
+private fun RemoteConsoleHeader(fresh: Boolean, live: Boolean, hasFrame: Boolean, supportsLive: Boolean, fps: Double, closing: Boolean,
     actionsWidth: androidx.compose.ui.unit.Dp, onClose: () -> Unit, onBrowsePhotos: (() -> Unit)?) {
     val camera = LocalStudioPalette.current.camera
     val status = when {
         closing -> "正在退出"
         !supportsLive -> "取景不可用"
         fresh -> "实时取景"
-        live -> "等待画面"
+        live && hasFrame -> "画面停止更新"
+        live -> "等待首帧"
         else -> "取景暂停"
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
             Text("Z 8", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
-            val frameRate = if (fresh) String.format(Locale.ROOT, " · %.1f fps", fps) else ""
+            val frameRate = if (fresh && fps.isFinite() && fps > 0) String.format(Locale.ROOT, " · %.1f fps", fps) else ""
             Text(status + frameRate, style = MaterialTheme.typography.labelSmall,
                 color = if (fresh) camera.accent else camera.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("remote-live-state"))

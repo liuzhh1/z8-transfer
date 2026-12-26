@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -30,6 +31,9 @@ import com.liuzh.z8transfer.transfer.TransferService
 import com.liuzh.z8transfer.ftp.FtpActivity
 import com.liuzh.z8transfer.ui.Z8Screen
 import com.liuzh.z8transfer.ui.StudioSettingsTheme
+import com.liuzh.z8transfer.ui.PrivacyNotice
+import com.liuzh.z8transfer.ui.PrivacyActions
+import com.liuzh.z8transfer.ui.Z8Theme
 import com.liuzh.z8transfer.core.DeletionPlan
 import com.liuzh.z8transfer.core.WifiProfile
 import com.liuzh.z8transfer.ftp.FtpReceiverService
@@ -42,6 +46,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -50,7 +55,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 class MainActivity : ComponentActivity() {
-    private val controller get() = (application as Z8Application).controller
+    private val z8App get() = application as Z8Application
+    private val controller get() = z8App.controller
     private val usbManager get() = getSystemService(UsbManager::class.java)
     private val permissionAction get() = "$packageName.USB_PERMISSION"
     private var candidates by mutableStateOf<List<UsbDevice>>(emptyList())
@@ -60,6 +66,7 @@ class MainActivity : ComponentActivity() {
     private var automaticAttempts = 0
     private var automaticProfile: WifiProfile? = null
     private val wifiPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (!z8App.privacyAccepted) return@registerForActivityResult
         if (grants[wifiPermissionName()] == true) controller.state.value.savedWifiProfile?.let { requestProfileConnection(it) }
         else {
             controller.pauseAutoConnection()
@@ -67,11 +74,12 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val notificationsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (!z8App.privacyAccepted) return@registerForActivityResult
         beginDownload(retryAfterPermission, resumeAfterPermission)
     }
     private val permissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != permissionAction) return
+            if (!z8App.privacyAccepted || intent.action != permissionAction) return
             val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java) ?: return
             val attached = usbManager.deviceList.values.firstOrNull { it.deviceName == device.deviceName && it.deviceId == device.deviceId }
             if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) && attached != null && usbManager.hasPermission(attached)) {
@@ -86,40 +94,75 @@ class MainActivity : ComponentActivity() {
         resumeAfterPermission = savedInstanceState?.getBoolean("resumeAfterPermission") ?: false
         enableEdgeToEdge()
         ContextCompat.registerReceiver(this, permissionReceiver, IntentFilter(permissionAction), ContextCompat.RECEIVER_NOT_EXPORTED)
-        val initiallyLowLight = controller.state.value.remote.open
         setContent {
-            val lowLightFlow = remember(controller) { controller.state.map { it.remote.open }.distinctUntilChanged() }
-            val lowLight by lowLightFlow.collectAsStateWithLifecycle(initialValue = initiallyLowLight)
-            StudioSettingsTheme(lowLightChrome = lowLight) {
-                Z8Screen(controller, onConnect = ::discover, onDownload = ::download,
-                    onDelete = ::beginDeletion, onImmersiveChange = ::setViewerImmersive,
-                    onWifiSettings = ::openWifiSettings, onFtp = ::openFtp,
-                    onProfileConnect = { requestProfileConnection(it) }, onResumeDownloads = { requestDownload(false, true) })
-                if (candidates.isNotEmpty()) AlertDialog(
-                    onDismissRequest = { candidates = emptyList() },
-                    title = { Text("选择相机") },
-                    text = { Column { candidates.forEach { device ->
-                        TextButton(onClick = { candidates = emptyList(); requestConnection(device) }) {
-                            Text("${device.productName ?: "Nikon 相机"} · USB ${device.deviceId}")
-                        }
-                    } } },
-                    confirmButton = {},
+            val privacyAccepted by z8App.privacyConsent.collectAsStateWithLifecycle()
+            if (!privacyAccepted || !z8App.privacyAccepted) {
+                Z8Theme { PrivacyNotice(z8App.privacyDeclined, z8App::acceptPrivacy, z8App::declinePrivacy) }
+            } else {
+                val camera = remember { controller }
+                val initiallyLowLight = camera.state.value.remote.open
+                val lowLightFlow = remember(camera) { camera.state.map { it.remote.open }.distinctUntilChanged() }
+                val lowLight by lowLightFlow.collectAsStateWithLifecycle(initialValue = initiallyLowLight)
+                val idleFlow = remember(camera) {
+                    camera.state.map { !it.busy && !it.connected }.distinctUntilChanged()
+                }
+                val idle by idleFlow.collectAsStateWithLifecycle(initialValue = !camera.state.value.busy && !camera.state.value.connected)
+                val ftpStatus by FtpReceiverService.status.collectAsStateWithLifecycle()
+                val privacyActions = PrivacyActions(
+                    canWithdraw = idle && !ftpStatus.active,
+                    openSystemPermissions = ::openAppPermissions,
+                    withdraw = ::withdrawPrivacy,
                 )
-            }
-        }
-        handleAttach(intent)
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                controller.state.collect { state ->
-                    val profile = state.savedWifiProfile
-                    if (profile != automaticProfile) { automaticProfile = profile; automaticAttempts = 0 }
-                    if (state.connected) automaticAttempts = 0
-                    if (profile?.autoConnect == true && state.wifiProfileReady && !state.autoConnectPaused &&
-                        !state.connected && !state.busy && automaticAttempts < 3 && hasWifiPermission() &&
-                        !FtpReceiverService.status.value.active) requestProfileConnection(profile, automatic = true)
+                StudioSettingsTheme(lowLightChrome = lowLight, privacyActions = privacyActions) {
+                    Z8Screen(camera, onConnect = ::discover, onDownload = ::download,
+                        onDelete = ::beginDeletion, onImmersiveChange = ::setViewerImmersive,
+                        onWifiSettings = ::openWifiSettings, onFtp = ::openFtp,
+                        onProfileConnect = { requestProfileConnection(it) }, onResumeDownloads = { requestDownload(false, true) })
+                    if (candidates.isNotEmpty()) AlertDialog(
+                        onDismissRequest = { candidates = emptyList() },
+                        title = { Text("选择相机") },
+                        text = { Column { candidates.forEach { device ->
+                            TextButton(onClick = { candidates = emptyList(); requestConnection(device) }) {
+                                Text("${device.productName ?: "Nikon 相机"} · USB ${device.deviceId}")
+                            }
+                        } } },
+                        confirmButton = {},
+                    )
                 }
             }
         }
+        if (z8App.privacyAccepted) handleAttach(intent)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                z8App.privacyConsent.collectLatest { accepted ->
+                    if (!accepted) return@collectLatest
+                    val camera = controller
+                    camera.setForeground(true)
+                    camera.state.collect { state ->
+                        val profile = state.savedWifiProfile
+                        if (profile != automaticProfile) { automaticProfile = profile; automaticAttempts = 0 }
+                        if (state.connected) automaticAttempts = 0
+                        if (z8App.privacyAccepted && profile?.autoConnect == true && state.wifiProfileReady &&
+                            !state.autoConnectPaused && !state.connected && !state.busy && automaticAttempts < 3 && hasWifiPermission() &&
+                            !FtpReceiverService.status.value.active) requestProfileConnection(profile, automatic = true)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun withdrawPrivacy(): Boolean {
+        if (!z8App.privacyAccepted) return true
+        if (controller.state.value.let { it.busy || it.connected } || FtpReceiverService.status.value.active) return false
+        profileRequest?.cancel()
+        candidates = emptyList()
+        return z8App.withdrawPrivacy()
+    }
+
+    private fun openAppPermissions() {
+        if (!z8App.privacyAccepted) return
+        try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+        catch (_: Exception) { controller.showError("请在手机系统设置中手动管理 Z8 Transfer 的权限") }
     }
 
     private fun wifiPermissionName() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES
@@ -128,6 +171,7 @@ class MainActivity : ComponentActivity() {
     private fun hasWifiPermission() = ContextCompat.checkSelfPermission(this, wifiPermissionName()) == PackageManager.PERMISSION_GRANTED
 
     private fun requestProfileConnection(profile: WifiProfile, automatic: Boolean = false) {
+        if (!z8App.privacyAccepted) return
         if (profileRequest?.isActive == true) {
             if (automatic) return
             profileRequest?.cancel()
@@ -138,7 +182,7 @@ class MainActivity : ComponentActivity() {
                 else { automaticAttempts = 0; controller.saveWifiProfile(profile) }
                 ensureActive()
                 val state = controller.state.first { !it.switchingPage }
-                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || state.busy || FtpReceiverService.status.value.active) return@launch
+                if (!z8App.privacyAccepted || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || state.busy || FtpReceiverService.status.value.active) return@launch
                 if (automatic && (state.connected || state.autoConnectPaused || profile != state.savedWifiProfile)) return@launch
                 if (!hasWifiPermission()) {
                     if (!automatic) wifiPermission.launch(if (Build.VERSION.SDK_INT >= 33) arrayOf(wifiPermissionName())
@@ -150,6 +194,7 @@ class MainActivity : ComponentActivity() {
                 controller.connectWifiProfile(profile)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
+                if (!z8App.privacyAccepted) return@launch
                 controller.pauseAutoConnection()
                 controller.showError("保存或连接 Wi-Fi 失败：${error.message}")
             }
@@ -157,6 +202,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun discover() {
+        if (!z8App.privacyAccepted) return
         val devices = usbManager.deviceList.values.filter { it.vendorId == 0x04b0 }
         when (devices.size) {
             0 -> controller.showError("未检测到 Nikon 相机。请使用支持数据传输的 USB 线连接 Z8 的数据接口，并开启手机 OTG（如有此开关）")
@@ -166,6 +212,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openFtp() {
+        if (!z8App.privacyAccepted) return
         controller.pauseAutoConnection()
         profileRequest?.cancel()
         if (controller.state.value.connecting) controller.cancelConnection()
@@ -173,11 +220,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openWifiSettings() {
+        if (!z8App.privacyAccepted) return
         try { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
         catch (_: Exception) { controller.showError("无法打开系统设置，请手动在手机设置中连接相机 Wi-Fi 后返回") }
     }
 
     private fun requestConnection(device: UsbDevice) {
+        if (!z8App.privacyAccepted) return
         if (controller.state.value.busy) return
         controller.pauseAutoConnection()
         if (usbManager.hasPermission(device)) controller.connect(device) else {
@@ -191,6 +240,7 @@ class MainActivity : ComponentActivity() {
     private fun download(retryFailures: Boolean) = requestDownload(retryFailures, false)
 
     private fun requestDownload(retryFailures: Boolean, resume: Boolean) {
+        if (!z8App.privacyAccepted) return
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             retryAfterPermission = retryFailures
             resumeAfterPermission = resume
@@ -199,6 +249,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun beginDownload(retryFailures: Boolean, resume: Boolean = false) {
+        if (!z8App.privacyAccepted) return
         if (!controller.queueDownload(retryFailures, resume)) return
         try {
             ContextCompat.startForegroundService(this, Intent(this, TransferService::class.java))
@@ -208,6 +259,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun beginDeletion(plan: DeletionPlan) {
+        if (!z8App.privacyAccepted) return
         if (!controller.queueDeletion(plan)) return
         try {
             ContextCompat.startForegroundService(this, Intent(this, TransferService::class.java).setAction(TransferService.ACTION_DELETE))
@@ -222,14 +274,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleAttach(intent: Intent?) {
-        if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
-            IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-                ?.takeIf { it.vendorId == 0x04b0 }?.let(::requestConnection)
+        if (z8App.privacyAccepted && intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+            val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+            if (device?.vendorId == 0x04b0) {
+                if (usbManager.hasPermission(device)) requestConnection(device)
+                else controller.showError("USB 相机已接入，请点击连接相机并按系统提示授权")
+            }
         }
     }
 
-    override fun onStart() { super.onStart(); controller.setForeground(true) }
-    override fun onStop() { controller.setForeground(false); super.onStop() }
+    override fun onStart() { super.onStart() }
+    override fun onStop() { if (z8App.privacyAccepted) controller.setForeground(false); super.onStop() }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); handleAttach(intent) }
     override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("retryAfterPermission", retryAfterPermission); outState.putBoolean("resumeAfterPermission", resumeAfterPermission); super.onSaveInstanceState(outState) }

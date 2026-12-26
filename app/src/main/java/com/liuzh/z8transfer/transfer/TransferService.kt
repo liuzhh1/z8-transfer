@@ -29,15 +29,21 @@ class TransferService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var deleting = false
     private var activeStartId = 0
-    private val controller get() = (application as Z8Application).controller
+    private val z8App get() = application as Z8Application
+    private val controller get() = z8App.controller
     private val notifications get() = getSystemService(NotificationManager::class.java)
 
     override fun onCreate() {
         super.onCreate()
+        if (!z8App.privacyAccepted) return
         notifications.createNotificationChannel(NotificationChannel(CHANNEL, "原片导入", NotificationManager.IMPORTANCE_LOW))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!z8App.privacyAccepted) {
+            stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
         activeStartId = startId
         if (intent?.action == ACTION_STOP) {
             controller.requestStop()
@@ -105,7 +111,8 @@ class TransferService : Service() {
     }
 
     override fun onDestroy() {
-        if (controller.state.value.progress.running || controller.state.value.deletion.running) controller.requestStop()
+        if (z8App.privacyAccepted && (controller.state.value.progress.running || controller.state.value.deletion.running))
+            controller.requestStop()
         if (wakeLock?.isHeld == true) wakeLock?.release()
         scope.cancel()
         super.onDestroy()

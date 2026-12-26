@@ -52,7 +52,7 @@ class DialReadoutTransparencyTest {
             compose.onNodeWithTag("parameter-dial").assertIsDisplayed()
             compose.onNodeWithTag("parameter-draft-value").assertTextEquals("1250")
             assertTrue(compose.onAllNodesWithText("ISO").fetchSemanticsNodes().isNotEmpty())
-            compose.onNodeWithText("已同步相机").assertIsDisplayed()
+            compose.onNodeWithText("当前机身档位").assertIsDisplayed()
             compose.onNodeWithTag("parameter-appearance").assertIsDisplayed().assertHasClickAction()
             capture(if (theme) "dark" else "light")
             compose.onNodeWithTag("parameter-appearance").performClick()
