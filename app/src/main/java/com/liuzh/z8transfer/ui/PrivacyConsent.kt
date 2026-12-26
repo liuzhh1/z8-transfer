@@ -31,7 +31,7 @@ internal class PrivacyConsentStore(context: Context) {
     fun decline() = withdraw()
 
     companion object {
-        const val POLICY_REVISION = 2
+        const val POLICY_REVISION = 3
         private const val KEY = "accepted_revision"
         private const val DECLINED = "declined"
     }

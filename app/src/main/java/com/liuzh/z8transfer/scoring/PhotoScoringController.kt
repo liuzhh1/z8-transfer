@@ -57,6 +57,7 @@ class PhotoScoringController(
     workerDispatcher: CoroutineDispatcher? = null,
     private val publicationDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val identityOverride: String? = null,
+    private val databaseName: String = "photo-scores.db",
 ) : AutoCloseable {
     private val app = context.applicationContext
     private val ownedWorker = if (workerDispatcher == null) Executors.newSingleThreadExecutor { task ->
@@ -80,7 +81,7 @@ class PhotoScoringController(
     private val storeDelegate = lazy(LazyThreadSafetyMode.NONE) {
         val identity = identityOverride ?: JSONObject(app.assets.open("scoring/nima_model.json").bufferedReader().use { it.readText() })
             .getString("sha256") + ":" + SCORE_PIPELINE_VERSION
-        PhotoScoreStore(app, identity)
+        PhotoScoreStore(app, identity, databaseName)
     }
     private val store by storeDelegate
 

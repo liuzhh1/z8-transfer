@@ -6,8 +6,8 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Open and call only from the scoring worker. No photo pixels or file paths are persisted. */
-class PhotoScoreStore(context: Context, private val modelVersion: String) : AutoCloseable {
-    private val helper = object : SQLiteOpenHelper(context, "photo-scores.db", null, 1) {
+class PhotoScoreStore(context: Context, private val modelVersion: String, databaseName: String = "photo-scores.db") : AutoCloseable {
+    private val helper = object : SQLiteOpenHelper(context, databaseName, null, 1) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE scores (identity TEXT PRIMARY KEY, model TEXT NOT NULL, aesthetic REAL NOT NULL, deviation REAL NOT NULL, dark REAL NOT NULL, bright REAL NOT NULL, detail REAL NOT NULL, source TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, inference REAL NOT NULL, preparation REAL NOT NULL, evaluated INTEGER NOT NULL)")
             db.execSQL("CREATE INDEX score_age ON scores(evaluated)")

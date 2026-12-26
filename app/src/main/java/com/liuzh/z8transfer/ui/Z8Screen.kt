@@ -199,6 +199,8 @@ internal fun TransferContent(
     var deleteReport by remember { mutableStateOf(false) }
     var deletionPlan by remember { mutableStateOf<DeletionPlan?>(null) }
     var viewing by remember { mutableStateOf<Pair<List<CameraPhoto>, Int>?>(null) }
+    var localOpen by rememberSaveable { mutableStateOf(false) }
+    if (localOpen && state.page == CameraPage.PHOTOS) LocalPhotoGallery(state, ftpActive, scoring) { localOpen = false }
     val grid = rememberLazyGridState()
     val photoToolbar = rememberScrollState()
     val workspaceToolbar = rememberScrollState()
@@ -409,6 +411,10 @@ internal fun TransferContent(
                         StudioScreenTitle(screenTitle, Modifier.weight(1f))
                         headerActions()
                     }
+                    if (state.page == CameraPage.PHOTOS) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("相机照片", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        OutlinedButton(onClick = { localOpen = true }, modifier = Modifier.testTag("open-local-gallery")) { Text("本地照片") }
+                    }
                     Surface(color = chromeColors.surfaceContainerHigh, shape = MaterialTheme.shapes.large, contentColor = chromeColors.onSurface,
                         border = BorderStroke(1.dp, chromeColors.outlineVariant),
                         modifier = Modifier.fillMaxWidth().testTag("camera-connection-card")) {
@@ -555,7 +561,7 @@ internal fun TransferContent(
                 } else if (state.page == CameraPage.PHOTOS && (!state.connected || firstLoadNeeded)) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp)
                         .testTag("photo-entry"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(if (state.connected) "准备读取相机文件" else "先连接相机，再选片",
+                        Text(if (state.connected) "准备读取相机文件" else "连接相机查看相机照片",
                             style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                         Text(when {
                             ftpActive -> "请先停止 FTP 收片，再连接相机。"
