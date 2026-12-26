@@ -10,14 +10,8 @@
       "apk_name": "Z8Transfer-v0.3.2-mtp-default.apk",
       "size_bytes": 28374836,
       "sha256": "b959ad929af2814fbf33bceb96947c0d6421a5abd93b80b109c61dce11ba0625",
-      "github_release_status": "published",
-      "version_code": 5,
-      "github_prerelease": false,
-      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.3.2/Z8Transfer-v0.3.2-mtp-default.apk",
-      "release_commit": "f7a7465a378944d59ed7d61bda06696f8e77b35b",
-      "remote_digest_verified": true,
-      "verified_on": "2026-12-26"
+      "github_release_status": "archived",
+      "version_code": 5
     },
     {
       "version": "v0.4.0",
@@ -545,7 +539,22 @@
       "github_release_status": "published",
       "github_prerelease": false,
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk",
+      "release_commit": "90b10483a3eee8e558c97950ec4af70377d1b722",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26",
+      "release_assets": [
+        {
+          "name": "SHA256SUMS.txt",
+          "size": 100,
+          "sha256": "5331baf46ad8ff7675f62a67f73024831643ca5be034159d4333d90dec6c720b"
+        },
+        {
+          "name": "Z8Transfer-v0.27.0-arm64-full.apk",
+          "size": 21261704,
+          "sha256": "8f1e6d1bb7c850b7b254852717acfb42d197fed6d8a5a31dae63b57b6e9ab66c"
+        }
+      ]
     }
   ]
 }

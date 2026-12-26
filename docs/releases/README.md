@@ -27,7 +27,6 @@ Android 10 及以上、ARM64。当前 GitHub 下载包沿用 `com.liuzh.z8transf
 | [v0.15.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.0) | 17 | 预发布 | [Z8Transfer-v0.15.0.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.0/Z8Transfer-v0.15.0.apk) |
 | [v0.14.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.14.0) | 16 | 预发布 | [Z8Transfer-v0.14.0.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.14.0/Z8Transfer-v0.14.0.apk) |
 | [v0.13.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.13.0) | 15 | 预发布 | [Z8Transfer-v0.13.0.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.13.0/Z8Transfer-v0.13.0.apk) |
-| [v0.3.2](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | 5 | 历史版本 | [Z8Transfer-v0.3.2-mtp-default.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.3.2/Z8Transfer-v0.3.2-mtp-default.apk) |
 
 v0.19.1 已补齐原始 APK，文件摘要与发布时记录一致。v0.21.0 至 v0.26.0 的改动随 v0.27.0 集中发布。下表另列开发版本，只有上表中的包提供 GitHub 下载。
 
@@ -70,14 +69,14 @@ v0.19.1 已补齐原始 APK，文件摘要与发布时记录一致。v0.21.0 至
 | v0.6.0 | 遥控与下载独立页面 | [更新说明与校验](v0.6.0.md) | [5454fee](https://github.com/liuzhh1/z8-transfer/commit/5454fee531dbc290ee45dc8120ddde8906a79623) |
 | v0.5.0 | 遥控拍照与实时取景 | [更新说明与校验](v0.5.0.md) | [b365cec](https://github.com/liuzhh1/z8-transfer/commit/b365cecc3c38a630774bdd59a5450ad6a2f81027) |
 | v0.4.0 | 照片浏览与删除改造 | [更新说明与校验](v0.4.0.md) | [6803060](https://github.com/liuzhh1/z8-transfer/commit/6803060b6c5d6346f78cf06b0d6e186e335b2dfe) |
-| v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
+| v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [仅源码标签](https://github.com/liuzhh1/z8-transfer/tree/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
 
 ## 安装包核验
 
 [机器可读清单](manifest.json) · [SHA-256 清单](apk-checksums.sha256) · [发布检查](../../RELEASE_CHECKLIST.md)
 
-`published` 表示安装包已在 GitHub 提供下载，`not_published` 表示只保留历史构建记录。清单中的 `source_commit` 对应源码快照，`release_commit` 记录已固定的历史标签提交。当前源码与标签的 app 目录由检查脚本比对。公开测试证书无法单独证明文件来源，请核对 SHA-256。
+`published` 表示安装包已在 GitHub 提供下载，`not_published` 表示只保留历史构建记录，`archived` 表示原下载已下架。清单中的 `source_commit` 对应源码快照，`release_commit` 记录已固定的历史标签提交。当前源码与标签的 app 目录由检查脚本比对。公开测试证书无法单独证明文件来源，请核对 SHA-256。
 
 ## 早期测试版
 
-v0.1 系列与 v0.2 系列使用独立包名或签名。v0.3.0 和 v0.3.1 的连接策略与默认系统 MTP 不同。详见[版本历史](../../CHANGELOG.md)。
+v0.3.2 只保留源码标签和历史校验信息，不再提供 APK 下载。v0.1 系列与 v0.2 系列使用独立包名或签名。v0.3.0 和 v0.3.1 的连接策略与默认系统 MTP 不同。详见[版本历史](../../CHANGELOG.md)。

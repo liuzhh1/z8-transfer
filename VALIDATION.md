@@ -10,6 +10,8 @@ GitHub Actions 重新构建 ARM64 Beta，431 项测试全部通过，无失败�
 
 [原始 APK 核验](https://github.com/liuzhh1/z8-transfer/actions/runs/51953854143) 检查了 v0.19.1、v0.27.0 的 APK v2 签名、证书、包名、版本和文件校验值。v0.27.0 通过 ARM64 与 16 KiB ZIP 对齐检查。原版 v0.19.1 附件已按发布说明中的 SHA-256 补齐。
 
+[公开下载复核](https://github.com/liuzhh1/z8-transfer/actions/runs/51955080314) 已从 GitHub 下载 v0.27.0 的 APK 与校验文件并逐字节比对，同时核对了 v0.19.1 的 APK 摘要。Latest 指向 [v0.27.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0)，标签固定在 [90b1048](https://github.com/liuzhh1/z8-transfer/commit/90b10483a3eee8e558c97950ec4af70377d1b722)。v0.3.2 已从下载表移除，保留原始源码标签。
+
 待实机检查的项目包括同签名覆盖安装、实体 Z8 的 Wi-Fi 切页与休眠、VPN 共存、USB 大文件传输和实际拍摄操作。详见[本版说明](docs/releases/v0.27.0.md)和[交付检查](RELEASE_CHECKLIST.md)。
 
 ## v0.20.1 · 2026-12-18 GitHub 集成验证
