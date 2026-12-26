@@ -1,5 +1,17 @@
 # Z8 Transfer 验证记录
 
+## v0.27.0 · 2026-12-26 GitHub 发行核对
+
+GitHub Actions 重新构建 ARM64 Beta，431 项测试全部通过，无失败、错误或跳过。Lint 通过，本次 XML 报告包含 28 条记录。逐项比较两份 APK，122 个 ZIP 条目中仅 `META-INF/version-control-info.textproto` 不同，代码、资源、清单和内置模型一致。发布附件保留 12 月 23 日的原始 APK。 [查看构建日志](https://github.com/liuzhh1/z8-transfer/actions/runs/51954028992)。
+
+从 v0.21.0 到 v0.27.0 逐一核对七个源码快照。版本代码依次为 35、36、37、38、40、41、42。v0.25.0 没有对应的独立源码快照。每一版 app 目录与原归档按文件核对，保留主线已有的公开测试签名配置、发布记录与海报。
+
+2026-12-23 的原始构建记录包含 431 项自动化测试，0 失败、0 错误、0 跳过。Lint 0 错误、18 条警告。测试覆盖握手中切页、机身忙时收尾、Wi-Fi 地址暂时缺失、下载恢复与禁止重复操作。
+
+[原始 APK 核验](https://github.com/liuzhh1/z8-transfer/actions/runs/51953854143) 检查了 v0.19.1、v0.27.0 的 APK v2 签名、证书、包名、版本和文件校验值。v0.27.0 通过 ARM64 与 16 KiB ZIP 对齐检查。原版 v0.19.1 附件已按发布说明中的 SHA-256 补齐。
+
+待实机检查的项目包括同签名覆盖安装、实体 Z8 的 Wi-Fi 切页与休眠、VPN 共存、USB 大文件传输和实际拍摄操作。详见[本版说明](docs/releases/v0.27.0.md)和[交付检查](RELEASE_CHECKLIST.md)。
+
 ## v0.20.1 · 2026-12-18 GitHub 集成验证
 
 发布已完成：PR #11 合入 main，v0.20.1 为公开 Beta 预发布。8 个 GitHub 附件均核对大小及 SHA-256，原始完整 APK 未改变；发布标签为 `037ab34f5bd1e957dedc6f679944e16831fe2ddb`。

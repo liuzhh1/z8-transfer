@@ -1,46 +1,56 @@
-# 版本更新与安装包记录
+# Z8 Transfer 版本与下载
 
-本页集中保存各版本更新、源码、验证记录及安装包 SHA-256。当前同步版本为 **v0.20.1 Beta**，见[更新与集成验证](v0.20.1.md)。公开安装包以 GitHub Releases 的附件为准。
+[**下载 v0.27.0 完整 APK**](https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk) · [发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0) · [校验与升级](v0.27.0.md) · [项目首页](../../README.md)
 
-[项目首页](../../README.md) · [完整版本历史](../../CHANGELOG.md) · [页面与功能说明](../FEATURE_GUIDE.md) · [全部海报](../posters/README.md)
+Android 10 及以上、ARM64。当前 GitHub 下载包沿用 `com.liuzh.z8transfer.wifi` 公开 Beta 签名。若手机已装私有签名版 `com.liuzh.z8transfer`，请保留原应用。两者各自管理设置与队列。
 
-## GitHub 发布状态
+## 可直接下载的 APK
 
-v0.20.1 已于 2026-12-18 发布为 [Beta 预发布](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1)，源码通过 [PR #11](https://github.com/liuzhh1/z8-transfer/pull/11) 合入 main。包含 [完整独立 APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.20.1/Z8Transfer-v0.20.1-beta-full.apk)、完整源码、原始修改包、交互验收、界面对比及集成测试报告。版本 0.20.1 / 34；363 项测试通过。已核验 GitHub 全部附件的大小及 SHA-256 与本地上传文件一致，APK 保持 dot 原包字节。发布标签指向 `037ab34f5bd1e957dedc6f679944e16831fe2ddb`。
+同一版本提供两个签名渠道时分行列出。请按应用包名和签名选择升级渠道，切勿为解决签名冲突直接卸载或清除数据。
 
-v0.19.1 已有 GitHub 发布页但无 APK 附件；v0.20.0 的累计工作随 v0.20.1 同步。[开发交互验收](v0.20.0.md)。
+| GitHub 发布页 | versionCode | 发布状态与渠道 | 安装包 |
+| --- | ---: | --- | --- |
+| [v0.27.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0) | 42 | Latest · ARM64 兼容版 | [Z8Transfer-v0.27.0-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk) |
+| [v0.20.1](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1) | 34 | 预发布 · Beta | [Z8Transfer-v0.20.1-beta-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.20.1/Z8Transfer-v0.20.1-beta-full.apk) |
+| [v0.19.1](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.19.1) | 32 | 预发布 · Beta | [Z8Transfer-v0.19.1-beta-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.19.1/Z8Transfer-v0.19.1-beta-full.apk) |
+| [v0.17.5](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.5) | 27 | 预发布 · Beta | [Z8Transfer-v0.17.5-beta-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.5/Z8Transfer-v0.17.5-beta-full.apk) |
+| [v0.17.2](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.2) | 24 | 预发布 · Beta | [Z8Transfer-v0.17.2-beta.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-beta.apk) |
+| [v0.17.2](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.2) | 24 | 预发布 · 私有签名 | [Z8Transfer-v0.17.2-release.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-release.apk) |
+| [v0.17.1](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.1) | 23 | 预发布 · Beta | [Z8Transfer-v0.17.1-beta.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.1/Z8Transfer-v0.17.1-beta.apk) |
+| [v0.17.1](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.1) | 23 | 预发布 · 私有签名 | [Z8Transfer-v0.17.1-release.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.1/Z8Transfer-v0.17.1-release.apk) |
+| [v0.17.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.0) | 22 | 预发布 · Beta | [Z8Transfer-v0.17.0-beta.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-beta.apk) |
+| [v0.17.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.0) | 22 | 预发布 · 私有签名 | [Z8Transfer-v0.17.0-release.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-release.apk) |
+| [v0.16.1](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.1) | 21 | 预发布 | [Z8Transfer-v0.16.1.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.1/Z8Transfer-v0.16.1.apk) |
+| [v0.16.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.0) | 20 | 预发布 | [Z8Transfer-v0.16.0.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.0/Z8Transfer-v0.16.0.apk) |
+| [v0.15.2](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.2) | 19 | 预发布 | [Z8Transfer-v0.15.2.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.2/Z8Transfer-v0.15.2.apk) |
+| [v0.15.1](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.1) | 18 | 预发布 | [Z8Transfer-v0.15.1.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.1/Z8Transfer-v0.15.1.apk) |
+| [v0.15.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.0) | 17 | 预发布 | [Z8Transfer-v0.15.0.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.0/Z8Transfer-v0.15.0.apk) |
+| [v0.14.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.14.0) | 16 | 预发布 | [Z8Transfer-v0.14.0.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.14.0/Z8Transfer-v0.14.0.apk) |
+| [v0.13.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.13.0) | 15 | 预发布 | [Z8Transfer-v0.13.0.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.13.0/Z8Transfer-v0.13.0.apk) |
+| [v0.3.2](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | 5 | 历史版本 | [Z8Transfer-v0.3.2-mtp-default.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.3.2/Z8Transfer-v0.3.2-mtp-default.apk) |
 
-v0.17.5 已发布为 [预发布](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.5)，包含 [完整独立 Beta APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.5/Z8Transfer-v0.17.5-beta-full.apk)、原始源码修改包、更新说明和验证记录。GitHub 附件大小及 SHA-256 与上传原包一致，源码已通过 PR #10 合入 main。见 [更新与集成验证](v0.17.5.md)。
-
-v0.17.4 的 Release / Beta APK 已在本轮交付，尚未作为 GitHub Release 发布。长按交互与布局说明见 [v0.17.4](v0.17.4.md)。
-
-v0.17.3 的 Release / Beta APK 已在本轮交付，尚未作为 GitHub Release 发布。源码与本轮回归见 [v0.17.3 说明](v0.17.3.md)。
-
-v0.17.2 已发布为 [预发布](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.2)，包含 [Release APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-release.apk) 和 [Beta APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-beta.apk)。附件大小及 GitHub SHA-256 与本次交付一致，沿用原证书。
-
-v0.17.1 已发布为 [预发布](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.1)，包含 [Release APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.1/Z8Transfer-v0.17.1-release.apk) 和 [Beta APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.1/Z8Transfer-v0.17.1-beta.apk)。附件大小和 GitHub SHA-256 均与本次交付一致；签名沿用上一版。
-
-
-v0.17.0 已发布为 [预发布](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.0)，包含私有签名 [Release APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-release.apk) 与可覆盖旧测试版的 [Beta APK](https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-beta.apk)。两份附件大小及 GitHub SHA-256 摘要均与本地交付一致；不包含私钥备份。
-
-v0.16.1 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.1)，含 [原始 APK 附件](https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.1/Z8Transfer-v0.16.1.apk)；附件大小与 SHA-256 已核对。
-
-截至 2026-12-05 已核验 [v0.14.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.14.0) 与 [v0.13.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.13.0) 开发测试发布页及同名 APK 附件。v0.15.0 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.0)，含 [原始 APK 附件](https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.0/Z8Transfer-v0.15.0.apk)，大小及 SHA-256 与本次交付一致。其余历史版本附件状态以实际发布页为准。
-
-历史记录与包名保留原版本信息，不将旧版本重新构建后冒充原始测试包。全部开发测试包的适用边界以对应验证记录为准。
+v0.19.1 已补齐原始 APK，文件摘要与发布时记录一致。v0.21.0 至 v0.26.0 的改动随 v0.27.0 集中发布。下表另列开发版本，只有上表中的包提供 GitHub 下载。
 
 ## 逐版说明
 
 | 版本 | 主要更新 | 详细记录 | 对应源码 |
 | --- | --- | --- | --- |
-| v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
-| v0.20.1 Beta | 拨盘中央背景透明，累计交互工作流更新 | [更新与验证](v0.20.1.md) | [主线](https://github.com/liuzhh1/z8-transfer/tree/main) |
+| v0.27.0 | 切换页面时保持 Wi-Fi 会话，区分机身忙和真实断线 | [更新说明](v0.27.0.md) | [b6e9e0e](https://github.com/liuzhh1/z8-transfer/commit/b6e9e0ea2e6e0d20181f97d378976bea5b46d658) |
+| v0.26.0 | 相册返回操作、独立预览与共享媒体目录 | [更新说明](v0.26.0.md) | [c947eae](https://github.com/liuzhh1/z8-transfer/commit/c947eae10ef8fddb7022d24f5aaacf0a3b9ca71e) |
+| v0.25.1 | 选片助手、人像定位和构图对照 | [更新说明](v0.25.1-photo-review.md) | [a62bf37](https://github.com/liuzhh1/z8-transfer/commit/a62bf370af1f85a41e179aec55321af994ec4034) |
+| v0.24.0 | 连接超时、重试与全局设置 | [更新说明](v0.24.0.md) | [80adb67](https://github.com/liuzhh1/z8-transfer/commit/80adb6774120c7d0f9a695c16455abce6c33649f) |
+| v0.23.0 | 本地相册与批量离线评价 | [更新说明](v0.23.0.md) | [f3e9d55](https://github.com/liuzhh1/z8-transfer/commit/f3e9d55cd763a63628e7606d616315fc411fac09) |
+| v0.22.0 | NIMA 离线评分与选片筛选 | [更新说明](v0.22.0.md) | [1d1a9c6](https://github.com/liuzhh1/z8-transfer/commit/1d1a9c67fa8f96630c5c368ef18582127ee34be3) |
+| v0.21.0 | 传输任务中心、隐私授权与相机操作反馈 | [更新说明](v0.21.0.md) | [c4f022d](https://github.com/liuzhh1/z8-transfer/commit/c4f022dfc9546763165e622cf6f74f65429d786c) |
+| v0.20.1 Beta | 拨盘中央背景透明，累计交互工作流更新 | [更新与验证](v0.20.1.md) | [037ab34](https://github.com/liuzhh1/z8-transfer/commit/037ab34f5bd1e957dedc6f679944e16831fe2ddb) |
 | v0.20.0 Beta | 导航、加载、选片、删除与局部反馈 | [交互验收](v0.20.0.md) | 随 v0.20.1 同步 |
 | v0.19.1 Beta | 三款主题与设置预览 | [设计与验证](v0.19.1.md) | [f41a3a8](https://github.com/liuzhh1/z8-transfer/commit/f41a3a8cd226fd1a6ffc2ce5b4c01f263230e22e) |
-| v0.17.6 | 调参设置入口调整、连续监看与参数可用性核查 | [完整功能](v0.17.6.md) | [主线](https://github.com/liuzhh1/z8-transfer/tree/main) |
-| v0.17.5 | 单击调参、自动应用队列、连接复用 | [更新与验证](v0.17.5.md) | [主线](https://github.com/liuzhh1/z8-transfer/tree/main) |
-| v0.17.4 | 底部长按调参、固定布局与展开收起动画 | [更新与验证](v0.17.4.md) | [开发分支](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.17.3-half-circle-dial) |
-| v0.17.3 | 半圆拨盘、连续转动、松手吸附与透明合成 | [更新与验证](v0.17.3.md) | [开发分支](https://github.com/liuzhh1/z8-transfer/tree/codex/v0.17.3-half-circle-dial) |
+| v0.19.0 | 主题选择与功能提示 | [设计说明](../design-v0.19.0.md) | 随后续版本同步 |
+| v0.18.1 | 拍摄工作台与标题可读性 | [设计说明](../design-v0.18.1.md) | 随后续版本同步 |
+| v0.17.6 | 调参设置入口调整、连续监看与参数可用性核查 | [完整功能](v0.17.6.md) | [0c67a0b](https://github.com/liuzhh1/z8-transfer/commit/0c67a0bc36e1c3f577b5b319d865209e47c06240) |
+| v0.17.5 | 单击调参、自动应用队列、连接复用 | [更新与验证](v0.17.5.md) | [893ad45](https://github.com/liuzhh1/z8-transfer/commit/893ad4576b425b2af83c73e6fc851525c8cdc7ae) |
+| v0.17.4 | 底部长按调参、固定布局与展开收起动画 | [更新与验证](v0.17.4.md) | [a5d11c8](https://github.com/liuzhh1/z8-transfer/commit/a5d11c8d3f411ab90756261e188009670392e54e) |
+| v0.17.3 | 半圆拨盘、连续转动、松手吸附与透明合成 | [更新与验证](v0.17.3.md) | [a6c29e0](https://github.com/liuzhh1/z8-transfer/commit/a6c29e097ce42839b5f96fea0607ab2811ce4540) |
 | v0.17.2 | 调参设置弹窗、控件透明度与档位拨盘 | [更新与验证](v0.17.2.md) | [48dd48c](https://github.com/liuzhh1/z8-transfer/commit/48dd48c4abed4e169d50610107c7d0dc6284b27f) |
 | v0.17.1 | 参数叠层、拨盘与透明度、响应式布局修复 | [更新与验证](v0.17.1.md) | [5428ba2](https://github.com/liuzhh1/z8-transfer/commit/5428ba238802f1c8a0c9b986f38ed32e4f8bb506) |
 | v0.17.0 | 私有签名、恢复队列与分段续传、发布日志和性能加固 | [更新与验证](v0.17.0.md) | [017cbce](https://github.com/liuzhh1/z8-transfer/commit/017cbce6fa6fd0c01019160b07687400a38f55d8) |
@@ -60,13 +70,14 @@ v0.16.1 已发布为 [开发测试版](https://github.com/liuzhh1/z8-transfer/re
 | v0.6.0 | 遥控与下载独立页面 | [更新说明与校验](v0.6.0.md) | [5454fee](https://github.com/liuzhh1/z8-transfer/commit/5454fee531dbc290ee45dc8120ddde8906a79623) |
 | v0.5.0 | 遥控拍照与实时取景 | [更新说明与校验](v0.5.0.md) | [b365cec](https://github.com/liuzhh1/z8-transfer/commit/b365cecc3c38a630774bdd59a5450ad6a2f81027) |
 | v0.4.0 | 照片浏览与删除改造 | [更新说明与校验](v0.4.0.md) | [6803060](https://github.com/liuzhh1/z8-transfer/commit/6803060b6c5d6346f78cf06b0d6e186e335b2dfe) |
+| v0.3.2 | 默认系统 MTP，保留浏览、预览、下载与删除 | [GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2) | [f7a7465](https://github.com/liuzhh1/z8-transfer/commit/f7a7465a378944d59ed7d61bda06696f8e77b35b) |
 
 ## 安装包核验
 
-[机器可读清单](manifest.json) · [SHA-256 清单](apk-checksums.sha256)
+[机器可读清单](manifest.json) · [SHA-256 清单](apk-checksums.sha256) · [发布检查](../../RELEASE_CHECKLIST.md)
 
-清单只包含版本、包名、大小、校验值和源码对应关系，不包含本机路径、账号凭据或私人下载地址。APK 应放在 GitHub Releases 附件中，不作为源码文件提交；海报 PNG 则位于 `docs/posters/`。
+`published` 表示安装包已在 GitHub 提供下载，`not_published` 表示只保留历史构建记录。清单中的 `source_commit` 对应源码快照，`release_commit` 记录已固定的历史标签提交。当前源码与标签的 app 目录由检查脚本比对。公开测试证书无法单独证明文件来源，请核对 SHA-256。
 
 ## 早期测试版
 
-v0.1 系列 / v0.2 系列使用独立包名或签名，v0.3.0 / v0.3.1 的连接策略与当前默认系统 MTP 不同。其历史背景保留在 [CHANGELOG.md](../../CHANGELOG.md)，不虚构缺少原始包的历史附件。
+v0.1 系列与 v0.2 系列使用独立包名或签名。v0.3.0 和 v0.3.1 的连接策略与默认系统 MTP 不同。详见[版本历史](../../CHANGELOG.md)。

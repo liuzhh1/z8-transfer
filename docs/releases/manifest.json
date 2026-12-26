@@ -1,7 +1,24 @@
 {
   "schema_version": 1,
-  "verified_on": "2026-12-18",
+  "verified_on": "2026-12-26",
+  "latest_github_release": "v0.27.0",
   "packages": [
+    {
+      "version": "v0.3.2",
+      "title": "Z8 Transfer v0.3.2 · 系统 MTP（历史版本）",
+      "source_commit": "f7a7465a378944d59ed7d61bda06696f8e77b35b",
+      "apk_name": "Z8Transfer-v0.3.2-mtp-default.apk",
+      "size_bytes": 28374836,
+      "sha256": "b959ad929af2814fbf33bceb96947c0d6421a5abd93b80b109c61dce11ba0625",
+      "github_release_status": "published",
+      "version_code": 5,
+      "github_prerelease": false,
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.3.2",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.3.2/Z8Transfer-v0.3.2-mtp-default.apk",
+      "release_commit": "f7a7465a378944d59ed7d61bda06696f8e77b35b",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
+    },
     {
       "version": "v0.4.0",
       "title": "Z8 Transfer v0.4.0 · 照片浏览与删除改造",
@@ -10,7 +27,7 @@
       "size_bytes": 28614364,
       "sha256": "fc398a7ce59d656bf05b73c7556e836851a8e380817522de1803a98637d1b51c",
       "notes": "v0.4.0.md",
-      "github_release_status": "pending"
+      "github_release_status": "not_published"
     },
     {
       "version": "v0.5.0",
@@ -20,7 +37,7 @@
       "size_bytes": 28809532,
       "sha256": "71ef991f194fed9e16e0bd213780d2d2b5c041673f77061e291237fb6d9979d9",
       "notes": "v0.5.0.md",
-      "github_release_status": "pending"
+      "github_release_status": "not_published"
     },
     {
       "version": "v0.6.0",
@@ -30,7 +47,7 @@
       "size_bytes": 28862768,
       "sha256": "643831b7710604755cd11f4e8e1f9ee2cbe7f10c4e420bb0c7e0d7ce8a90cdd8",
       "notes": "v0.6.0.md",
-      "github_release_status": "pending"
+      "github_release_status": "not_published"
     },
     {
       "version": "v0.7.0",
@@ -40,7 +57,7 @@
       "size_bytes": 29009784,
       "sha256": "61eec3b77bc58c726ccb867cef2ef9ee4529cdcd66a442c3927fa3aed2862967",
       "notes": "v0.7.0.md",
-      "github_release_status": "pending"
+      "github_release_status": "not_published"
     },
     {
       "version": "v0.8.0",
@@ -50,7 +67,7 @@
       "size_bytes": 29138804,
       "sha256": "d6affd1d304934eaeb18d56a46dfd42ce7ca497426858d8c4235b01897c2a748",
       "notes": "v0.8.0.md",
-      "github_release_status": "pending"
+      "github_release_status": "not_published"
     },
     {
       "version": "v0.9.0",
@@ -60,7 +77,7 @@
       "size_bytes": 29301036,
       "sha256": "0be2a1d23c3eea50aadcc461d133590dd53996dd193fec3c2e0b53a55e34212a",
       "notes": "v0.9.0.md",
-      "github_release_status": "pending"
+      "github_release_status": "not_published"
     },
     {
       "version": "v0.10.0",
@@ -70,7 +87,7 @@
       "size_bytes": 28721997,
       "sha256": "415690e9678d59812392e513443d225a0c18743901e4ba5ed861b95f80f392a8",
       "notes": "v0.10.0.md",
-      "github_release_status": "pending"
+      "github_release_status": "not_published"
     },
     {
       "version": "v0.11.0",
@@ -80,7 +97,7 @@
       "size_bytes": 29568772,
       "sha256": "529add279d3ea2c79bce7c6ee73ef1b1895519af99f9e2ce8b8bdb52feeba773",
       "notes": "v0.11.0.md",
-      "github_release_status": "pending"
+      "github_release_status": "not_published"
     },
     {
       "version": "v0.12.0",
@@ -90,7 +107,7 @@
       "size_bytes": 29608872,
       "sha256": "de73c9b4272b7d2bca2ea03d12a94dd183ef75bef377ba0301dfc40838a70ffd",
       "notes": "v0.12.0.md",
-      "github_release_status": "pending"
+      "github_release_status": "not_published"
     },
     {
       "version": "v0.13.0",
@@ -101,7 +118,13 @@
       "sha256": "135ad164a583631663f7575e47f94922e524f61c923eda345525c22473ed3051",
       "notes": "v0.13.0.md",
       "github_release_status": "published",
-      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.13.0"
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.13.0",
+      "version_code": 15,
+      "github_prerelease": true,
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.13.0/Z8Transfer-v0.13.0.apk",
+      "release_commit": "7e831b66f4fd7bf32ad0fd75b36516df5d44055e",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.14.0",
@@ -112,7 +135,13 @@
       "sha256": "abca84bfac85802f1e64360b4df121cac932a77a4ad6e532231039b8d2a9ea03",
       "notes": "v0.14.0.md",
       "github_release_status": "published",
-      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.14.0"
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.14.0",
+      "version_code": 16,
+      "github_prerelease": true,
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.14.0/Z8Transfer-v0.14.0.apk",
+      "release_commit": "165882e1de0b105bb9a3089bf43c48451e6eca50",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.15.0",
@@ -124,7 +153,12 @@
       "notes": "v0.15.0.md",
       "github_release_status": "published",
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.0",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.0/Z8Transfer-v0.15.0.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.0/Z8Transfer-v0.15.0.apk",
+      "version_code": 17,
+      "github_prerelease": true,
+      "release_commit": "20d1f321dd5d4bea87603b2a944b6c15a1ae1f79",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.15.1",
@@ -136,7 +170,12 @@
       "notes": "v0.15.1.md",
       "github_release_status": "published",
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.1",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.1/Z8Transfer-v0.15.1.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.1/Z8Transfer-v0.15.1.apk",
+      "version_code": 18,
+      "github_prerelease": true,
+      "release_commit": "0d888769699c89395d78d087659fab32da106835",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.15.2",
@@ -148,7 +187,12 @@
       "notes": "v0.15.2.md",
       "github_release_status": "published",
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.15.2",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.2/Z8Transfer-v0.15.2.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.15.2/Z8Transfer-v0.15.2.apk",
+      "version_code": 19,
+      "github_prerelease": true,
+      "release_commit": "bd3cf10fd574f1ae4fdc892abb3efb4bbf381f8e",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.16.0",
@@ -160,7 +204,12 @@
       "notes": "v0.16.0.md",
       "github_release_status": "published",
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.0",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.0/Z8Transfer-v0.16.0.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.0/Z8Transfer-v0.16.0.apk",
+      "version_code": 20,
+      "github_prerelease": true,
+      "release_commit": "8d90b8bddfcfb74043831bdf7749dc4921fee1bf",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.16.1",
@@ -172,7 +221,12 @@
       "notes": "v0.16.1.md",
       "github_release_status": "published",
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.16.1",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.1/Z8Transfer-v0.16.1.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.16.1/Z8Transfer-v0.16.1.apk",
+      "version_code": 21,
+      "github_prerelease": true,
+      "release_commit": "0d8485e681166b4a8f2d1eed4a20be9d709d53f8",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.17.0",
@@ -190,7 +244,10 @@
       "github_release_status": "published",
       "github_prerelease": true,
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.0",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-release.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-release.apk",
+      "release_commit": "017cbce6fa6fd0c01019160b07687400a38f55d8",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.17.0",
@@ -208,7 +265,10 @@
       "github_release_status": "published",
       "github_prerelease": true,
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.0",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-beta.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.0/Z8Transfer-v0.17.0-beta.apk",
+      "release_commit": "017cbce6fa6fd0c01019160b07687400a38f55d8",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.17.1",
@@ -226,7 +286,10 @@
       "github_release_status": "published",
       "github_prerelease": true,
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.1",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.1/Z8Transfer-v0.17.1-release.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.1/Z8Transfer-v0.17.1-release.apk",
+      "release_commit": "5428ba238802f1c8a0c9b986f38ed32e4f8bb506",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.17.1",
@@ -244,7 +307,10 @@
       "github_release_status": "published",
       "github_prerelease": true,
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.1",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.1/Z8Transfer-v0.17.1-beta.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.1/Z8Transfer-v0.17.1-beta.apk",
+      "release_commit": "5428ba238802f1c8a0c9b986f38ed32e4f8bb506",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.17.2",
@@ -262,7 +328,10 @@
       "github_release_status": "published",
       "github_prerelease": true,
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.2",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-release.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-release.apk",
+      "release_commit": "48dd48c4abed4e169d50610107c7d0dc6284b27f",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.17.2",
@@ -280,7 +349,10 @@
       "github_release_status": "published",
       "github_prerelease": true,
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.2",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-beta.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.2/Z8Transfer-v0.17.2-beta.apk",
+      "release_commit": "48dd48c4abed4e169d50610107c7d0dc6284b27f",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.17.3",
@@ -358,7 +430,31 @@
       "github_release_status": "published",
       "github_prerelease": true,
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.17.5",
-      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.5/Z8Transfer-v0.17.5-beta-full.apk"
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.17.5/Z8Transfer-v0.17.5-beta-full.apk",
+      "release_commit": "893ad4576b425b2af83c73e6fc851525c8cdc7ae",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
+    },
+    {
+      "version": "v0.19.1",
+      "title": "Z8 Transfer v0.19.1 Beta · 三套主题与实时预览",
+      "source_commit": "f41a3a8cd226fd1a6ffc2ce5b4c01f263230e22e",
+      "apk_name": "Z8Transfer-v0.19.1-beta-full.apk",
+      "size_bytes": 3454781,
+      "sha256": "f70ecfec93957dabf52ab997a52b8446592f336b8e4ebf0b953e09de3962e9eb",
+      "github_release_status": "published",
+      "notes": "v0.19.1.md",
+      "channel": "beta",
+      "application_id": "com.liuzh.z8transfer.wifi",
+      "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
+      "debuggable": false,
+      "version_code": 32,
+      "github_prerelease": true,
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.19.1",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.19.1/Z8Transfer-v0.19.1-beta-full.apk",
+      "release_commit": "f41a3a8cd226fd1a6ffc2ce5b4c01f263230e22e",
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-26"
     },
     {
       "version": "v0.20.1",
@@ -380,7 +476,7 @@
       "release_commit": "037ab34f5bd1e957dedc6f679944e16831fe2ddb",
       "github_pr_number": 11,
       "remote_digest_verified": true,
-      "verified_on": "2026-12-18",
+      "verified_on": "2026-12-26",
       "release_assets": [
         {
           "name": "Z8Transfer-v0.20.0-HIG-validation.zip",
@@ -428,6 +524,28 @@
           "sha256": "62bbbb5268c3c861f4a5209fe560d3e342630ddab8da3d65eba8b243c8bb5301"
         }
       ]
+    },
+    {
+      "version": "v0.27.0",
+      "channel": "beta",
+      "title": "Z8 Transfer v0.27.0 · Wi-Fi 连接与离线选片（ARM64 兼容版）",
+      "application_id": "com.liuzh.z8transfer.wifi",
+      "version_code": 42,
+      "debuggable": false,
+      "abi": [
+        "arm64-v8a"
+      ],
+      "min_sdk": 29,
+      "apk_name": "Z8Transfer-v0.27.0-arm64-full.apk",
+      "size_bytes": 21261704,
+      "sha256": "8f1e6d1bb7c850b7b254852717acfb42d197fed6d8a5a31dae63b57b6e9ab66c",
+      "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
+      "source_commit": "b6e9e0ea2e6e0d20181f97d378976bea5b46d658",
+      "notes": "v0.27.0.md",
+      "github_release_status": "published",
+      "github_prerelease": false,
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk"
     }
   ]
 }

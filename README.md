@@ -1,16 +1,31 @@
 # Z8 Transfer
 
-**当前版本 v0.20.1 Beta**：包含 dot 最新的交互工作流重构及半圆拨盘中央背景透明修复，继承三款主题工作台。
+为 Nikon Z8 设计的 Android 照片传输与遥控应用，支持 Wi-Fi、USB、FTP 收片和本地离线选片。
 
-[完整安装包与版本发布](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1) · [本版更新与验证](docs/releases/v0.20.1.md) · [交互验收](docs/releases/v0.20.0.md) · [安装包校验记录](docs/releases/README.md)
+**当前版本 v0.27.0 · ARM64 兼容版**　Android 10 及以上，versionCode 42
 
-## v0.20.1 更新海报
+[**下载完整 APK · 20.3 MiB**](https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk)　·　[GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0)　·　[更新与校验](docs/releases/v0.27.0.md)　·　[历史版本](docs/releases/README.md)
 
-[查看或下载原图](docs/posters/v0.20.1-update.png) · [海报索引](docs/posters/README.md) · [完整安装包与发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1)
+沿用 `com.liuzh.z8transfer.wifi` 的公开 Beta 签名。请从上方链接获取安装包并核对 SHA-256。私有签名版使用独立包名，不能直接覆盖。实体手机与 Nikon Z8 联测尚未完成。
+
+| 本版重点 | 使用方式 |
+| --- | --- |
+| Wi-Fi 会话 | 在首页、遥控和照片间切换可沿用连接。机身忙时可重试结束遥控，无需重复按快门。 |
+| 本地与相机选片 | 在照片页进入本地图库，或从相机读取照片。支持批量离线评价、曝光提示、人像定位与构图对照。 |
+| 传输与连接 | 在任务中心查看进度和恢复入口，在设置中调整自动连接、超时与重试次数。 |
+
+[使用指南](docs/FEATURE_GUIDE.md) · [相机控制](CAMERA_CONTROLS.md) · [开发与构建](#开发与构建) · [验证记录](VALIDATION.md) · [发布检查](RELEASE_CHECKLIST.md)
+
+<details>
+<summary>查看 v0.20.1 历史更新海报</summary>
+
+[查看或下载原图](docs/posters/v0.20.1-update.png) · [海报索引](docs/posters/README.md) · [v0.20.1 历史发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.20.1)
 
 <img src="docs/posters/v0.20.1-update.png" alt="Z8 Transfer v0.20.1 Beta 交互焕新更新海报" width="540">
 
 海报为生成式功能示意，非 App 实机截图；实机联调状态见[验证记录](docs/releases/v0.20.1.md)。
+
+</details>
 
 ## 项目介绍与页面指南
 
@@ -32,15 +47,24 @@
 
 海报中的设备与界面是功能示意，非 App 实机截图；实际能力、限制和测试范围见对应文本。第三张已采用修订版，重复导入并非只按文件名判断。
 
-## 全部版本更新记录
+## 版本记录
 
 日期为各版本验证记录中的日期。源码链接指向该版本对应的提交，验证记录列出测试结果、安装包校验和及待验证项目。已发布的 Android 测试 APK 可在 [GitHub Releases](https://github.com/liuzhh1/z8-transfer/releases) 下载。
 
 | 版本 | 日期 | 主要变更 | 源码与验证 |
 | --- | --- | --- | --- |
+| v0.27.0 | 2026-12-23 | 切换页面时保持 Wi-Fi 会话，区分机身忙和真实断线。 | [更新说明](docs/releases/v0.27.0.md) |
+| v0.26.0 | 2026-12-23 | 相册返回操作、独立预览与共享媒体目录。 | [更新说明](docs/releases/v0.26.0.md) |
+| v0.25.1 | 2026-12-23 | 选片助手、人像定位和构图对照。 | [更新说明](docs/releases/v0.25.1-photo-review.md) |
+| v0.24.0 | 2026-12-23 | 连接超时、重试与全局设置。 | [更新说明](docs/releases/v0.24.0.md) |
+| v0.23.0 | 2026-12-23 | 本地相册与批量离线评价。 | [更新说明](docs/releases/v0.23.0.md) |
+| v0.22.0 | 2026-12-23 | NIMA 离线评分与选片筛选。 | [更新说明](docs/releases/v0.22.0.md) |
+| v0.21.0 | 2026-12-22 | 传输任务中心、隐私授权与相机操作反馈。 | [更新说明](docs/releases/v0.21.0.md) |
 | v0.20.1 Beta | 2026-12-17 | 半圆拨盘中央背景透明；2026-12-18 完成 GitHub 集成回归，363 项测试通过。 | [更新与验证](docs/releases/v0.20.1.md) |
 | v0.20.0 Beta | 2026-12-17 | 三个底栏目的地、显式加载、选片模式、删除确认、局部反馈与取景内设置。 | [交互验收](docs/releases/v0.20.0.md) |
 | v0.19.1 Beta | 2026-12-17 | 三款主题工作台、设置实时预览、低光与较大字号适配。 | [设计与验证](docs/releases/v0.19.1.md) |
+| v0.19.0 | 2026-12-17 | 三套主题与可单独关闭的功能提示。 | [设计说明](docs/design-v0.19.0.md) |
+| v0.18.1 | 2026-12-16 | 拍摄工作台重构和深色标题可读性。 | [设计说明](docs/design-v0.18.1.md) |
 | v0.17.6 | 2026-12-08 | 调参设置入口调整、连续监看与参数可用性核查。 | [完整功能](docs/releases/v0.17.6.md) |
 | v0.17.5 | 2026-12-08 | 单击调参、自动应用及串行回读队列、连接复用。 | [更新与验证](docs/releases/v0.17.5.md) |
 | v0.17.4 | 2026-12-08 | 底部长按调参、固定取景与快门布局、展开收起动画。 | [更新与验证](docs/releases/v0.17.4.md) |
@@ -82,12 +106,14 @@
 
 使用 **Kotlin + Jetpack Compose** 开发，当前优先适配 **小米 17 Pro Max**。
 
-> 当前源码版本为 **0.20.1**（versionCode 34）。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
+> 当前源码版本为 **0.27.0**（versionCode 42）。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
 
 ## 功能
 
 | 功能 | 当前实现 |
 | --- | --- |
+| 本地照片与离线选片 | 只读浏览本地图库，支持单张与批量 NIMA 评分、局部精查和构图预览 |
+| 全局设置 | 启动自动连接、握手超时、额外重试次数、主题、提示与隐私授权 |
 | USB 连接 | 默认系统 MTP；可手动选择实验性标准 PTP |
 | Wi-Fi 连接 | 保存热点名称、密码与地址，Android 授权后由 App 请求连接；前台有限重试，保留手动连接入口 |
 | FTP 收片 | 相机拍后主动上传，直接保存到手机或系统文件选择器授权的 USB/SD 目录，底部固定启停和进度 |
@@ -147,7 +173,7 @@ v0.11.0 的照片页将存储卡、日期和文件名搜索放在「筛选」中
 1. 在相机打开「**网络菜单 → 连接至智能设备 → Wi-Fi 连接（AP 模式）→ 建立 Wi-Fi 连接**」。菜单名称可能随固件不同。
 2. 在 App 点「Wi-Fi 连接」，填写相机显示的 **热点名称（SSID）和密码**，点「保存并连接」。首次按 Android 提示允许附近设备 / Wi-Fi 访问和连接请求。退出正在占用相机的 SnapBridge 等 App。
 3. 默认自动推断相机地址。需要时展开「高级设置」填写实际局域网 IPv4 与端口，默认 **15740**。仍可用「使用当前 Wi-Fi」手动连接。
-4. 保存后直接点「遥控拍摄」或「下载照片」即可请求热点连接，接通后继续打开所选功能。配置勾选「打开 App 时自动连接」后，已授予权限时会在前台尝试连接；失败最多连续尝试 3 次，相机热点需要保持开启。
+4. 保存后直接点「遥控拍摄」或「下载照片」即可请求热点连接，接通后继续打开所选功能。在设置和对应热点中都允许自动连接并已授予权限后，应用可在前台连接。每次握手默认超时 45 秒，可额外重试 0–3 次，默认 2 次。
 5. 点击取消、手动断开或改用 USB 会暂停本次进程的自动连接；可再次点「连接相机」恢复。关闭自动连接勾选项后，仍可从功能入口手动发起连接。「Wi-Fi 连接 → 删除已保存配置」可清除本机热点配置。
 
 热点配置使用 Android Keystore 保护的 AES-GCM 加密保存。Android 首次网络确认需要用户操作，后续是否再次提示由系统决定；App 不提供蓝牙唤醒或静默开启相机热点。仅照片页读取文件列表，遥控页无需等待全卡扫描。
@@ -278,7 +304,7 @@ USB 和 Wi-Fi 连接均在相机声明支持删除时启用。确认界面列出
 
 首次构建需要联网下载 Gradle 和 Maven 依赖。工程已包含 Gradle Wrapper，无需单独安装 Gradle。
 
-### 构建测试安装包
+### 构建本地调试包
 
 macOS / Linux，在项目根目录执行：
 
@@ -305,13 +331,13 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 | 项目 | Release | Beta |
 | --- | --- | --- |
-| 应用名称 | Z8 Transfer | Z8 Transfer 测试版 |
+| 应用名称 | Z8 Transfer | Z8 Transfer |
 | applicationId | `com.liuzh.z8transfer` | `com.liuzh.z8transfer.wifi` |
-| versionName / versionCode | 0.20.1 / 34（源码配置） | 0.20.1 / 34（已核验 APK） |
+| versionName / versionCode | 0.27.0 / 42（源码配置） | 0.27.0 / 42（已核验 APK） |
 | debuggable | false | false |
 | 签名 | 仓库外私有密钥 | 公开测试密钥 |
 
-本版交付完整独立 Beta 安装包，无需旧版本即可安装；沿用原测试签名，也支持升级旧 Wi-Fi 测试版并保留其数据。本次未另行构建私有签名 Release APK。Release 独立安装，不会读取 Beta 的私有数据库。正式私钥及密码不在仓库或公开 Release 中；构建缺少私有配置或误用公开测试证书会失败。配置模板、构建和恢复步骤见 [传输恢复与发布安全](docs/RELIABLE_TRANSFERS.md)。本地 Debug 仅用于开发。
+本版交付完整独立 Beta 安装包，无需旧版本即可安装；沿用原测试签名，可覆盖同包名、同签名且版本代码更低的 Wi-Fi 测试版。升级前建议备份重要数据。本次未另行构建私有签名 Release APK。Release 独立安装，不会读取 Beta 的私有数据库。正式私钥及密码不在仓库或公开 Release 中；构建缺少私有配置或误用公开测试证书会失败。配置模板、构建和恢复步骤见 [传输恢复与发布安全](docs/RELIABLE_TRANSFERS.md)。本地 Debug 仅用于开发。
 
 ### 自动化检查
 
@@ -322,9 +348,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:assembleRelease :app:lintRelease
 ```
 
-v0.20.1 的 **363 项自动化测试通过**（45 个套件，0 失败、0 错误、0 跳过），覆盖导航、选片、删除确认、反馈与拨盘透明背景；Lint 为 0 错误、5 条警告。构建验证和设备测试状态见 [验证记录](VALIDATION.md)。
-
-这些检查使用模拟协议流、本机 TCP 和 Robolectric，不能替代真实相机、手机及视频编码测试。具体用例数量、APK 校验和待验证项目见 [VALIDATION.md](VALIDATION.md)。
+自动化测试覆盖模拟相机、PTP/IP、Wi-Fi 回调、传输队列、离线选片和界面操作。实机验证范围及测试结果见 [VALIDATION.md](VALIDATION.md)。
 
 ## 项目结构
 
@@ -362,7 +386,7 @@ v0.20.1 的 **363 项自动化测试通过**（45 个套件，0 失败、0 错�
 
 ## 许可证
 
-当前尚未指定许可证，仓库未包含 `LICENSE` 文件。
+应用源码尚未指定开源许可证。第三方模型及运行库保留各自许可，详见 [NIMA](app/src/main/assets/scoring/nima-LICENSE.txt)、[BlazeFace](app/src/main/assets/scoring/blazeface-NOTICE.txt) 和 [LiteRT 构建说明](docs/releases/v0.22.0.md)。
 
 本项目独立开发，与 Nikon、小米官方无隶属关系。
 

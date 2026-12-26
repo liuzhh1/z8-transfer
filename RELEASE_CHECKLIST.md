@@ -25,3 +25,11 @@
 - 隐私同意/拒绝、USB PTP、Wi-Fi、FTP、下载恢复、相机文件删除确认、本地照片与离线评价、相机控制、全局设置/主题均跑回归。用户常走路径做可操作的 UI 测试而不只是字符串检查。
 - 在 Z8 + 目标 Android 真机执行上面的 Wi-Fi 矩阵，记录已完成步骤、遇到的问题、可复现条件。未取得证据时，内部产物只称“待验收安装包”，不标记正式上架或发布完成。
 - 不向 GitHub、应用商店等对外渠道自动发布；按用户当次授权处理。
+
+## GitHub 发行核对
+
+1. 确定发布版本、渠道和目标提交。历史标签应保留原指向，开发快照只记入更新记录。发布页的 Latest 表示 GitHub 默认下载版本，构建渠道和签名必须另行标明。
+2. 比对 Gradle 版本、APK 内的包名、版本代码、支持架构和证书，核对保存的原始 APK 与对应源码。更新首页、发布说明、版本索引、`docs/releases/manifest.json` 和 `docs/releases/apk-checksums.sha256`。未上传的历史包保留为 `not_published`。
+3. 用 `python3 scripts/verify_release.py --apk /path/to/Z8Transfer-vX.Y.Z-arm64-full.apk` 核对清单和待发布文件。APK 放在 Release 附件中。核对草稿附件的字节数与 SHA-256 后再公开，避免空的下载页。
+4. 发布后运行 `python3 scripts/verify_release.py --github`，或手动运行 Actions 的 **Verify release catalog**。需要 GitHub CLI 读取仓库。检查覆盖 Latest、标签与源码快照中的 app 目录、历史标签、公开 APK 数量、文件名、大小、下载链接和摘要。该工作流只有读取权限，不会创建、提升或删除任何发布。
+5. 手动打开 Latest 与对应标签的下载页，确认指向同一版本。由工作流代为发布时，在发布流程中显式运行上述远端核验。

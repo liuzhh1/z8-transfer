@@ -1,0 +1,20 @@
+name: Verify release catalog
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Match Latest, tags and uploaded APKs against the catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/verify_release.py --github
