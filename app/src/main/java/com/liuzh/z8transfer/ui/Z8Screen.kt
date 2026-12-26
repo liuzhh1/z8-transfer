@@ -73,6 +73,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liuzh.z8transfer.AppController
 import com.liuzh.z8transfer.AppState
+import com.liuzh.z8transfer.scoring.PhotoScore
+import com.liuzh.z8transfer.scoring.PhotoScoringController
 import com.liuzh.z8transfer.ftp.FtpReceiverService
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -93,6 +95,7 @@ fun Z8Screen(controller: AppController, onConnect: () -> Unit, onDownload: (Bool
     onDelete: (DeletionPlan) -> Unit, onImmersiveChange: (Boolean) -> Unit,
     onWifiSettings: () -> Unit, onFtp: () -> Unit = {}, onProfileConnect: ((WifiProfile) -> Unit)? = null, onResumeDownloads: () -> Unit = {}) {
     val state by controller.state.collectAsStateWithLifecycle()
+    val scoring by controller.photoScoring.collectAsStateWithLifecycle()
     val ftpActive by remember { FtpReceiverService.status.map { it.active }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = false)
     TransferContent(state, onConnect, controller::disconnect, controller::refresh, controller::toggle,
@@ -103,7 +106,9 @@ fun Z8Screen(controller: AppController, onConnect: () -> Unit, onDownload: (Bool
         onMarkSelected = controller::markSelected, onRawJpegModeChange = controller::setRawJpegMode, onFtp = onFtp,
         onReconnect = controller::reconnect, ftpActive = ftpActive, onCancelConnection = controller::cancelConnection,
         onProfileConnect = onProfileConnect, onForgetProfile = controller::forgetWifiProfile,
-        cachedThumbnail = controller::cachedThumbnail, onLoadPhotos = controller::loadPhotos, onPauseScan = controller::pausePhotoScan, onResumeDownloads = onResumeDownloads)
+        cachedThumbnail = controller::cachedThumbnail, onLoadPhotos = controller::loadPhotos, onPauseScan = controller::pausePhotoScan, onResumeDownloads = onResumeDownloads,
+        scoring = scoring, onEnableScoring = controller::enablePhotoScoring,
+        onScorePreview = { photo, bitmap -> controller.enablePhotoScoring(); controller.photoScoring.value?.scorePreview(photo, bitmap, controller.state.value.photos) })
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -132,6 +137,8 @@ internal fun TransferContent(
     cachedThumbnail: (CameraPhoto) -> Bitmap? = { null },
     onLoadPhotos: ((PhotoLoadOptions) -> Unit)? = null, onPauseScan: (() -> Unit)? = null,
     onResumeDownloads: () -> Unit = {},
+    scoring: PhotoScoringController? = null, onEnableScoring: (() -> Unit)? = null,
+    onScorePreview: ((CameraPhoto, Bitmap) -> Unit)? = null,
 ) {
     var category by rememberSaveable { mutableStateOf("全部") }
     var card by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -149,6 +156,16 @@ internal fun TransferContent(
     var columns by rememberSaveable { mutableIntStateOf(2) }
     var sortName by rememberSaveable { mutableStateOf(PhotoSort.NEWEST.name) }
     var showFocus by rememberSaveable { mutableStateOf(false) }
+    var scoringSheet by rememberSaveable { mutableStateOf(false) }
+    var scoreFilterName by rememberSaveable { mutableStateOf(ScoreFilter.ALL.name) }
+    var scoreOrderName by rememberSaveable { mutableStateOf(ScoreOrder.ORIGINAL.name) }
+    val scoreFilter = ScoreFilter.valueOf(scoreFilterName)
+    val scoreOrder = ScoreOrder.valueOf(scoreOrderName)
+    val fallbackScoreRevision = remember { kotlinx.coroutines.flow.MutableStateFlow(0) }
+    val scoreRevision by (scoring?.completedRevision ?: fallbackScoreRevision).collectAsStateWithLifecycle()
+    LaunchedEffect(scoring, scoringSheet, state.photos) {
+        if (scoringSheet) scoring?.prepare(state.photos)
+    }
     val sort = PhotoSort.valueOf(sortName)
     val cards = remember(state.photos) {
         state.photos.distinctBy { it.storageId }.map { it.storageId to "${it.storageLabel} · ${it.storageId.toUInt().toString(16)}" }
@@ -191,7 +208,7 @@ internal fun TransferContent(
     val downloadPlan = remember(selected, planner, state.rawJpegMode) { planner.plan(selected, state.rawJpegMode) }
     val orderIndex = remember { PhotoOrderIndex() }
     val sorted = remember(state.photos, sort) { orderIndex.update(state.photos, sort) }
-    val visible = remember(sorted, state.marked, category, card, day, query) {
+    val baseVisible = remember(sorted, state.marked, category, card, day, query) {
         sorted.filter { p ->
             (when (category) { "照片" -> p.kind.isPhoto; "视频" -> p.kind.isVideo; "N-RAW" -> p.kind == PhotoKind.NEV;
                 "RAW" -> p.kind == PhotoKind.RAW; "JPEG" -> p.kind == PhotoKind.JPEG; "已标记" -> p.importKey in state.marked;
@@ -200,6 +217,18 @@ internal fun TransferContent(
                 p.name.contains(query, true)
         }
     }
+    val scoreOptionsActive = scoring != null && (scoreFilter != ScoreFilter.ALL || scoreOrder != ScoreOrder.ORIGINAL)
+    val scoreView by produceState(ScoreGalleryView(baseVisible, baseVisible, -1, ScoreFilter.ALL, ScoreOrder.ORIGINAL),
+        baseVisible, scoreOptionsActive, scoreFilter, scoreOrder, scoreRevision) {
+        val snapshot = scoring?.snapshot().orEmpty()
+        value = if (!scoreOptionsActive) ScoreGalleryView(baseVisible, baseVisible, scoreRevision, scoreFilter, scoreOrder) else withContext(Dispatchers.Default) {
+            ScoreGalleryView(if (scoreOptionsActive) applyScoreOptions(baseVisible, snapshot, scoreFilter, scoreOrder) else baseVisible,
+                baseVisible, scoreRevision, scoreFilter, scoreOrder)
+        }
+    }
+    val scoreViewBusy = scoreOptionsActive && (scoreView.source !== baseVisible || scoreView.revision != scoreRevision ||
+        scoreView.filter != scoreFilter || scoreView.order != scoreOrder)
+    val visible = if (scoreOptionsActive) scoreView.files else baseVisible
     val selectionMode = selectionModeRequested || state.selected.isNotEmpty()
     val visibleKeys = remember(visible) { visible.asSequence().map { it.key }.toSet() }
     val visibleSelection = remember(selected, visibleKeys) { selected.filter { it.key in visibleKeys } }
@@ -247,10 +276,15 @@ internal fun TransferContent(
         }
     }
     LaunchedEffect(navBlock, state.connecting) { if (navBlock == null && !state.connecting) tabNotice = false }
-    val selectionGesture = Modifier.dragSelect(grid, visible, state.selected, !state.busy, ::applyGallerySelection)
+    val selectionGesture = Modifier.dragSelect(grid, visible, state.selected, !state.busy && !scoreViewBusy, ::applyGallerySelection)
     // One transition coordinates every chrome element. Keep the grid instance and its scroll state.
     val chrome = updateTransition(collapsed, label = "photo-chrome")
     val bottomNav = updateTransition(immersiveGallery, label = "photo-tab-visibility")
+    LaunchedEffect(scoring) {
+        if (scoring != null) snapshotFlow { grid.isScrollInProgress || chrome.isRunning }
+            .distinctUntilChanged().collect { scoring.setInteractionBusy(it) }
+    }
+    DisposableEffect(scoring) { onDispose { scoring?.setInteractionBusy(false) } }
     val immersive = state.connected && immersiveGallery && chrome.currentState && chrome.targetState &&
         bottomNav.currentState && bottomNav.targetState || viewing != null || state.remote.open
     LaunchedEffect(immersive) { onImmersiveChange(immersive) }
@@ -445,7 +479,7 @@ internal fun TransferContent(
                             visibleCount = visible.size, totalCount = state.photos.size,
                             columns = columns, category = category, advancedFilters = advancedFilters,
                             cards = cards, card = card, days = days, day = day, query = query,
-                            allowSelection = !state.busy && visible.isNotEmpty(),
+                            allowSelection = !state.busy && !scoreViewBusy && visible.isNotEmpty(),
                             allSelected = visible.isNotEmpty() && visible.all { it.key in state.selected },
                             selectionMode = selectionMode,
                             canToggleSelection = !state.busy && (visible.isNotEmpty() || selectionMode),
@@ -455,7 +489,10 @@ internal fun TransferContent(
                             onCard = { card = it }, onDay = { day = it }, onQuery = { query = it },
                             onSelectAll = { onSelectVisible(visible) },
                             onResetSearch = { card = null; day = "所有日期"; query = "" },
+                            onPhotoScoring = onEnableScoring?.let { enable -> ({ enable(); scoringSheet = true }) },
                         )
+                        if (scoring != null) PhotoScoringStatus(scoring)
+                        if (scoreViewBusy) Text("正在更新评分筛选与排序…", style = MaterialTheme.typography.labelSmall)
                         if (state.scanning) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                             Text("已检查 ${state.examined} 项 · 已找到 ${state.photos.size} 个文件", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -577,7 +614,8 @@ internal fun TransferContent(
                             FileTile(file, file.key in state.selected, file.key in state.downloaded, state.busy,
                                 state.scanning || state.progress.running || state.deletion.running || grid.isScrollInProgress || chrome.isRunning, thumbnail,
                                 onSelect = { onToggle(file) }, onPreview = { viewing = visible to visible.indexOf(file) },
-                                selectionMode = selectionMode, compact = columns >= 4, marked = file.importKey in state.marked, cachedThumbnail = cachedThumbnail)
+                                selectionMode = selectionMode, compact = columns >= 4, marked = file.importKey in state.marked, cachedThumbnail = cachedThumbnail,
+                                score = scoring?.score(file))
                         }
                     }
                     if (visible.size > columns && (grid.canScrollBackward || grid.canScrollForward)) {
@@ -692,6 +730,11 @@ internal fun TransferContent(
             }
             onLoadPhotos(options)
         }, onDismiss = { loadDialog = false })
+    if (scoringSheet && scoring != null) PhotoScoringSheet(scoring,
+        scopeFiles = if (selected.isNotEmpty()) visibleSelection else visible, all = state.photos,
+        selectionScope = selected.isNotEmpty(), enabled = !state.busy && !scoreViewBusy,
+        filter = scoreFilter, order = scoreOrder,
+        onFilter = { scoreFilterName = it.name }, onOrder = { scoreOrderName = it.name }, onDismiss = { scoringSheet = false })
     if (wifi) WifiConnectionDialog(!state.busy, state.savedWifiProfile?.endpoint ?: wifiEndpoint, onWifiSettings,
         onConnect = { endpoint -> wifi = false; onWifiConnect(endpoint) }, onDismiss = { wifi = false }, initialProfile = state.savedWifiProfile, onForget = onForgetProfile,
         onProfileConnect = onProfileConnect?.let { connect -> { profile -> wifi = false; connect(profile) } })
@@ -723,7 +766,8 @@ internal fun TransferContent(
             FullMediaViewer(files, initial, state, thumbnail, preview, videoPreview, onToggle, { viewing = null },
                 showFocus, { showFocus = it }, focusRegion,
                 onDeleteFile = { file -> deletionPlan = DeletionPlan(file.sessionId, listOf(file)) },
-                onCurrentIndex = { index -> viewing?.let { current -> if (current.first == files) viewing = files to index } })
+                onCurrentIndex = { index -> viewing?.let { current -> if (current.first == files) viewing = files to index } },
+                scoring = scoring, onScorePreview = onScorePreview)
         }
     }
     // Confirmation must be above the viewer dialog, including when deleting its current photo.
@@ -746,7 +790,8 @@ private fun StudioScreenTitle(title: String, modifier: Modifier = Modifier) {
 @Composable
 private fun FileTile(file: CameraPhoto, selected: Boolean, downloaded: Boolean, busy: Boolean, paused: Boolean,
     thumbnail: suspend (CameraPhoto) -> Bitmap?, onSelect: () -> Unit, onPreview: () -> Unit, compact: Boolean = false,
-    marked: Boolean = false, cachedThumbnail: (CameraPhoto) -> Bitmap? = { null }, selectionMode: Boolean = false) {
+    marked: Boolean = false, cachedThumbnail: (CameraPhoto) -> Bitmap? = { null }, selectionMode: Boolean = false,
+    score: PhotoScore? = null) {
     var bitmap by remember(file.key) { mutableStateOf(cachedThumbnail(file)) }
     LaunchedEffect(file.key, paused) { if (!paused && bitmap == null) bitmap = thumbnail(file) }
     val selectionScale by androidx.compose.animation.core.animateFloatAsState(if (selected) .94f else 1f,
@@ -793,6 +838,10 @@ private fun FileTile(file: CameraPhoto, selected: Boolean, downloaded: Boolean, 
         if (downloaded) Text("✓", color = palette.onSuccess, fontSize = 11.sp,
             modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(palette.success, RoundedCornerShape(10.dp))
                 .padding(horizontal = 4.dp).semantics { contentDescription = "已下载 ${file.name}" })
+        if (score != null) Text("AI ${score.label}", color = matte.onPanel, fontSize = if (compact) 8.sp else 10.sp,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = if (compact) 18.dp else 43.dp)
+                .background(matte.panel, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 2.dp)
+                .testTag("photo-score-${file.key}").semantics { contentDescription = "${file.name} AI 美学 ${score.label} 分，${score.source.label}" })
     }
 }
 
@@ -801,7 +850,8 @@ private fun FullMediaViewer(files: List<CameraPhoto>, initial: Int, state: AppSt
     thumbnail: suspend (CameraPhoto) -> Bitmap?, preview: suspend (CameraPhoto) -> Bitmap?,
     videoPreview: suspend (CameraPhoto) -> String, onToggle: (CameraPhoto) -> Unit, onClose: () -> Unit,
     showFocus: Boolean, onShowFocus: (Boolean) -> Unit, focusRegion: suspend (CameraPhoto) -> FocusRegion?,
-    onDeleteFile: (CameraPhoto) -> Unit, onCurrentIndex: (Int) -> Unit) {
+    onDeleteFile: (CameraPhoto) -> Unit, onCurrentIndex: (Int) -> Unit,
+    scoring: PhotoScoringController? = null, onScorePreview: ((CameraPhoto, Bitmap) -> Unit)? = null) {
     val matte = LocalStudioPalette.current.camera
     val pager = rememberPagerState(initialPage = initial, pageCount = { files.size })
     val scope = rememberCoroutineScope()
@@ -891,7 +941,7 @@ private fun FullMediaViewer(files: List<CameraPhoto>, initial: Int, state: AppSt
                             }
                         } ?: Text(if (file.kind.isVideo) "${file.kind.label} 视频" else "暂无可用预览", color = matte.onPanel, fontSize = 24.sp)
                         if (showFocus && file.kind.isPhoto && focusStatus != null) Text(focusStatus!!, color = matte.muted,
-                            fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 100.dp))
+                            fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = if (onScorePreview != null) 155.dp else 100.dp))
                         if (loading) CircularProgressIndicator(Modifier.size(36.dp), color = matte.accent)
                         if (file.kind.isVideo) Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             if (file.kind == PhotoKind.NEV) Text("N-RAW 原文件可下载；播放使用同目录、同名 MP4 代理", color = matte.onPanel, fontSize = 12.sp)
@@ -904,6 +954,9 @@ private fun FullMediaViewer(files: List<CameraPhoto>, initial: Int, state: AppSt
                             }) { Text(if (file.proxyFrom(state.photos) != null) "播放 MP4 代理" else "尝试播放") }
                             error?.let { Text(it, color = matte.error, fontSize = 12.sp) }
                         }
+                        if (file.kind.isPhoto && index == pager.currentPage && onScorePreview != null)
+                            PreviewScoreControls(file, bitmap, scoring, !state.busy && !loading, onScorePreview,
+                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 82.dp))
                     }
                 }
             }

@@ -100,13 +100,13 @@ class MainActivity : ComponentActivity() {
                 Z8Theme { PrivacyNotice(z8App.privacyDeclined, z8App::acceptPrivacy, z8App::declinePrivacy) }
             } else {
                 val camera = remember { controller }
-                val initiallyLowLight = camera.state.value.remote.open
+                val initialCameraState = remember(camera) { camera.state.value }
                 val lowLightFlow = remember(camera) { camera.state.map { it.remote.open }.distinctUntilChanged() }
-                val lowLight by lowLightFlow.collectAsStateWithLifecycle(initialValue = initiallyLowLight)
+                val lowLight by lowLightFlow.collectAsStateWithLifecycle(initialValue = initialCameraState.remote.open)
                 val idleFlow = remember(camera) {
                     camera.state.map { !it.busy && !it.connected }.distinctUntilChanged()
                 }
-                val idle by idleFlow.collectAsStateWithLifecycle(initialValue = !camera.state.value.busy && !camera.state.value.connected)
+                val idle by idleFlow.collectAsStateWithLifecycle(initialValue = !initialCameraState.busy && !initialCameraState.connected)
                 val ftpStatus by FtpReceiverService.status.collectAsStateWithLifecycle()
                 val privacyActions = PrivacyActions(
                     canWithdraw = idle && !ftpStatus.active,

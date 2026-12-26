@@ -69,6 +69,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import com.liuzh.z8transfer.scoring.PhotoScoringController
+import com.liuzh.z8transfer.scoring.ScoreImage
+import com.liuzh.z8transfer.scoring.ScoreSource
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -120,6 +126,10 @@ class AppController(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mutableState = MutableStateFlow(AppState())
     val state = mutableState.asStateFlow()
+    private val mutableScoring = MutableStateFlow<PhotoScoringController?>(null)
+    val photoScoring = mutableScoring.asStateFlow()
+    private val scoringForeground = MutableStateFlow(true)
+    private val scoringThermalPause = MutableStateFlow(false)
     private val manager = app.getSystemService(UsbManager::class.java)
     private val store = MediaImportStore(app)
     private val markStore = PhotoMarkStore(app)
@@ -363,6 +373,7 @@ class AppController(context: Context) {
     }
 
     private suspend fun cancelPhotoScan() {
+        mutableScoring.value?.cancel()
         val previous = scanJob
         scanGeneration++
         scanJob = null
@@ -394,6 +405,7 @@ class AppController(context: Context) {
     fun pausePhotoScan() {
         if (!state.value.scanning || state.value.stoppingScan || state.value.switchingPage) return
         val previous = scanJob
+        mutableScoring.value?.cancel()
         val generation = ++scanGeneration
         mutableState.update { it.copy(stoppingScan = true) }
         scope.launch {
@@ -409,6 +421,7 @@ class AppController(context: Context) {
         val source = transport ?: return
         if (state.value.page != CameraPage.PHOTOS || state.value.busy || !source.attached) return
         scanJob?.cancel()
+        mutableScoring.value?.cancel()
         val generation = ++scanGeneration
         val filter = state.value.photoLoad.resolve()
         fun currentScan() = generation == scanGeneration && source === transport &&
@@ -461,6 +474,7 @@ class AppController(context: Context) {
         pauseAutoConnection()
         if (state.value.progress.running || state.value.deletion.running || state.value.connecting) return
         if (state.value.remote.open) { closeRemote(); return }
+        mutableScoring.value?.cancel()
         synchronized(remoteActionGate) { parameterWrites.clear() }
         val previous = transport
         previous?.markDetached()
@@ -480,6 +494,7 @@ class AppController(context: Context) {
 
     private fun onConnectionLost(previous: CameraTransport, message: String) {
         if (previous !== transport) return
+        mutableScoring.value?.cancel()
         startPageAfterWifi = false
         thumbnailCache.evictAll()
         previewCache.evictAll()
@@ -498,6 +513,7 @@ class AppController(context: Context) {
 
     fun setForeground(visible: Boolean) {
         foreground = visible
+        scoringForeground.value = visible
         if (!visible) {
             if (state.value.remote.open) mutableState.update { it.copy(remotePaused = true) }
             closeRemote()
@@ -768,6 +784,7 @@ class AppController(context: Context) {
         if (plan.sessionId != source.sessionId || plan.files.any { selected -> state.value.photos.none { it.key == selected.key } }) {
             showError("文件列表已变化，请重新选择文件并确认删除"); return false
         }
+        mutableScoring.value?.cancel()
         queuedDeletion = plan; stop.set(false)
         mutableState.update { it.copy(deletion = DeletionProgress(running = true, total = plan.files.size), error = null) }
         return true
@@ -891,6 +908,43 @@ class AppController(context: Context) {
     }
 
     fun cachedThumbnail(photo: CameraPhoto): Bitmap? = thumbnailCache.get(photo.key)
+
+    /** No model or score database is opened until the user enters AI selection. */
+    fun enablePhotoScoring() {
+        if (mutableScoring.value != null) return
+        app.getSystemService(android.os.PowerManager::class.java)?.let { power ->
+            scoringThermalPause.value = power.currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_SEVERE
+            power.addThermalStatusListener(app.mainExecutor) { status ->
+                scoringThermalPause.value = status >= android.os.PowerManager.THERMAL_STATUS_SEVERE
+            }
+        }
+        val availability = combine(state.map { current ->
+            when {
+                !current.connected -> "相机已断开，等待连接"
+                current.page != CameraPage.PHOTOS -> "返回照片页后继续"
+                current.busy -> "相机任务优先，稍后继续评分"
+                else -> null
+            }
+        }.distinctUntilChanged(), scoringForeground, scoringThermalPause,
+            FtpReceiverService.status.map { it.active }.distinctUntilChanged()) { reason, visible, hot, ftp ->
+            when { !visible -> "应用在后台，评分已暂停"; hot -> "手机温度较高，冷却后继续";
+                ftp -> "FTP 收片优先，稍后继续评分"; else -> reason }
+        }
+        mutableScoring.value = PhotoScoringController(app, scope, availability, ::scoringImage)
+    }
+
+    fun stopPhotoScoring() { mutableScoring.value?.cancel() }
+    fun releaseScoringMemory() { mutableScoring.value?.releaseMemory() }
+
+    private suspend fun scoringImage(photo: CameraPhoto, readMissing: Boolean): ScoreImage? {
+        val current = state.value
+        if (!foreground || current.busy || !current.connected || current.photos.firstOrNull()?.sessionId != photo.sessionId) return null
+        previewCache.get(photo.key)?.let { return ScoreImage(it, ScoreSource.PREVIEW) }
+        thumbnailCache.get(photo.key)?.let { return ScoreImage(it, ScoreSource.THUMBNAIL) }
+        if (!readMissing) return null
+        // This only reads the camera thumbnail. Never call preview/cacheOriginal from batch scoring.
+        return thumbnail(photo)?.let { ScoreImage(it, ScoreSource.THUMBNAIL) }
+    }
 
     suspend fun thumbnail(photo: CameraPhoto): Bitmap? {
         thumbnailCache.get(photo.key)?.let { return it }

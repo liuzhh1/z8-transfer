@@ -48,8 +48,15 @@ open class Z8Application : Application() {
         val previous = initializedController
         if (previous?.state?.value?.let { it.busy || it.connected } == true || FtpReceiverService.status.value.active)
             return false
+        previous?.stopPhotoScoring()
         previous?.pauseAutoConnection()
         previous?.setForeground(false)
         return consentStore.withdraw()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level in TRIM_MEMORY_RUNNING_LOW..TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_BACKGROUND)
+            initializedController?.releaseScoringMemory()
     }
 }

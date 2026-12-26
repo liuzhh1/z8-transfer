@@ -1,0 +1,13 @@
+{
+  "name": "NIMA MobileNet AVA",
+  "precision": "fp32",
+  "sha256": "0a1aebdc35f055fda21a7ed9ee142e558397438c49eda7f54221dbb75f862d60",
+  "parameters": 3239114,
+  "source": "https://github.com/idealo/image-quality-assessment",
+  "upstream_revision": "dceaf7c2d218bc6e80b21d6e147e3b56a21b7f31",
+  "upstream_weight_sha256": "e563ad91b3d47410e45f7238f07ab8f6abd1bd0c4b18a4b0af9c681a21a91cb2",
+  "preprocessing": "RGB / 127.5 - 1; bilinear resize 224x224",
+  "license": "Apache-2.0",
+  "converter": "TensorFlow 2.15.1",
+  "pipeline_version": "nima-ava-rgb-v1-quality-v1"
+}

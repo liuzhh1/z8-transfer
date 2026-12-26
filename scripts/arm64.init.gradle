@@ -1,0 +1,8 @@
+// Optional distribution profile: keep the complete app and package ARM64 native libraries only.
+// Default builds remain universal. No inference or application behavior changes.
+allprojects {
+    plugins.withId('com.android.application') {
+        android.defaultConfig.ndk.abiFilters.clear()
+        android.defaultConfig.ndk.abiFilters.add('arm64-v8a')
+    }
+}
