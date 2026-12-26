@@ -20,7 +20,7 @@ import com.liuzh.z8transfer.core.WifiProfile
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HomeWorkspace(connected: Boolean, page: CameraPage, profile: WifiProfile?, connecting: Boolean,
+internal fun HomeWorkspace(connected: Boolean, profile: WifiProfile?, connecting: Boolean,
     modifier: Modifier, navigate: (CameraPage) -> Unit, configure: () -> Unit, ftp: (() -> Unit)?,
     openUsb: (() -> Unit)? = null, onTransferCenter: (() -> Unit)? = null, hasTransferActivity: Boolean = false, connectionsEnabled: Boolean = true) {
     val palette = LocalStudioPalette.current
@@ -40,7 +40,7 @@ internal fun HomeWorkspace(connected: Boolean, page: CameraPage, profile: WifiPr
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("FIELD WORKSPACE", color = colors.primary, letterSpacing = 1.6.sp,
                                 style = MaterialTheme.typography.labelSmall, modifier = Modifier.clearAndSetSemantics {})
-                            Text(if (page == CameraPage.HOME) "拍摄工作台" else "准备进入${page.label}",
+                            Text("拍摄工作台",
                                 style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
                             Text(when {
                                 connected -> "从取景到原片交付"

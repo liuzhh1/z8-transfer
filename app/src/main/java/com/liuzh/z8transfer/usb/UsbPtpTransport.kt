@@ -9,8 +9,6 @@ import android.hardware.usb.UsbManager
 import android.os.ParcelFileDescriptor
 import com.liuzh.z8transfer.core.*
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -44,68 +42,10 @@ class UsbPtpTransport private constructor(
 
     override suspend fun scan(onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = scan(PhotoScanFilter(), onBatch, onExamined)
 
-    override suspend fun scan(filter: PhotoScanFilter, onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = withContext(Dispatchers.IO) {
-        gate.withLock {
-            checkLive()
-            val stores = PtpData(protocol.command(0x1004).requireOk().data).array32()
-            var count = 0
-            val batch = mutableListOf<CameraPhoto>()
-            for (id in stores) {
-                if (!filter.acceptsStorage(id)) continue
-                val p = PtpData(protocol.command(0x1005, intArrayOf(id)).requireOk().data)
-                p.u16(); p.u16(); p.u16()
-                val capacity = p.u64(); p.u64(); p.u32()
-                val label = p.string().ifBlank { "存储卡" }
-                val volume = p.string().ifBlank { "session:$sessionId" }
-                val directories = ArrayDeque<Pair<Int, String>>()
-                val seen = mutableSetOf<Int>()
-                directories.add(-1 to "")
-                while (directories.isNotEmpty()) {
-                    currentCoroutineContext().ensureActive(); checkLive()
-                    val (parent, folder) = directories.removeFirst()
-                    val handles = PtpData(protocol.command(0x1007, intArrayOf(id, 0, parent)).requireOk().data).array32()
-                    for (handle in filter.handles(handles)) {
-                        currentCoroutineContext().ensureActive(); checkLive()
-                        if (!seen.add(handle)) continue
-                        val item = objectInfo(handle)
-                        count++
-                        if (item.isDirectory) directories.add(handle to listOf(folder, item.name).filter { it.isNotEmpty() }.joinToString("/"))
-                        else if (filter.matches(item.name, item.created, item.modified)) {
-                            val size = objectSize(handle, item.rawSize)
-                            batch += CameraPhoto(sessionId, identity, id, "$volume:$capacity", label, handle,
-                                folder, item.name, size, item.created, item.modified, PhotoKind.fromName(item.name)!!,
-                                item.thumbnail, item.rawSize, item.parent, item.rawCreated, item.rawModified)
-                        }
-                        if (count % 32 == 0) {
-                            if (batch.isNotEmpty()) { onBatch(batch.toList()); batch.clear() }
-                            onExamined(count)
-                        }
-                    }
-                }
-            }
-            if (batch.isNotEmpty()) onBatch(batch.toList())
-            onExamined(count)
-        }
-    }
+    private val catalog = PtpMediaCatalog(sessionId, identity, operations, strictHandles = false, checkLive = ::checkLive) { op, args -> protocol.command(op, args) }
 
-    private fun objectInfo(handle: Int): PtpObject = PtpObject.parse(protocol.command(0x1008, intArrayOf(handle)).requireOk().data)
-
-    private fun objectSize(handle: Int, raw: Long): Long {
-        if (raw != 0xffffffffL) return raw
-        if (0x9803 in operations) {
-            val reply = protocol.command(0x9803, intArrayOf(handle, 0xdc04))
-            if (reply.code == 0x2001 && reply.data.size == 8) return PtpData(reply.data).u64()
-        }
-        if (0x9805 in operations) {
-            val reply = protocol.command(0x9805, intArrayOf(handle, 0, 0xdc04, 0, 0))
-            if (reply.code == 0x2001 && reply.data.size >= 20) {
-                val p = PtpData(reply.data)
-                if (p.u32() == 1L && p.i32() == handle && p.u16() == 0xdc04 && p.u16() == 0x0008) return p.u64()
-            }
-        }
-        // Keep the file visible and stream until the protocol's data-phase boundary.
-        return UNKNOWN_FILE_SIZE
-    }
+    override suspend fun scan(filter: PhotoScanFilter, onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) =
+        withContext(Dispatchers.IO) { gate.withLock { catalog.scan(filter, onBatch, onExamined) } }
 
     override suspend fun thumbnail(photo: CameraPhoto): ByteArray? = withContext(Dispatchers.IO) {
         gate.withLock {
@@ -121,17 +61,13 @@ class UsbPtpTransport private constructor(
     override suspend fun copyOriginal(photo: CameraPhoto, destination: OriginalDestination, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         gate.withLock {
             checkPhoto(photo)
-            val info = objectInfo(photo.handle)
+            val info = catalog.objectInfo(photo.handle)
             check(info.matches(photo)) { "相机文件已变化，请刷新列表" }
-            if (photo.size > 0 && info.rawSize == 0xffffffffL) check(objectSize(photo.handle, info.rawSize) == photo.size) { "视频大小已变化，请刷新列表" }
+            if (photo.size > 0 && info.rawSize == 0xffffffffL) check(catalog.objectSize(photo.handle, info.rawSize) == photo.size) { "视频大小已变化，请刷新列表" }
             val partial = partialOperation(operations, photo.size)
             if (partial != null) {
                 // The scan binds a new handle; independently recheck the card before appending.
-                val card = PtpData(protocol.command(0x1005, intArrayOf(photo.storageId)).requireOk().data)
-                card.u16(); card.u16(); card.u16()
-                val capacity = card.u64(); card.u64(); card.u32(); card.string()
-                val volume = card.string().ifBlank { "session:$sessionId" }
-                check(photo.storageIdentity == "$volume:$capacity") { "存储卡已变化，请刷新列表" }
+                check(photo.storageIdentity == catalog.card(photo.storageId).identity) { "存储卡已变化，请刷新列表" }
                 ParcelFileDescriptor.AutoCloseOutputStream(ParcelFileDescriptor.dup(destination.fileDescriptor)).use { stream ->
                     copyPartial(photo, destination, stream, progress) { offset, count, sink ->
                         checkLive()
@@ -158,15 +94,11 @@ class UsbPtpTransport private constructor(
         gate.withLock {
             checkPhoto(photo)
             check(supportsDeletion) { "相机未声明支持 USB 删除" }
-            val card = PtpData(protocol.command(0x1005, intArrayOf(photo.storageId)).requireOk().data)
-            card.u16(); card.u16(); card.u16()
-            val capacity = card.u64(); card.u64(); card.u32(); card.string()
-            val volume = card.string().ifBlank { "session:$sessionId" }
-            check(photo.storageIdentity == "$volume:$capacity") { "存储卡已变化，未执行删除；请刷新列表" }
-            val info = objectInfo(photo.handle)
+            check(photo.storageIdentity == catalog.card(photo.storageId).identity) { "存储卡已变化，未执行删除；请刷新列表" }
+            val info = catalog.objectInfo(photo.handle)
             check(info.matches(photo)) { "文件已变化或句柄已复用，未执行删除；请刷新列表" }
             check(info.protection == 0) { "文件受到相机保护，请先在相机中解除保护" }
-            if (photo.size > 0 && info.rawSize == 0xffffffffL) check(objectSize(photo.handle, info.rawSize) == photo.size) { "视频大小已变化，未执行删除" }
+            if (photo.size > 0 && info.rawSize == 0xffffffffL) check(catalog.objectSize(photo.handle, info.rawSize) == photo.size) { "视频大小已变化，未执行删除" }
             protocol.command(0x100b, intArrayOf(photo.handle, 0)).requireOk()
             Unit
         }

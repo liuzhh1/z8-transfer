@@ -43,6 +43,20 @@ class LocalGalleryUiTest {
         compose.onNodeWithTag("local-gallery").assertDoesNotExist()
         assertEquals(0,provider.queries)
     }
+    @Test fun toolbarBackUnwindsSelectionBeforeClosingLocalLibrary() {
+        FakeAlbum().register(ctx)
+        shadowOf(ctx).grantPermissions(Manifest.permission.READ_MEDIA_IMAGES)
+        openFromPhotos()
+        compose.waitUntil(15000) { compose.onAllNodesWithTag("local-tile-same.JPG").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("选择").performClick()
+        compose.onNodeWithText("全选已载入").performClick()
+        compose.onNodeWithTag("local-back").assertTextEquals("完成选择").performClick()
+        compose.onNodeWithTag("local-gallery").assertExists()
+        compose.onNodeWithTag("local-rate-selected").assertDoesNotExist()
+        compose.onNodeWithTag("local-back").performClick()
+        compose.onNodeWithTag("local-gallery").assertDoesNotExist()
+    }
+
     @Test fun browsePreviewRateOneAndBatchWhileCameraIsDisconnected() {
         val provider = FakeAlbum().also { it.register(ctx) }
         shadowOf(ctx).grantPermissions(Manifest.permission.READ_MEDIA_IMAGES)

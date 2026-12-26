@@ -4,8 +4,6 @@ import android.graphics.Bitmap
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.text.selection.SelectionContainer
-import android.widget.MediaController
-import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -25,9 +23,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -37,16 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.nestedscroll.*
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -63,13 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liuzh.z8transfer.AppController
 import com.liuzh.z8transfer.AppState
@@ -79,7 +63,6 @@ import com.liuzh.z8transfer.ftp.FtpReceiverService
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.liuzh.z8transfer.core.*
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.liuzh.z8transfer.storage.connectionDiagnostics
@@ -88,7 +71,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-
 
 @Composable
 fun Z8Screen(controller: AppController, onConnect: () -> Unit, onDownload: (Boolean) -> Unit,
@@ -222,9 +204,9 @@ internal fun TransferContent(
     val scoreOptionsActive = scoring != null && (scoreFilter != ScoreFilter.ALL || scoreOrder != ScoreOrder.ORIGINAL)
     val scoreView by produceState(ScoreGalleryView(baseVisible, baseVisible, -1, ScoreFilter.ALL, ScoreOrder.ORIGINAL),
         baseVisible, scoreOptionsActive, scoreFilter, scoreOrder, scoreRevision) {
-        val snapshot = scoring?.snapshot().orEmpty()
-        value = if (!scoreOptionsActive) ScoreGalleryView(baseVisible, baseVisible, scoreRevision, scoreFilter, scoreOrder) else withContext(Dispatchers.Default) {
-            ScoreGalleryView(if (scoreOptionsActive) applyScoreOptions(baseVisible, snapshot, scoreFilter, scoreOrder) else baseVisible,
+        value = if (!scoreOptionsActive) ScoreGalleryView(baseVisible, baseVisible, scoreRevision, scoreFilter, scoreOrder)
+        else withContext(Dispatchers.Default) {
+            ScoreGalleryView(applyScoreOptions(baseVisible, scoring?.snapshot().orEmpty(), scoreFilter, scoreOrder),
                 baseVisible, scoreRevision, scoreFilter, scoreOrder)
         }
     }
@@ -353,9 +335,8 @@ internal fun TransferContent(
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         val density = LocalDensity.current
         val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
-        val separateHeader = maxWidth < 350.dp || density.fontScale > 1.35f ||
-            (state.page == CameraPage.HOME && !state.connected && onProfileConnect != null &&
-                LocalStudioOpenSettings.current != null && maxWidth < 460.dp)
+        val separateHeader = maxWidth < 350.dp || (!state.connected && maxWidth < 520.dp) ||
+            (state.page == CameraPage.PHOTOS && maxWidth < 440.dp && LocalStudioOpenSettings.current != null)
         // Visibility-independent insets prevent a second relayout when Android hides the bars.
         val safe = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
         val cutout = WindowInsets.displayCutout
@@ -389,33 +370,18 @@ internal fun TransferContent(
                     .verticalScroll(toolbarScroll).padding(horizontal = 18.dp).testTag("browser-tools")) {
                     val headerActions: @Composable () -> Unit = {
                         val openSettings = LocalStudioOpenSettings.current
-                        if (state.page == CameraPage.HOME && openSettings != null) TextButton(
-                            onClick = openSettings, modifier = Modifier.testTag("studio-settings")) { Text("设置") }
-                        if (state.connected && state.page == CameraPage.PHOTOS) {
-                            TextButton(onClick = { collapsed = true; immersiveGallery = true }) { Text("全屏浏览", fontSize = 12.sp) }
+                        if (openSettings != null) TextButton(onClick = openSettings,
+                            modifier = Modifier.testTag(if (state.page == CameraPage.PHOTOS) "gallery-settings" else "studio-settings")) { Text("设置") }
+                        if (state.page == CameraPage.PHOTOS) {
+                            if (state.connected) TextButton(onClick = { collapsed = true; immersiveGallery = true }) { Text("全屏浏览") }
+                            OutlinedButton(onClick = { localOpen = true }, modifier = Modifier.testTag("open-local-gallery")) { Text("本地照片") }
                         }
-                        if (state.page != CameraPage.HOME) TextButton(onClick = { navigate(CameraPage.HOME) },
-                            enabled = !state.switchingPage && !state.progress.running && !state.deletion.running) { Text("首页", fontSize = 12.sp) }
                         if (!state.connected) TextButton(onClick = { wifi = true }, enabled = !state.busy && !ftpActive) { Text("Wi-Fi 连接", fontSize = 12.sp) }
                         if (!state.connected && onProfileConnect != null) TextButton(onClick = { usbExpanded = !usbExpanded }) { Text("USB", fontSize = 12.sp) }
                         if (!state.connected) TextButton(onClick = { info = true }) { Text("诊断", fontSize = 12.sp) }
                     }
-                    val screenTitle = if (state.page == CameraPage.HOME) "Z8 Transfer" else state.page.label
-                    if (separateHeader) {
-                        Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp)) {
-                            StudioScreenTitle(screenTitle)
-                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { headerActions() }
-                        }
-                    } else Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        StudioScreenTitle(screenTitle, Modifier.weight(1f))
-                        headerActions()
-                    }
-                    if (state.page == CameraPage.PHOTOS) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("相机照片", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        LocalStudioOpenSettings.current?.let { open -> TextButton(onClick = open, modifier = Modifier.testTag("gallery-settings")) { Text("设置") } }
-                        OutlinedButton(onClick = { localOpen = true }, modifier = Modifier.testTag("open-local-gallery")) { Text("本地照片") }
-                    }
+                    StudioPageHeader(if (state.page == CameraPage.HOME) "Z8 Transfer" else state.page.label,
+                        stackActions = separateHeader, actions = headerActions)
                     Surface(color = chromeColors.surfaceContainerHigh, shape = MaterialTheme.shapes.large, contentColor = chromeColors.onSurface,
                         border = BorderStroke(1.dp, chromeColors.outlineVariant),
                         modifier = Modifier.fillMaxWidth().testTag("camera-connection-card")) {
@@ -424,13 +390,22 @@ internal fun TransferContent(
                                 Text(state.cameraName ?: "相机未连接", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(if (state.connected) "● ${state.connectionLabel} 已连接 · 照片与视频" else state.savedWifiProfile?.let { "上次 Wi-Fi · ${it.ssid}" } ?: "支持相机 Wi-Fi 与 USB 直连", color = chromeColors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             }
-                            Button(onClick = if (!state.connected) ::connectPreferred
-                                else if (state.page == CameraPage.PHOTOS) { { if (firstLoadNeeded) loadDialog = true else onRefresh() } }
-                                else onDisconnect,
-                                enabled = !state.busy && !ftpActive,
-                                colors = ButtonDefaults.buttonColors(containerColor = chromeColors.primary, contentColor = chromeColors.onPrimary),
-                                contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(if (state.cancellingConnection) "取消中…" else if (state.connecting) "连接中…" else if (!state.connected) "连接相机" else if (state.page == CameraPage.PHOTOS) (if (firstLoadNeeded) "加载照片" else "刷新") else "断开", style = MaterialTheme.typography.labelLarge)
+                            // Empty photo / remote pages already have a contextual primary action.
+                            if (state.page == CameraPage.HOME || state.page == CameraPage.PHOTOS && state.connected && !firstLoadNeeded) {
+                                Button(onClick = when {
+                                    !state.connected -> ::connectPreferred
+                                    state.page == CameraPage.HOME -> ({ navigate(CameraPage.PHOTOS) })
+                                    else -> onRefresh
+                                }, enabled = !state.busy && !ftpActive, contentPadding = PaddingValues(horizontal = 12.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(when {
+                                        state.cancellingConnection -> "取消中…"
+                                        state.connecting -> "连接中…"
+                                        !state.connected -> "连接相机"
+                                        state.page == CameraPage.HOME -> "浏览照片"
+                                        else -> "刷新"
+                                    })
+                                }
                             }
                             if (state.connected) {
                                 var menu by remember { mutableStateOf(false) }
@@ -576,25 +551,23 @@ internal fun TransferContent(
                             modifier = Modifier.heightIn(min = 48.dp).testTag("photo-connect-camera")) { Text("连接相机") }
                     }
                 } else if (state.page == CameraPage.HOME) {
-                    HomeWorkspace(state.connected, state.page, state.savedWifiProfile, state.connecting, Modifier.weight(1f),
+                    HomeWorkspace(state.connected, state.savedWifiProfile, state.connecting, Modifier.weight(1f),
                         ::navigate, { wifi = true }, onFtp?.let { ::openFtpWorkspace },
                         openUsb = if (onProfileConnect != null) ({ onConnect() }) else null,
                         onTransferCenter = { transferCenter = true }, hasTransferActivity = queueAvailable,
                         connectionsEnabled = !state.busy && !ftpActive)
                 } else if (state.page != CameraPage.PHOTOS) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text(if (state.page == CameraPage.REMOTE) {
-                            if (state.remotePaused) "取景已暂停" else "准备开始遥控"
-                        } else "相机已连接，选择功能", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (state.remotePaused) "取景已暂停" else "准备开始遥控", style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.semantics { heading() })
                         if (state.switchingPage) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
-                            Text("正在进入${state.page.label}…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else if (state.page == CameraPage.REMOTE) {
+                            Text("正在进入${state.page.label}…", color = chromeColors.onSurfaceVariant)
+                        } else {
                             Text(if (state.remotePaused) "离开应用时已暂停遥控，点击继续恢复取景。" else if (state.remoteCapabilities.available) "直接开启实时取景和拍照，无需读取存储卡照片。" else state.remoteUnavailableReason,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                                color = chromeColors.onSurfaceVariant)
                             Button(onClick = onOpenRemote, enabled = state.remoteCapabilities.available && !state.busy,
                                 modifier = Modifier.testTag("start-remote")) { Text(if (state.remotePaused) "继续遥控拍摄" else "开始遥控拍摄") }
-
                         }
                     }
                 } else if (visible.isEmpty()) {
@@ -605,6 +578,7 @@ internal fun TransferContent(
                                 if (onLoadPhotos != null && state.photoLoad != PhotoLoadOptions() &&
                                     category == "全部" && card == null && day == "所有日期" && query.isBlank()) onLoadPhotos(PhotoLoadOptions())
                                 category = "全部"; card = null; day = "所有日期"; query = ""
+                                scoreFilterName = ScoreFilter.ALL.name; scoreOrderName = ScoreOrder.ORIGINAL.name
                             }) { Text("查看全部文件") }
                         }
                     }
@@ -788,11 +762,7 @@ internal fun TransferContent(
 
 }
 
-@Composable
-private fun StudioScreenTitle(title: String, modifier: Modifier = Modifier) {
-    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
-        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier.semantics { heading() })
-}
+
 
 @Composable
 private fun FileTile(file: CameraPhoto, selected: Boolean, downloaded: Boolean, busy: Boolean, paused: Boolean,
@@ -852,158 +822,6 @@ private fun FileTile(file: CameraPhoto, selected: Boolean, downloaded: Boolean, 
     }
 }
 
-@Composable
-private fun FullMediaViewer(files: List<CameraPhoto>, initial: Int, state: AppState,
-    thumbnail: suspend (CameraPhoto) -> Bitmap?, preview: suspend (CameraPhoto) -> Bitmap?,
-    videoPreview: suspend (CameraPhoto) -> String, onToggle: (CameraPhoto) -> Unit, onClose: () -> Unit,
-    showFocus: Boolean, onShowFocus: (Boolean) -> Unit, focusRegion: suspend (CameraPhoto) -> FocusRegion?,
-    onDeleteFile: (CameraPhoto) -> Unit, onCurrentIndex: (Int) -> Unit,
-    scoring: PhotoScoringController? = null, onScorePreview: ((CameraPhoto, Bitmap) -> Unit)? = null) {
-    val matte = LocalStudioPalette.current.camera
-    val pager = rememberPagerState(initialPage = initial, pageCount = { files.size })
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(pager.settledPage) { onCurrentIndex(pager.settledPage) }
-    var currentScale by remember { mutableFloatStateOf(1f) }
-    var showInfo by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val view = LocalView.current
-        DisposableEffect(view) {
-            (view.parent as? DialogWindowProvider)?.window?.let { window ->
-                WindowCompat.getInsetsController(window, view).apply {
-                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    hide(WindowInsetsCompat.Type.systemBars())
-                }
-            }
-            onDispose { }
-        }
-        Box(Modifier.fillMaxSize().background(Color.Black).testTag("full-media-viewer")) {
-            HorizontalPager(pager, beyondViewportPageCount = 1, key = { files[it].key }, userScrollEnabled = currentScale <= 1.01f, modifier = Modifier.fillMaxSize()) { index ->
-                val file = files[index]
-                var bitmap by remember(file.key) { mutableStateOf<Bitmap?>(null) }
-                var loading by remember(file.key) { mutableStateOf(false) }
-                var videoPath by remember(file.key) { mutableStateOf<String?>(null) }
-                var error by remember(file.key) { mutableStateOf<String?>(null) }
-                var focus by remember(file.key) { mutableStateOf<FocusRegion?>(null) }
-                var focusStatus by remember(file.key) { mutableStateOf<String?>(null) }
-                val settled = index == pager.settledPage && !pager.isScrollInProgress
-                LaunchedEffect(file.key, showFocus, settled) {
-                    focus = null; focusStatus = null
-                    if (showFocus && file.kind.isPhoto && settled) {
-                        focusStatus = "正在读取对焦信息…"
-                        try {
-                            focus = focusRegion(file)
-                            focusStatus = if (focus == null) "此照片无可用对焦坐标，或预览格式暂不支持" else null
-                        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                        catch (e: Exception) { focusStatus = e.message ?: "对焦信息读取失败" }
-                    }
-                }
-                var scale by remember(file.key) { mutableFloatStateOf(1f) }
-                var offset by remember(file.key) { mutableStateOf(Offset.Zero) }
-                LaunchedEffect(pager.currentPage) { if (index == pager.currentPage) currentScale = scale }
-                LaunchedEffect(file.key) {
-                    if (bitmap == null) {
-                        val image = thumbnail(file)
-                        if (bitmap == null) bitmap = image
-                    }
-                }
-                LaunchedEffect(file.key, settled, state.busy) {
-                    if (settled && file.kind.isPhoto && !state.busy) {
-                        kotlinx.coroutines.delay(150)
-                        loading = true
-                        try { bitmap = preview(file) ?: bitmap }
-                        finally { loading = false }
-                    }
-                }
-                val transform = rememberTransformableState { zoom, pan, _ ->
-                    scale = (scale * zoom).coerceIn(1f, 8f)
-                    offset = if (scale <= 1.01f) Offset.Zero else Offset((offset.x + pan.x).coerceIn(-2500f, 2500f), (offset.y + pan.y).coerceIn(-2500f, 2500f))
-                    if (index == pager.currentPage) currentScale = scale
-                }
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    val path = videoPath
-                    if (path != null) {
-                        var player by remember { mutableStateOf<VideoView?>(null) }
-                        AndroidView(factory = { context -> VideoView(context).also { video ->
-                            player = video
-                            video.setMediaController(MediaController(context).also { it.setAnchorView(video) })
-                            video.setOnErrorListener { _, _, _ -> error = "手机无法解码此视频，原文件仍可下载"; videoPath = null; true }
-                            video.setVideoPath(path); video.start()
-                        } }, modifier = Modifier.fillMaxSize())
-                        DisposableEffect(path, index == pager.currentPage) { onDispose { player?.stopPlayback() } }
-                    } else {
-                        bitmap?.let { image ->
-                            Box(Modifier.fillMaxSize().transformable(transform, canPan = { scale > 1.01f })
-                                .pointerInput(file.key) { detectTapGestures(onDoubleTap = {
-                                    scale = if (scale > 1f) 1f else 3f; offset = Offset.Zero; currentScale = scale
-                                }) }.graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y)) {
-                                Image(image.asImageBitmap(), file.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                if (showFocus && focus != null && !loading) Canvas(Modifier.fillMaxSize().testTag("focus-overlay")) {
-                                    val fit = minOf(size.width / image.width, size.height / image.height)
-                                    val w = image.width * fit; val h = image.height * fit
-                                    val f = focus!!
-                                    drawRect(if (f.inFocus) Color.Green else Color.Red,
-                                        topLeft = Offset((size.width - w) / 2 + f.left * w, (size.height - h) / 2 + f.top * h),
-                                        size = Size((f.right - f.left) * w, (f.bottom - f.top) * h), style = Stroke(2.dp.toPx()))
-                                }
-                            }
-                        } ?: Text(if (file.kind.isVideo) "${file.kind.label} 视频" else "暂无可用预览", color = matte.onPanel, fontSize = 24.sp)
-                        if (showFocus && file.kind.isPhoto && focusStatus != null) Text(focusStatus!!, color = matte.muted,
-                            fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = if (onScorePreview != null) 155.dp else 100.dp))
-                        if (loading) CircularProgressIndicator(Modifier.size(36.dp), color = matte.accent)
-                        if (file.kind.isVideo) Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (file.kind == PhotoKind.NEV) Text("N-RAW 原文件可下载；播放使用同目录、同名 MP4 代理", color = matte.onPanel, fontSize = 12.sp)
-                            Button(enabled = !loading && !state.busy, onClick = {
-                                scope.launch {
-                                    loading = true; error = null
-                                    runCatching { videoPreview(file) }.onSuccess { videoPath = it }.onFailure { error = it.message }
-                                    loading = false
-                                }
-                            }) { Text(if (file.proxyFrom(state.photos) != null) "播放 MP4 代理" else "尝试播放") }
-                            error?.let { Text(it, color = matte.error, fontSize = 12.sp) }
-                        }
-                        if (file.kind.isPhoto && index == pager.currentPage && onScorePreview != null)
-                            PreviewScoreControls(file, bitmap, scoring, !state.busy && !loading, onScorePreview,
-                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 82.dp))
-                    }
-                }
-            }
-            val file = files[pager.currentPage]
-            val deleteFailure = state.deletion.outcomes.lastOrNull { it.file.key == file.key && !it.deleted }
-            if (!state.deletion.running && deleteFailure != null) Text("删除未成功：${deleteFailure.error}",
-                color = matte.error, fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 18.dp, end = 18.dp, bottom = 86.dp)
-                    .background(matte.panel, MaterialTheme.shapes.small).padding(8.dp))
-            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(matte.panel).safeDrawingPadding().padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onClose) { Text("返回", color = matte.onPanel) }
-                Column(Modifier.weight(1f)) {
-                    Text(file.name, color = matte.onPanel, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${pager.currentPage + 1}/${files.size} · ${file.kind.label} · ${fileSize(file)}", color = matte.muted, fontSize = 11.sp)
-                }
-                if (file.kind.isPhoto) TextButton(onClick = { onShowFocus(!showFocus) }, modifier = Modifier.testTag("focus-toggle")) {
-                    Text(if (showFocus) "隐藏对焦框" else "显示对焦框", color = if (showFocus) matte.accent else matte.onPanel, fontSize = 12.sp)
-                }
-                TextButton(onClick = { showInfo = !showInfo }) { Text("信息", color = matte.onPanel) }
-            }
-            if (showInfo) Surface(color = matte.elevated, modifier = Modifier.align(Alignment.Center).padding(20.dp), shape = RoundedCornerShape(16.dp)) {
-                Text("${file.name}\n${file.kind.label} · ${fileSize(file)}\n${file.storageLabel}/${file.folder}\n${date(file.sortTime, "yyyy-MM-dd HH:mm:ss")}\n照片支持双指缩放、双击放大；左右滑动切换文件。",
-                    color = matte.onPanel, fontSize = 13.sp, modifier = Modifier.padding(20.dp))
-            }
-            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(matte.panel).navigationBarsPadding().padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(file.key in state.selected, { onToggle(file) }, enabled = !state.busy,
-                    colors = CheckboxDefaults.colors(uncheckedColor = matte.onPanel), modifier = Modifier.semantics { contentDescription = "选择预览文件 ${file.name}" })
-                Text("选择此文件", color = matte.onPanel, fontSize = 13.sp)
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { onDeleteFile(file) }, enabled = state.connected && !state.busy && state.supportsDeletion,
-                    modifier = Modifier.testTag("delete-preview-file")) { Text("删除此文件", color = if (state.supportsDeletion) matte.error else matte.muted, fontSize = 12.sp) }
-                TextButton(onClick = { scope.launch { currentScale = 1f; pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(files.lastIndex)) } },
-                    enabled = pager.currentPage < files.lastIndex) { Text("下一个", color = matte.onPanel) }
-            }
-        }
-    }
-}
-
 @Composable private fun ErrorNotice(message: String, dismiss: () -> Unit) {
     var details by remember(message) { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.errorContainer,
@@ -1055,10 +873,10 @@ private fun FullMediaViewer(files: List<CameraPhoto>, initial: Int, state: AppSt
 }
 
 private val dateFormatters = ConcurrentHashMap<String, DateTimeFormatter>()
-private fun date(millis: Long, pattern: String): String = if (millis > 0) dateFormatters.getOrPut(pattern) {
+internal fun date(millis: Long, pattern: String): String = if (millis > 0) dateFormatters.getOrPut(pattern) {
     DateTimeFormatter.ofPattern(pattern, Locale.CHINA).withZone(ZoneId.systemDefault())
 }.format(Instant.ofEpochMilli(millis)) else "时间未知"
-private fun fileSize(file: CameraPhoto): String = if (file.size > 0) bytes(file.size) else "大小未知/≥4GiB"
+internal fun fileSize(file: CameraPhoto): String = if (file.size > 0) bytes(file.size) else "大小未知/≥4GiB"
 private fun selectionSize(files: List<CameraPhoto>): String = bytes(files.filter { it.size > 0 }.sumOf { it.size }) +
     if (files.any { it.size <= 0 }) " + 未知大小文件" else ""
 internal fun bytes(value: Long): String = when {

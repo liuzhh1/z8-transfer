@@ -172,6 +172,27 @@ class ScreenTest {
         snapshot("v013-preview")
     }
 
+    @Test fun connectedHomePrimaryOpensPhotosWithoutDisconnecting() {
+        var state by mutableStateOf(connected().copy(page = CameraPage.HOME))
+        var disconnected = 0
+        compose.setContent { Z8Theme { TransferContent(state, {}, { disconnected++ }, {}, {}, {}, {}, {}, {}, {}, { null },
+            onPageChange = { state = state.copy(page = it) }) } }
+        compose.onNodeWithText("浏览照片").performClick()
+        compose.onNodeWithTag("file-grid").assertIsDisplayed()
+        compose.onNodeWithContentDescription("相机操作与记录").performClick()
+        compose.onNodeWithText("断开相机").performClick()
+        assertEquals(1, disconnected)
+    }
+
+    @Test fun photoEntryHasOneConnectionActionAndCanBrowseLocalWithoutIt() {
+        compose.setContent { Z8Theme { TransferContent(AppState(page = CameraPage.PHOTOS), {}, {}, {}, {}, {}, {}, {}, {}, {},
+            { null }, onProfileConnect = {}) } }
+        compose.onAllNodesWithText("连接相机").assertCountEquals(1)
+        compose.onNodeWithTag("open-local-gallery").performScrollTo().performClick()
+        compose.onNodeWithTag("local-back").performClick()
+        compose.onNodeWithTag("photo-connect-camera").assertExists()
+    }
+
     @Test fun reconnectionIsExplicitAndDisabledWhileConnecting() {
         var state by mutableStateOf(AppState(storageReady = true, canReconnect = true))
         var attempts = 0

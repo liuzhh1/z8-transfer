@@ -85,10 +85,7 @@ private fun ReviewDialog(photo:CameraPhoto,image:Bitmap,local:Boolean,score:Stri
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(Modifier.fillMaxSize().testTag("review-sheet")){
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=16.dp)){
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    Text("离线选片助手",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                    TextButton(onClick=close){Text("返回照片")}
-                }
+                StudioPageHeader("离线选片助手") { TextButton(onClick=close){Text("返回照片")} }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text(photo.name,style=MaterialTheme.typography.titleMedium)
                     Text((if(local)"手机相册" else "相机预览")+" · "+image.width+" × "+image.height+

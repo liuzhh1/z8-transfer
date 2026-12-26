@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -143,6 +145,7 @@ internal fun LocalPhotoGallery(state: AppState, ftpActive: Boolean,
     LaunchedEffect(grid, scorer) {
         snapshotFlow { grid.isScrollInProgress }.collect { scorer.setInteractionBusy(it) }
     }
+    fun requestAccess() { requested = true; launcher.launch(albumPermissions(android.os.Build.VERSION.SDK_INT)) }
     fun back() {
         if (preview != null) preview = null
         else if (selecting) { selecting = false; selected = emptySet() }
@@ -151,14 +154,10 @@ internal fun LocalPhotoGallery(state: AppState, ftpActive: Boolean,
     Dialog(onDismissRequest = { back() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().testTag("local-gallery")) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 14.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                        Text(if (current == null) "本地照片" else "本地预览", style = MaterialTheme.typography.titleLarge)
-                        Text("手机相册 · 只读", style = MaterialTheme.typography.labelSmall)
-                    }
+                StudioPageHeader(if (current == null) "本地照片" else "本地预览", "手机相册 · 只读") {
                     LocalStudioOpenSettings.current?.let { open -> TextButton(onClick = open) { Text("设置") } }
-                    TextButton(onClick = { if (current != null) preview = null else onClose() }) {
-                        Text(if (current == null) "返回相机照片" else "返回相册")
+                    TextButton(onClick = ::back, modifier = Modifier.testTag("local-back")) {
+                        Text(when { current != null -> "返回相册"; selecting -> "完成选择"; else -> "返回相机照片" })
                     }
                 }
                 when {
@@ -166,7 +165,7 @@ internal fun LocalPhotoGallery(state: AppState, ftpActive: Boolean,
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("不用连接相机，也能查看和评价手机照片。")
                         Text("点击授权后才读取系统相册。照片不会上传，也不会修改或删除原片。", style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = { requested = true; launcher.launch(albumPermissions(android.os.Build.VERSION.SDK_INT)) },
+                        Button(onClick = ::requestAccess,
                             modifier = Modifier.testTag("local-grant")) { Text("授权查看照片") }
                         if (requested) TextButton(onClick = {
                             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.packageName)))
@@ -192,9 +191,7 @@ internal fun LocalPhotoGallery(state: AppState, ftpActive: Boolean,
                         }
                     }
                     else -> {
-                        if (access == AlbumAccess.SELECTED) TextButton(onClick = {
-                            requested = true; launcher.launch(albumPermissions(android.os.Build.VERSION.SDK_INT))
-                        }) { Text("仅显示已授权照片 · 调整范围") }
+                        if (access == AlbumAccess.SELECTED) TextButton(onClick = ::requestAccess) { Text("仅显示已授权照片 · 调整范围") }
                         if (photos.isNotEmpty()) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(if (selecting) "已选 " + selected.size + " 张" else "已载入 " + photos.size + " 张",
@@ -220,10 +217,11 @@ internal fun LocalPhotoGallery(state: AppState, ftpActive: Boolean,
                                     Column(Modifier.clickable {
                                         if (selecting) selected = if (chosen) selected - photo.importKey else selected + photo.importKey
                                         else preview = photo.importKey
-                                    }.testTag("local-tile-" + photo.name).padding(2.dp)) {
+                                    }.semantics { if (selecting) stateDescription = if (chosen) "已选择" else "未选择" }
+                                        .testTag("local-tile-" + photo.name).padding(2.dp)) {
                                         Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant),
                                             contentAlignment = Alignment.Center) { LocalBitmapView(photo, false) }
-                                        Text((if (selecting) (if (chosen) "☑ " else "□ ") else "") + photo.name,
+                                        Text((if (selecting && chosen) "✓ " else "") + photo.name,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
                                         if (score != null) Text(score.label + " / 10", style = MaterialTheme.typography.labelSmall)
                                     }

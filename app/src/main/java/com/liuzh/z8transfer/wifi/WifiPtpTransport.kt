@@ -6,8 +6,6 @@ import android.os.ParcelFileDescriptor
 import androidx.core.content.edit
 import com.liuzh.z8transfer.core.*
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -47,64 +45,10 @@ class WifiPtpTransport private constructor(
 
     override suspend fun scan(onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = scan(PhotoScanFilter(), onBatch, onExamined)
 
-    override suspend fun scan(filter: PhotoScanFilter, onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = withContext(Dispatchers.IO) {
-        gate.withLock {
-            checkLive()
-            val stores = PtpData(protocol.command(0x1004).requireOk().data).array32()
-            var examined = 0
-            val batch = mutableListOf<CameraPhoto>()
-            for (storage in stores) {
-                if (!filter.acceptsStorage(storage)) continue
-                val p = PtpData(protocol.command(0x1005, intArrayOf(storage)).requireOk().data)
-                p.u16(); p.u16(); p.u16()
-                val capacity = p.u64(); p.u64(); p.u32()
-                val label = p.string().ifBlank { "存储卡" }
-                val volume = p.string().ifBlank { "session:$sessionId" }
-                val directories = ArrayDeque<Pair<Int, String>>()
-                val seen = mutableSetOf<Int>()
-                directories.add(-1 to "")
-                while (directories.isNotEmpty()) {
-                    currentCoroutineContext().ensureActive(); checkLive()
-                    val (parent, folder) = directories.removeFirst()
-                    val handles = PtpData(protocol.command(0x1007, intArrayOf(storage, 0, parent)).requireOk().data).array32()
-                    for (handle in filter.handles(handles)) {
-                        currentCoroutineContext().ensureActive(); checkLive()
-                        if (handle == 0 || handle == -1 || !seen.add(handle)) continue
-                        val info = objectInfo(handle)
-                        check(info.storage == storage) { "相机返回了其他存储卡的文件，请重连" }
-                        examined++
-                        if (info.isDirectory) directories.add(handle to listOf(folder, info.name).filter(String::isNotEmpty).joinToString("/"))
-                        else if (filter.matches(info.name, info.created, info.modified)) batch += CameraPhoto(sessionId, identity, storage, "$volume:$capacity", label, handle,
-                            folder, info.name, objectSize(handle, info.rawSize), info.created, info.modified,
-                            PhotoKind.fromName(info.name)!!, info.thumbnail, info.rawSize, info.parent, info.rawCreated, info.rawModified)
-                        if (examined % 32 == 0) {
-                            if (batch.isNotEmpty()) { onBatch(batch.toList()); batch.clear() }
-                            onExamined(examined)
-                        }
-                    }
-                }
-            }
-            if (batch.isNotEmpty()) onBatch(batch.toList())
-            onExamined(examined)
-        }
-    }
+    private val catalog = PtpMediaCatalog(sessionId, identity, operations, strictHandles = true, checkLive = ::checkLive) { op, args -> protocol.command(op, args) }
 
-    private fun objectInfo(handle: Int): PtpObject = PtpObject.parse(protocol.command(0x1008, intArrayOf(handle)).requireOk().data)
-    private fun objectSize(handle: Int, reported: Long): Long {
-        if (reported != 0xffffffffL) return reported
-        if (0x9803 in operations) {
-            val result = protocol.command(0x9803, intArrayOf(handle, 0xdc04))
-            if (result.code == 0x2001 && result.data.size == 8) return PtpData(result.data).u64()
-        }
-        if (0x9805 in operations) {
-            val result = protocol.command(0x9805, intArrayOf(handle, 0, 0xdc04, 0, 0))
-            if (result.code == 0x2001 && result.data.size >= 20) {
-                val p = PtpData(result.data)
-                if (p.u32() == 1L && p.i32() == handle && p.u16() == 0xdc04 && p.u16() == 0x0008) return p.u64()
-            }
-        }
-        return UNKNOWN_FILE_SIZE
-    }
+    override suspend fun scan(filter: PhotoScanFilter, onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) =
+        withContext(Dispatchers.IO) { gate.withLock { catalog.scan(filter, onBatch, onExamined) } }
 
     override suspend fun thumbnail(photo: CameraPhoto): ByteArray? = withContext(Dispatchers.IO) {
         gate.withLock {
@@ -120,17 +64,13 @@ class WifiPtpTransport private constructor(
     override suspend fun copyOriginal(photo: CameraPhoto, destination: OriginalDestination, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         gate.withLock {
             checkPhoto(photo)
-            val info = objectInfo(photo.handle)
+            val info = catalog.objectInfo(photo.handle)
             check(info.matches(photo)) { "相机文件已变化，请刷新列表" }
-            if (photo.size > 0 && info.rawSize == 0xffffffffL) check(objectSize(photo.handle, info.rawSize) == photo.size) { "文件大小已变化，请刷新列表" }
+            if (photo.size > 0 && info.rawSize == 0xffffffffL) check(catalog.objectSize(photo.handle, info.rawSize) == photo.size) { "文件大小已变化，请刷新列表" }
             val partial = partialOperation(operations, photo.size)
             if (partial != null) {
                 // The scan binds a new handle; independently recheck the card before appending.
-                val card = PtpData(protocol.command(0x1005, intArrayOf(photo.storageId)).requireOk().data)
-                card.u16(); card.u16(); card.u16()
-                val capacity = card.u64(); card.u64(); card.u32(); card.string()
-                val volume = card.string().ifBlank { "session:$sessionId" }
-                check(photo.storageIdentity == "$volume:$capacity") { "存储卡已变化，请刷新列表" }
+                check(photo.storageIdentity == catalog.card(photo.storageId).identity) { "存储卡已变化，请刷新列表" }
                 ParcelFileDescriptor.AutoCloseOutputStream(ParcelFileDescriptor.dup(destination.fileDescriptor)).use { stream ->
                     copyPartial(photo, destination, stream, progress) { offset, count, sink ->
                         checkLive()
@@ -161,16 +101,12 @@ class WifiPtpTransport private constructor(
         gate.withLock {
             checkPhoto(photo)
             check(supportsDeletion) { deletionUnavailableReason }
-            val card = PtpData(protocol.command(0x1005, intArrayOf(photo.storageId)).requireOk().data)
-            card.u16(); card.u16(); card.u16()
-            val capacity = card.u64(); card.u64(); card.u32(); card.string()
-            val volume = card.string().ifBlank { "session:$sessionId" }
-            check(photo.storageIdentity == "$volume:$capacity") { "存储卡已变化，未执行删除；请刷新列表" }
-            val info = objectInfo(photo.handle)
+            check(photo.storageIdentity == catalog.card(photo.storageId).identity) { "存储卡已变化，未执行删除；请刷新列表" }
+            val info = catalog.objectInfo(photo.handle)
             check(info.matches(photo)) { "文件已变化或句柄已复用，未执行删除；请刷新列表" }
             check(info.protection == 0) { "文件受到相机保护，请先在相机中解除保护" }
             if (photo.size > 0 && info.rawSize == 0xffffffffL) {
-                check(objectSize(photo.handle, info.rawSize) == photo.size) { "文件大小已变化，未执行删除" }
+                check(catalog.objectSize(photo.handle, info.rawSize) == photo.size) { "文件大小已变化，未执行删除" }
             }
             checkLive()
             protocol.command(0x100b, intArrayOf(photo.handle, 0)).requireOk()

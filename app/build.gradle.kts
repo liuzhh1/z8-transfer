@@ -37,8 +37,8 @@ android {
         applicationId = "com.liuzh.z8transfer"
         minSdk = 29
         targetSdk = 36
-        versionCode = 40
-        versionName = "0.25.1"
+        versionCode = 41
+        versionName = "0.26.0"
         testInstrumentationRunner = "com.liuzh.z8transfer.scoring.NimaInstrumentation"
         testProguardFiles("proguard-test-rules.pro")
     }
@@ -71,6 +71,7 @@ android {
         }
         create("beta") {
             initWith(getByName("release"))
+            ndk { abiFilters += "arm64-v8a" }
             applicationIdSuffix = ".wifi"
             isDebuggable = false
             signingConfig = signingConfigs.getByName("wifiTest")
@@ -117,6 +118,7 @@ dependencies {
 
 val verifyScoringAssets = tasks.register("verifyScoringAssets") {
     val expected = mapOf(
+        "src/main/assets/scoring/blaze_face_short_range.tflite" to "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f",
         "src/main/assets/scoring/nima_mobilenet_ava.tflite" to "0a1aebdc35f055fda21a7ed9ee142e558397438c49eda7f54221dbb75f862d60",
         "libs/litert-1.4.2.aar" to "9b02cdf9db0a698b341b59e75c54ab8221d6304577cc43830d01024caf1fca74",
         "libs/litert-api-1.4.2.aar" to "66c2ba8086bd5cbf89bec2bd81c3de6c1a852312829cd55bc30c9dd26ffa357c",
