@@ -183,21 +183,75 @@ class CameraNavigationTest {
         assertFalse(controller.state.value.connected)
     }
 
-    @Test fun cancellingReplacementWaitsForThePreviousConnectionToClose() = runBlocking {
-        connect(); await { it.connected && !it.connecting }
-        val original = source
-        val barrier = CompletableDeferred<Unit>()
-        original.closeBarrier = barrier
-        try {
-            connect { Source() }
-            await { it.connecting && original.closes.get() > 0 }
-            controller.cancelConnection()
-            assertTrue(controller.state.value.connecting)
-        } finally { barrier.complete(Unit) }
-        await { !it.connecting }
-        assertFalse(original.attached)
+    @Test fun duplicateConnectCannotReplaceAnAttachedSession() = runBlocking {
+        val opened = AtomicInteger()
+        connect { opened.incrementAndGet(); source }; await { it.connected && !it.connecting }
+        connect { opened.incrementAndGet(); Source() }
+        assertEquals(1, opened.get()); assertEquals(0, source.closes.get())
+        assertTrue(source.attached); assertTrue(controller.state.value.connected)
+    }
+
+    @Test fun navigatingWhileHandshakePendingUsesOneSessionAndLatestDestination() = runBlocking {
+        val gate = CompletableDeferred<Unit>(); val opens = AtomicInteger(); val aborts = AtomicInteger()
+        connect { attempt -> opens.incrementAndGet(); attempt.onAbort { aborts.incrementAndGet() }; gate.await(); source }
+        await { it.connecting }
+        controller.selectPage(CameraPage.PHOTOS)
+        await { it.page == CameraPage.PHOTOS && !it.switchingPage }
+        controller.selectPage(CameraPage.REMOTE)
+        await { it.page == CameraPage.REMOTE && !it.switchingPage }
+        assertTrue(controller.state.value.connecting); assertFalse(controller.state.value.autoConnectPaused)
+        gate.complete(Unit)
+        await { it.connected && it.remote.status.live }
+        assertEquals(1, opens.get()); assertEquals(0, aborts.get()); assertEquals(0, source.scans.get())
+    }
+
+    @Test fun tenRoundTripsReadPhotosAndLiveViewWithoutAnotherHandshake() = runBlocking {
+        provideRemoteFrames()
+        val opened = AtomicInteger()
+        connect { opened.incrementAndGet(); source }; await { it.connected }
+        repeat(10) {
+            controller.openRemote()
+            await { it.remote.frame != null && !it.remote.busy }
+            controller.selectPage(CameraPage.PHOTOS)
+            val album = await { it.photosCurrent && !it.switchingPage && !it.remote.open }
+            assertEquals(source.files.single().key, album.photos.single().key)
+            controller.selectPage(CameraPage.HOME); await { !it.switchingPage && it.page == CameraPage.HOME }
+        }
+        assertEquals(1, opened.get()); assertEquals(0, source.closes.get()); assertEquals(10, source.starts.get())
+        assertEquals(10, source.scans.get()); assertEquals(0, source.captures.get())
+    }
+
+    @Test fun cameraBusyOnExitKeepsSessionAndCanRetryReleaseWithoutReplayingShutter() = runBlocking {
+        var opens = 0
+        connect { opens++; source }; await { it.connected }
+        controller.openRemote(); await { it.remote.status.live && !it.remote.busy }
+        source.cleanupFailure = RemoteCommandRejected(0x2019, "结束实时取景")
+        controller.selectPage(CameraPage.PHOTOS)
+        val after = await { it.photosCurrent && it.remoteCleanupWarning != null && !it.switchingPage }
+        assertTrue(after.connected); assertTrue(source.attached); assertEquals(1, after.photos.size)
+        assertEquals(0, source.closes.get()); assertEquals(1, opens)
+        controller.openRemote(); await { !it.switchingPage && it.page == CameraPage.REMOTE }
+        assertFalse(controller.state.value.remote.open)
+        source.cleanupFailure = null
+        controller.retryRemoteCleanup(); await { it.remoteCleanupWarning == null && it.remote.status.live }
+        assertEquals(1, opens); assertEquals(0, source.captures.get())
+    }
+
+    @Test fun invalidPtpSessionDoesNotShowAsConnected() = runBlocking {
+        connect(); await { it.connected }; controller.openRemote(); await { it.remote.status.live }
+        source.cleanupFailure = RemoteCommandRejected(0x2003, "关闭取景")
+        controller.selectPage(CameraPage.HOME)
+        val lost = await { !it.connected && it.error != null && !it.switchingPage }
+        assertFalse(source.attached); assertNull(lost.remoteCleanupWarning)
+    }
+
+    @Test fun explicitDisconnectInRemoteActuallyEndsTransportAndSuppressesRecovery() = runBlocking {
+        connect(); await { it.connected }; controller.openRemote(); await { it.remote.status.live }
+        controller.disconnect()
+        val stopped = await { !it.connected && !it.remote.open }
+        assertTrue(stopped.autoConnectPaused); assertFalse(source.attached)
+        controller.setForeground(false); controller.setForeground(true)
         assertFalse(controller.state.value.connected)
-        assertNull(controller.state.value.error)
     }
 
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
@@ -267,6 +321,7 @@ class CameraNavigationTest {
         var parameterBarrier: CompletableDeferred<Unit>? = null
         var parameterError: Exception? = null
         var pointBarrier: CompletableDeferred<Unit>? = null
+        var cleanupFailure: Exception? = null
         var remoteLiveView = true
         var frameBytes: ByteArray? = null
         var frameInfo: LiveViewInfo? = null
@@ -295,7 +350,7 @@ class CameraNavigationTest {
                 check(!scanning); captures.incrementAndGet(); files = files + photo(2); onAccepted()
                 return CaptureReceipt(true,"saved")
             }
-            override suspend fun close() = Unit
+            override suspend fun close() { cleanupFailure?.let { throw it } }
         }
         override suspend fun scan(onBatch: (List<CameraPhoto>) -> Unit, onExamined: (Int) -> Unit) = wire.withLock {
             scans.incrementAndGet(); scanning = true

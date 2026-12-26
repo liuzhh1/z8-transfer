@@ -32,6 +32,32 @@ class RemoteCameraTest {
         val count = rig.calls.size
         rig.camera.close(); assertEquals(count, rig.calls.size)
     }
+    @Test fun busyOnStopRetriesOnlyIdempotentOperationsAndKeepsReleaseOrdering() = runTest {
+        val rig = Rig(full); rig.camera.startLiveView(); rig.camera.capture(false) {}
+        var stopped = 0
+        rig.response = { op, _ -> PtpReply(if (op == 0x9202 && ++stopped < 3) 0x2019 else 0x2001) }
+        rig.camera.close()
+        assertEquals(3, stopped); assertEquals(1, rig.calls.count { it.first == 0x9207 })
+        assertEquals(0x90c2 to listOf(0), rig.calls.last())
+    }
+
+    @Test fun repeatedBusyIsBoundedAndLossOfSessionIsNotTreatedAsCameraBusy() = runTest {
+        val rig = Rig(full); rig.camera.startLiveView()
+        rig.response = { op, _ -> PtpReply(if (op == 0x9202) 0x2019 else 0x2001) }
+        val e = runCatching { rig.camera.close() }.exceptionOrNull() as RemoteCommandRejected
+        assertTrue(e.sessionIntact); assertEquals(3, rig.calls.count { it.first == 0x9202 })
+        assertFalse(RemoteCommandRejected(0x2003, "检查").sessionIntact)
+        assertFalse(RemoteCommandRejected(0x2004, "检查").sessionIntact)
+    }
+
+    @Test fun recoveryOnlyForOptInForegroundSessionAfterCooldown() {
+        fun ok(launch: Boolean = true, enabled: Boolean = true, foreground: Boolean = true, pause: Boolean = false,
+            busy: Boolean = false, ftp: Boolean = false, elapsed: Long = 60_000L) =
+            shouldRecoverWifi(ConnectionPolicy(launchAuto=launch), enabled, foreground, pause, busy, ftp, elapsed)
+        assertTrue(ok()); assertFalse(ok(launch=false)); assertFalse(ok(enabled=false)); assertFalse(ok(foreground=false))
+        assertFalse(ok(pause=true)); assertFalse(ok(busy=true)); assertFalse(ok(ftp=true)); assertFalse(ok(elapsed=59_999))
+    }
+
     @Test fun standardCaptureUsesNoVendorOrSdramCommands() = runTest {
         val rig = Rig(setOf(0x100e))
         rig.camera.capture(false) {}

@@ -30,8 +30,12 @@ internal class WifiRoute private constructor(
             if (lost == network) loseRoute()
         }
         override fun onLinkPropertiesChanged(changed: Network, properties: LinkProperties) {
-            if (changed == network && properties.linkAddresses.none { link ->
-                link.address is Inet4Address && sameIpv4Subnet(link.address.address,
+            if (changed != network) return
+            // DHCP refresh may publish an empty/IPv6-only snapshot for the same Network.
+            // Established sockets, onLost and real protocol I/O remain authoritative then.
+            val ipv4 = properties.linkAddresses.filter { it.address is Inet4Address }
+            if (ipv4.isNotEmpty() && ipv4.none { link ->
+                sameIpv4Subnet(link.address.address,
                     InetAddress.getByName(endpoint.host).address, link.prefixLength)
             }) loseRoute()
         }

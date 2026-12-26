@@ -2,7 +2,7 @@ package com.liuzh.z8transfer.core
 
 enum class UsbConnectionMode(val label: String) {
     SYSTEM_MTP("系统 MTP（推荐）"),
-    DIRECT_PTP("标准 PTP（实验）"),
+    DIRECT_PTP("标准 PTP"),
 }
 
 /** Use one driver for each explicit connection attempt. Never probe with the

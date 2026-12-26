@@ -188,7 +188,6 @@ class MainActivity : ComponentActivity() {
         }
         startupConsumed = true
         if (!automatic) pendingUsbPermissionId = null
-        val initialPage = controller.state.value.page
         profileRequest = lifecycleScope.launch {
             try {
                 if (automatic) delay(400L)
@@ -196,7 +195,8 @@ class MainActivity : ComponentActivity() {
                 ensureActive()
                 val state = controller.state.first { !it.switchingPage }
                 if (!z8App.privacyAccepted || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || state.busy || FtpReceiverService.status.value.active) return@launch
-                if (automatic && (state.page != initialPage || !connectionPolicies.read().launchAuto || state.connected || state.autoConnectPaused || profile != state.savedWifiProfile)) return@launch
+                if (state.connected) return@launch
+                if (automatic && (!connectionPolicies.read().launchAuto || state.autoConnectPaused || profile != state.savedWifiProfile)) return@launch
                 if (!hasWifiPermission()) {
                     if (!automatic) wifiPermission.launch(if (Build.VERSION.SDK_INT >= 33) arrayOf(wifiPermissionName())
                         else arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
@@ -226,10 +226,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openFtp() {
         if (!z8App.privacyAccepted) return
-        controller.pauseAutoConnection()
-        profileRequest?.cancel()
-        pendingUsbPermissionId = null
-        if (controller.state.value.connecting) controller.cancelConnection()
+        // Inspecting FTP settings is not a request to leave the current camera session.
         startActivity(Intent(this, FtpActivity::class.java))
     }
 

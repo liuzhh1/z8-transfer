@@ -36,6 +36,16 @@ class ScreenTest {
     )
     private fun connected(files: List<CameraPhoto> = listOf(photo())) = AppState(storageReady = true, cameraName = "Nikon Z8", page = CameraPage.PHOTOS, photosCurrent = true, photos = files, supportsDeletion = true)
 
+    @Test fun cleanupRefusalOffersRetryWithoutAskingForWifiReconnection() {
+        var retried = 0
+        compose.setContent { Z8Theme { TransferContent(connected().copy(remoteCleanupWarning="机身未确认退出遥控"),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, { null }, onRetryRemoteCleanup={retried++}) } }
+        compose.onNodeWithText("机身未确认退出遥控").assertIsDisplayed()
+        compose.onNodeWithText("重试结束遥控").assertIsDisplayed().performClick()
+        compose.onNodeWithText("重新连接相机").assertDoesNotExist()
+        assertEquals(1, retried)
+    }
+
     @Test fun disconnectedScreenGuidesConnectionWithoutDestructiveActions() {
         var connections = 0
         compose.setContent { Z8Theme { TransferContent(AppState(storageReady = true), { connections++ }, {}, {}, {}, {}, {}, {}, {}, {}, { null }) } }
@@ -438,7 +448,7 @@ class ScreenTest {
         compose.onNodeWithText("系统 MTP（推荐） ▾").assertIsDisplayed()
         snapshot("v032-system-mtp-default")
         compose.onNodeWithTag("usb-mode-selector").performClick()
-        compose.onNodeWithText("标准 PTP（实验）").performClick()
+        compose.onNodeWithText("标准 PTP").performClick()
         assertEquals(UsbConnectionMode.DIRECT_PTP, state.usbMode)
         assertEquals(0, attempts)
         compose.onNodeWithText("连接相机").performClick()

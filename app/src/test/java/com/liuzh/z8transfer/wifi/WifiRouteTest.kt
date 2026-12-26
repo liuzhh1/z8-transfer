@@ -125,6 +125,19 @@ class WifiRouteTest {
         assertTrue(shadow.networkCallbacks.isEmpty())
     }
 
+    @Test fun transientEmptyIpv4UpdateDoesNotTearDownHealthyCameraNetwork() {
+        addWifi()
+        WifiRoute.acquire(context, WifiEndpoint()).use { route ->
+            var lost = 0; route.onLost = { lost++ }
+            val callback = shadow.networkCallbacks.single()
+            callback.onLinkPropertiesChanged(wifi, LinkProperties())
+            callback.onLinkPropertiesChanged(wifi, manager.getLinkProperties(wifi)!!)
+            assertTrue(route.available); assertEquals(0, lost)
+            callback.onLost(wifi)
+            assertFalse(route.available); assertEquals(1, lost)
+        }
+    }
+
     @Test fun changingWifiSubnetInvalidatesTheCameraSessionOnce() {
         addWifi()
         WifiRoute.acquire(context, WifiEndpoint()).use { route ->

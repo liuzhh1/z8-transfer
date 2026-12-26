@@ -31,6 +31,11 @@ interface RemoteCamera {
     suspend fun close()
 }
 
+/** A well-formed reply is not itself a transport failure. Some codes invalidate the session. */
+internal class RemoteCommandRejected(val code: Int, action: String) : IOException("$action：${remoteError(code)}") {
+    val sessionIntact get() = code != 0x2003 && code != 0x2004 // SessionNotOpen, InvalidTransactionID
+}
+
 /** Nikon command numbers/parameter meanings checked against libgphoto2 camlibs/ptp2/ptp.h.
  * This implements control sequences only; the transport owns serialization and network/USB framing.
  * Capture always targets the memory card and is issued exactly once, including on ambiguous I/O errors.
@@ -78,9 +83,21 @@ class NikonRemoteCamera(private val operations: Set<Int>, private val properties
     }
     private suspend fun send(op: Int, vararg args: Int) = command(op, args)
     private fun PtpReply.ok(action: String): PtpReply {
-        if (code != 0x2001) throw IOException("$action：${remoteError(code)}")
+        if (code != 0x2001) throw RemoteCommandRejected(code, action)
         return this
     }
+    // Retry only idempotent cleanup, and only after the camera explicitly returned DeviceBusy.
+    // Never retry an ambiguous socket write, a shutter press or a file operation here.
+    private suspend fun cleanupCommand(op: Int, vararg args: Int): PtpReply {
+        var reply = send(op, *args)
+        for (wait in listOf(150L, 350L)) {
+            if (reply.code != 0x2019) break
+            delay(wait)
+            reply = send(op, *args)
+        }
+        return reply
+    }
+
     private suspend fun prepare() {
         if (!controlOwned && 0x90c2 in operations) {
             val reply = send(0x90c2, 1)
@@ -115,7 +132,7 @@ class NikonRemoteCamera(private val operations: Set<Int>, private val properties
         liveViewInfo = null
         if (!startAttempted) return
         // NotLiveView means there is already nothing to stop.
-        val reply = send(0x9202)
+        val reply = cleanupCommand(0x9202)
         if (reply.code != 0xa00b) reply.ok("结束实时取景")
         live = false; startAttempted = false; recovering = false
     }
@@ -278,7 +295,7 @@ class NikonRemoteCamera(private val operations: Set<Int>, private val properties
         try { stop() } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { failure = error }
         if (controlOwned) {
-            try { send(0x90c2, 0).ok("释放相机控制") ; controlOwned = false }
+            try { cleanupCommand(0x90c2, 0).ok("释放相机控制") ; controlOwned = false }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { if (failure == null) failure = error }
         }

@@ -15,6 +15,33 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 class PtpIpProtocolTest {
+    @Test fun leaveRemoteBusyThenReadCameraStorageOnTheOriginalCommandAndEventSockets() = kotlinx.coroutines.test.runTest {
+        val ids = le(8).putInt(1).putInt(0x10001).array()
+        val bytes = response(0) + response(1) + response(2, 0x2019) + response(3) +
+            start(4, ids.size.toLong()) + data(4, ids) + response(4)
+        val (ptp, cmd, event) = connection(bytes)
+        ptp.use {
+            ptp.command(0x1002, intArrayOf(1)).requireOk()
+            val remote = NikonRemoteCamera(setOf(0x9201, 0x9202, 0x9203)) { op, args -> ptp.command(op, args) }
+            remote.startLiveView()
+            remote.close() // DeviceBusy then OK; same command stream continues at transaction 4.
+            assertArrayEquals(ids, ptp.command(0x1004).requireOk().data)
+            assertTrue(ptp.usable); assertFalse(cmd.wasClosed); assertFalse(event.wasClosed)
+            val raw = ByteBuffer.wrap(cmd.sent.toByteArray()).order(ByteOrder.LITTLE_ENDIAN)
+            val ops = mutableListOf<Int>(); var initCount = 0
+            while (raw.hasRemaining()) {
+                val from = raw.position(); val length = raw.int
+                when (raw.int) {
+                    1 -> initCount++
+                    6 -> { raw.int; ops += raw.short.toInt() and 0xffff }
+                }
+                raw.position(from + length)
+            }
+            assertEquals(1, initCount)
+            assertEquals(listOf(0x1002, 0x9201, 0x9202, 0x9202, 0x1004), ops)
+        }
+    }
+
     @Test fun propertyWriteUsesOutgoingPhaseStartAndEndPacketsAndPreservesErrorSession() {
         val (p,socket,_) = connection(response(0) + response(1,0x201d) + response(2))
         p.use {

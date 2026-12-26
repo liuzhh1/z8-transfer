@@ -76,6 +76,7 @@ import com.liuzh.z8transfer.scoring.PhotoScoringController
 import com.liuzh.z8transfer.scoring.ScoreImage
 import com.liuzh.z8transfer.scoring.ScoreSource
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -115,6 +116,7 @@ data class AppState(
     val remoteUnavailableReason: String = "连接相机后检查遥控能力",
     val remote: RemoteUiState = RemoteUiState(),
     val remotePaused: Boolean = false,
+    val remoteCleanupWarning: String? = null,
     val usbMode: UsbConnectionMode = UsbConnectionMode.SYSTEM_MTP,
 ) {
     val connected: Boolean get() = cameraName != null
@@ -139,6 +141,10 @@ class AppController(context: Context) {
     private val engine = TransferEngine(store)
     private val downloadQueue = DownloadQueue(app)
     @Volatile private var transport: CameraTransport? = null
+    private var requestedProfile: WifiProfile? = null
+    private var sessionProfile: WifiProfile? = null
+    private var connectIntent = 0L
+    private var lastRecovery = -60_000L
     private var lastConnection: (suspend (ConnectionAttempt) -> CameraTransport)? = null
     private var connectionAttempt: ConnectionAttempt? = null
     private var connectionJob: Job? = null
@@ -246,11 +252,11 @@ class AppController(context: Context) {
         }
     }
 
-    fun pauseAutoConnection() { mutableState.update { it.copy(autoConnectPaused = true) } }
+    fun pauseAutoConnection() { connectIntent++; mutableState.update { it.copy(autoConnectPaused = true) } }
 
     fun resumeAutoConnection() { mutableState.update { it.copy(autoConnectPaused = false) } }
 
-    fun connectWifiProfile(profile: WifiProfile, automatic: Boolean = false) = connectConfigured(automatic, { !automatic || state.value.savedWifiProfile == profile }) { attempt ->
+    fun connectWifiProfile(profile: WifiProfile, automatic: Boolean = false) = connectConfigured(automatic, { !automatic || state.value.savedWifiProfile == profile }, profile) { attempt ->
         startPageAfterWifi = true
         mutableState.update { it.copy(connectionMessage = "正在连接 ${profile.ssid} · 第 ${attempt.number}/${attempt.total} 次") }
         val lease = SavedWifiNetwork.join(app, profile, attempt)
@@ -270,7 +276,11 @@ class AppController(context: Context) {
 
     fun reconnect() {
         if (state.value.connected) return
-        lastConnection?.let(::connectCamera)
+        val profile = requestedProfile
+        if (profile != null && profile == state.value.savedWifiProfile) {
+            resumeAutoConnection()
+            connectWifiProfile(profile)
+        } else lastConnection?.let(::connectCamera)
     }
 
     fun lastWifiEndpoint(): WifiEndpoint {
@@ -278,14 +288,16 @@ class AppController(context: Context) {
         return runCatching { WifiEndpoint(prefs.getString("last-host", "") ?: "", prefs.getInt("last-port", 15740)) }.getOrDefault(WifiEndpoint())
     }
 
-    private fun connectCamera(open: suspend (ConnectionAttempt) -> CameraTransport) = connectConfigured(false, {true}, open)
+    private fun connectCamera(open: suspend (ConnectionAttempt) -> CameraTransport) = connectConfigured(false, {true}, open = open)
 
-    private fun connectConfigured(automatic: Boolean, valid: () -> Boolean, open: suspend (ConnectionAttempt) -> CameraTransport) {
-        if (state.value.busy) return
+    private fun connectConfigured(automatic: Boolean, valid: () -> Boolean, profile: WifiProfile? = null, open: suspend (ConnectionAttempt) -> CameraTransport) {
+        if (state.value.busy || transport?.attached == true) return
         if (FtpReceiverService.status.value.active) {
             showError("请先停止 FTP 收片，再连接到遥控或下载模式")
             return
         }
+        connectIntent++
+        requestedProfile = profile
         lastConnection = { attempt -> if (!valid()) throw com.liuzh.z8transfer.core.DoNotRetryConnection("请重新选择可用连接"); open(attempt) }
         val policy = connectionPolicies.read()
         autoHandshake = automatic
@@ -313,6 +325,7 @@ class AppController(context: Context) {
                 ensureActive()
                 attempt.complete()
                 transport = source
+                sessionProfile = profile
                 if (source is WifiPtpTransport) source.onDisconnected = { scope.launch {
                     if (transport === source) onConnectionLost(source, "相机 Wi-Fi 已断开。已完成的下载已保留；重连后可重试未完成文件")
                 } }
@@ -322,7 +335,7 @@ class AppController(context: Context) {
                 mutableState.update { it.copy(cameraName = source.displayName, diagnostics = source.diagnostics, connecting = false,
                     supportsDeletion = source.supportsDeletion, connectionLabel = source.connectionLabel,
                     remoteCapabilities = source.remoteControl?.capabilities ?: RemoteCapabilities(),
-                    remoteUnavailableReason = source.remoteUnavailableReason, remote = RemoteUiState(), remotePaused = false, photosCurrent = false, scanPaused = false, stoppingScan = false,
+                    remoteUnavailableReason = source.remoteUnavailableReason, remoteCleanupWarning = null, remote = RemoteUiState(), remotePaused = false, photosCurrent = false, scanPaused = false, stoppingScan = false,
                     deletionUnavailableReason = source.deletionUnavailableReason, error = null) }
                 if (!state.value.switchingPage) startRequestedPage()
             } catch (cancelled: CancellationException) {
@@ -366,7 +379,7 @@ class AppController(context: Context) {
             CameraPage.REMOTE -> current.remote.open || current.connecting
             CameraPage.PHOTOS -> current.scanning || current.photosCurrent || current.connecting
         }) return
-        if (page != current.page && current.connecting) cancelConnection()
+        // The application owns the handshake; navigation changes only its destination.
         if (page == CameraPage.PHOTOS) photoLoadRequested = allowPhotoLoad
         // Hide the gallery immediately. Its current transaction may finish, but no remaining files are enumerated.
         mutableState.update { it.copy(page = page, switchingPage = true,
@@ -493,7 +506,11 @@ class AppController(context: Context) {
         pauseAutoConnection()
         if (state.value.connecting) { cancelConnection(); return }
         if (state.value.progress.running || state.value.deletion.running) return
-        if (state.value.remote.open) { closeRemote(); return }
+        if (state.value.remote.open) {
+            val owner = transport ?: return
+            scope.launch { finishRemoteSession(); if (owner === transport) disconnect() }
+            return
+        }
         mutableScoring.value?.cancel()
         synchronized(remoteActionGate) { parameterWrites.clear() }
         val previous = transport
@@ -502,7 +519,7 @@ class AppController(context: Context) {
         scanGeneration++; scanJob?.cancel()
         thumbnailCache.evictAll()
         previewCache.evictAll()
-        mutableState.update { it.copy(cameraName = null, photosCurrent = false, remotePaused = false, scanning = false, scanPaused = false, stoppingScan = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet()) }
+        mutableState.update { it.copy(cameraName = null, remoteCleanupWarning = null, photosCurrent = false, remotePaused = false, scanning = false, scanPaused = false, stoppingScan = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet()) }
         cleanupJob = scope.launch { previous?.close() }
     }
 
@@ -527,9 +544,27 @@ class AppController(context: Context) {
             parameterWrites.clear()
             remoteJob?.cancel(); remoteSession = null
         }
-        mutableState.update { it.copy(cameraName = null, photosCurrent = false, remote = RemoteUiState(), remotePaused = false, remoteCapabilities = RemoteCapabilities(), scanning = false, scanPaused = false, stoppingScan = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet(),
+        mutableState.update { it.copy(cameraName = null, remoteCleanupWarning = null, photosCurrent = false, remote = RemoteUiState(), remotePaused = false, remoteCapabilities = RemoteCapabilities(), scanning = false, scanPaused = false, stoppingScan = false, photos = emptyList(), selected = emptySet(), downloaded = emptySet(),
             supportsDeletion = false, error = message) }
         cleanupJob = scope.launch { previous.close() }
+        val profile = sessionProfile
+        sessionProfile = null
+        if (profile != null) {
+            val intent = connectIntent
+            scope.launch {
+                delay(1_200)
+                val now = android.os.SystemClock.elapsedRealtime()
+                val current = state.value
+                if (intent == connectIntent && transport == null &&
+                    com.liuzh.z8transfer.core.shouldRecoverWifi(connectionPolicies.read(), profile.autoConnect &&
+                        profile == current.savedWifiProfile, foreground, current.autoConnectPaused,
+                        current.busy, FtpReceiverService.status.value.active, now - lastRecovery)) {
+                    // Only rebuild this saved session. Never replay the user's camera operation.
+                    lastRecovery = now
+                    connectWifiProfile(profile, automatic = true)
+                }
+            }
+        }
     }
 
     fun setForeground(visible: Boolean) {
@@ -548,7 +583,7 @@ class AppController(context: Context) {
         val source = transport ?: return
         val camera = source.remoteControl
         if (!foreground || state.value.page != CameraPage.REMOTE || state.value.busy || !source.attached) return
-        if (camera == null || !camera.capabilities.available) return
+        if (camera == null || !camera.capabilities.available || state.value.remoteCleanupWarning != null) return
         startPageAfterWifi = false
         remoteCaptured.set(false)
         val session = RemoteSession(camera)
@@ -624,7 +659,13 @@ class AppController(context: Context) {
                     }
                     if (elapsed >= 1000) { windowFrames = 0; windowStart = now }
                 }, onAccepted = { if (source === transport) remoteCaptured.set(true) }, onCleanupFailure = { error ->
-                    if (source === transport) onConnectionLost(source, "结束相机遥控未确认，请重新连接并检查相机状态：${error.message}")
+                    if (source === transport) {
+                        if (source.attached && error is com.liuzh.z8transfer.core.RemoteCommandRejected && error.sessionIntact) {
+                            mutableState.update { it.copy(remoteCleanupWarning = "相机连接仍在，但机身未确认退出遥控：${error.message}") }
+                        } else scope.launch {
+                            onConnectionLost(source, "相机会话已中断，结束遥控未确认：${error.message}")
+                        }
+                    }
                 })
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
@@ -667,6 +708,30 @@ class AppController(context: Context) {
         } else mutableState.update { it.copy(remote = it.remote.copy(pending = false,
             status = if (request != null && it.remote.status.focusRequest == request)
                 it.remote.status.copy(focusRequest = current.status.focusRequest) else it.remote.status)) }
+    }
+
+    fun retryRemoteCleanup() {
+        val source = transport ?: return
+        if (state.value.remoteCleanupWarning == null || state.value.busy) return
+        mutableState.update { it.copy(switchingPage = true) }
+        scope.launch {
+            try {
+                remoteCloseGate.withLock {
+                    if (source !== transport) return@withLock
+                    source.remoteControl?.close()
+                    if (source === transport) mutableState.update { it.copy(remoteCleanupWarning = null) }
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                if (source === transport) {
+                    if (!source.attached || error !is com.liuzh.z8transfer.core.RemoteCommandRejected || !error.sessionIntact)
+                        onConnectionLost(source, "相机会话已中断：${error.message}")
+                    else mutableState.update { it.copy(remoteCleanupWarning = "机身仍未确认退出遥控：${error.message}") }
+                }
+            } finally { mutableState.update { it.copy(switchingPage = false) } }
+            if (source === transport && state.value.remoteCleanupWarning == null && state.value.page == CameraPage.REMOTE)
+                startRequestedPage()
+        }
     }
 
     fun closeRemote() {
@@ -801,6 +866,9 @@ class AppController(context: Context) {
 
     fun queueDeletion(plan: DeletionPlan): Boolean {
         val source = transport ?: return false
+        if (state.value.remoteCleanupWarning != null) {
+            showError("请先重试结束遥控，再删除相机文件"); return false
+        }
         if (state.value.busy || !source.attached || !source.supportsDeletion) return false
         if (plan.sessionId != source.sessionId || plan.files.any { selected -> state.value.photos.none { it.key == selected.key } }) {
             showError("文件列表已变化，请重新选择文件并确认删除"); return false

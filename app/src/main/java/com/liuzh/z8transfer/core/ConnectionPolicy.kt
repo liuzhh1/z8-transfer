@@ -29,6 +29,11 @@ internal fun shouldAutoJoin(policy: ConnectionPolicy, consumed: Boolean, consent
     profileReady: Boolean, paused: Boolean, busy: Boolean, permitted: Boolean, ftpActive: Boolean) =
     policy.launchAuto && !consumed && consent && profileEligible && profileReady && !paused && !busy && permitted && !ftpActive
 
+/** One bounded recovery cycle per minute; explicit pause and independent modes always win. */
+internal fun shouldRecoverWifi(policy: ConnectionPolicy, sameEnabledProfile: Boolean, foreground: Boolean,
+    paused: Boolean, busy: Boolean, ftp: Boolean, elapsedSinceRecoveryMs: Long): Boolean =
+    policy.launchAuto && sameEnabledProfile && foreground && !paused && !busy && !ftp && elapsedSinceRecoveryMs >= 60_000
+
 internal class DoNotRetryConnection(message: String) : IOException(message)
 
 /** Only handshake work runs here. Each failure releases resources before a serial retry.

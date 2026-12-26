@@ -8,6 +8,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// An upgrade-compatible local build may reference the existing key without copying it into source.
+val compatibilityKeyStore = providers.environmentVariable("Z8_COMPAT_STORE").orNull?.let { file(it) }
+    ?: rootProject.file("signing/wifi-test.keystore")
 val releasePropertiesFile = providers.environmentVariable("Z8_SIGNING_PROPERTIES").orNull?.let { file(it) }
     ?: rootProject.file("signing/release.properties")
 val releaseProperties = Properties().apply { if (releasePropertiesFile.isFile) releasePropertiesFile.inputStream().use(::load) }
@@ -19,7 +22,7 @@ val verifyPrivateReleaseSigning = tasks.register("verifyPrivateReleaseSigning") 
         val privateStore = KeyStore.getInstance(privateFile, releaseProperties.getProperty("storePassword").toCharArray())
         val alias = releaseProperties.getProperty("keyAlias")
         check(privateStore.isKeyEntry(alias)) { "Release signing alias must contain a private key" }
-        val testStore = KeyStore.getInstance(rootProject.file("signing/wifi-test.keystore"), "android".toCharArray())
+        val testStore = KeyStore.getInstance(compatibilityKeyStore, "android".toCharArray())
         check(!privateStore.getCertificate(alias).encoded.contentEquals(testStore.getCertificate("z8wifi").encoded)) {
             "The public test certificate must never sign Release"
         }
@@ -37,8 +40,8 @@ android {
         applicationId = "com.liuzh.z8transfer"
         minSdk = 29
         targetSdk = 36
-        versionCode = 41
-        versionName = "0.26.0"
+        versionCode = 42
+        versionName = "0.27.0"
         testInstrumentationRunner = "com.liuzh.z8transfer.scoring.NimaInstrumentation"
         testProguardFiles("proguard-test-rules.pro")
     }
@@ -50,7 +53,7 @@ android {
             keyPassword = releaseProperties.getProperty("keyPassword")
         }
         create("wifiTest") {
-            storeFile = rootProject.file("signing/wifi-test.keystore")
+            storeFile = compatibilityKeyStore
             storePassword = "android"
             keyAlias = "z8wifi"
             keyPassword = "android"
@@ -75,7 +78,7 @@ android {
             applicationIdSuffix = ".wifi"
             isDebuggable = false
             signingConfig = signingConfigs.getByName("wifiTest")
-            manifestPlaceholders["appLabel"] = "Z8 Transfer 测试版"
+            manifestPlaceholders["appLabel"] = "Z8 Transfer"
             matchingFallbacks += "release"
         }
     }

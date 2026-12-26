@@ -86,7 +86,7 @@ fun Z8Screen(controller: AppController, onConnect: () -> Unit, onDownload: (Bool
         controller::connectWifi, onWifiSettings, controller.lastWifiEndpoint(), controller::selectUsbMode, controller::setSelection, controller::focusRegion, controller::openRemote, controller::remoteAction, controller::closeRemote,
         { next -> controller.selectPage(next, allowPhotoLoad = next != CameraPage.PHOTOS || state.photoLoadConfigured) },
         onMarkSelected = controller::markSelected, onRawJpegModeChange = controller::setRawJpegMode, onFtp = onFtp,
-        onReconnect = controller::reconnect, ftpActive = ftpActive, onCancelConnection = controller::cancelConnection,
+        onRetryRemoteCleanup = controller::retryRemoteCleanup, onReconnect = controller::reconnect, ftpActive = ftpActive, onCancelConnection = controller::cancelConnection,
         onProfileConnect = onProfileConnect, onForgetProfile = controller::forgetWifiProfile,
         cachedThumbnail = controller::cachedThumbnail, onLoadPhotos = controller::loadPhotos, onPauseScan = controller::pausePhotoScan, onResumeDownloads = onResumeDownloads,
         scoring = scoring, onEnableScoring = controller::enablePhotoScoring,
@@ -113,6 +113,7 @@ internal fun TransferContent(
     onMarkSelected: () -> Unit = {}, onRawJpegModeChange: (RawJpegMode) -> Unit = {},
     onFtp: (() -> Unit)? = null,
     onReconnect: () -> Unit = {},
+    onRetryRemoteCleanup: () -> Unit = {},
     ftpActive: Boolean = false,
     onCancelConnection: () -> Unit = {},
     onProfileConnect: ((WifiProfile) -> Unit)? = null, onForgetProfile: () -> Unit = {},
@@ -248,7 +249,7 @@ internal fun TransferContent(
         onPageChange(page)
     }
     fun openFtpWorkspace() {
-        if (navBlock != null || state.connecting) { tabNotice = true; return }
+        if (navBlock != null) { tabNotice = true; return }
         onFtp?.invoke()
     }
     LaunchedEffect(category, card, day, query, sortName) { if (!restoreGallery) grid.scrollToItem(0) }
@@ -444,7 +445,7 @@ internal fun TransferContent(
                             }
                         }
                         Text(if (state.usbMode == UsbConnectionMode.SYSTEM_MTP) "兼容性优先；大于等于 4 GiB 的文件暂不支持此模式" else
-                            "实验连接；若发送失败，请拔线重连并切回系统 MTP", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            "使用标准 PTP 协议；如机身不支持，可改用系统 MTP", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (state.page == CameraPage.HOME && !state.connected) StudioTips("connection", StudioTip.CONNECTION)
                     if (state.page == CameraPage.PHOTOS && state.connected) StudioTips(
@@ -500,6 +501,13 @@ internal fun TransferContent(
                     OutlinedButton(onClick = onReconnect, enabled = !state.busy && !ftpActive,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).testTag("reconnect")) {
                         Text("重新连接相机")
+                    }
+                }
+                if (state.remoteCleanupWarning != null) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+                        Text(state.remoteCleanupWarning, style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        TextButton(onClick = onRetryRemoteCleanup, enabled = !state.busy) { Text("重试结束遥控") }
                     }
                 }
                 if (state.connecting) ConnectionWorkflowStatus(state, onCancelConnection, Modifier.fillMaxWidth())
