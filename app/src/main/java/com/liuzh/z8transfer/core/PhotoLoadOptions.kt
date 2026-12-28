@@ -43,7 +43,8 @@ data class PhotoScanFilter(val from: Long? = null, val until: Long? = null,
     fun acceptsStorage(id: Int) = storageId == null || storageId == id
     fun matches(name: String, created: Long, modified: Long): Boolean {
         val time = created.takeIf { it > 0 } ?: modified
-        return kind.accepts(PhotoKind.fromName(name)!!) && name.contains(this.name, true) &&
+        val fileKind = PhotoKind.fromName(name) ?: return false
+        return kind.accepts(fileKind) && name.contains(this.name, true) &&
             (from == null || time >= from) && (until == null || time < until)
     }
     fun matches(photo: CameraPhoto) = acceptsStorage(photo.storageId) && matches(photo.name, photo.takenAt, photo.modifiedAt)

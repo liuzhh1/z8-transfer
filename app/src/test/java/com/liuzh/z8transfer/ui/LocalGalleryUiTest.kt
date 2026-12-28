@@ -43,6 +43,14 @@ class LocalGalleryUiTest {
         compose.onNodeWithTag("local-gallery").assertDoesNotExist()
         assertEquals(0,provider.queries)
     }
+    @Test fun pixelShiftIsReachableWithoutCameraOrAlbumGrant() {
+        shadowOf(ctx).denyPermissions(Manifest.permission.READ_MEDIA_IMAGES)
+        openFromPhotos()
+        compose.onNodeWithTag("pixel-shift-open").performClick()
+        compose.onNodeWithTag("pixel-shift-pick").assertIsDisplayed()
+        compose.onNodeWithText("关闭").performClick()
+        compose.onNodeWithTag("local-gallery").assertExists()
+    }
     @Test fun toolbarBackUnwindsSelectionBeforeClosingLocalLibrary() {
         FakeAlbum().register(ctx)
         shadowOf(ctx).grantPermissions(Manifest.permission.READ_MEDIA_IMAGES)

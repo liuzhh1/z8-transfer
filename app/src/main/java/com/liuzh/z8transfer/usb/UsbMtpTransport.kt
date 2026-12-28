@@ -57,10 +57,12 @@ class UsbMtpTransport private constructor(
                 val storageIds = mtp.storageIds ?: throw IOException("无法读取存储卡，请检查相机状态")
                 var examined = 0
                 val batch = mutableListOf<CameraPhoto>()
-                for (storageId in storageIds) {
+                var readable = 0
+                var skipped = 0
+                stores@ for (storageId in storageIds.distinct()) {
                     if (!filter.acceptsStorage(storageId)) continue
                     val storage = mtp.getStorageInfo(storageId)
-                        ?: throw IOException("无法读取存储卡信息：${storageId.toUInt().toString(16)}")
+                    if (storage == null) { requireAttached(); skipped++; continue }
                     val label = storage.description.ifBlank { "存储卡" }
                     // If the camera doesn't identify its volume, scope duplicate detection
                     // to this connection rather than risk confusing a replacement card.
@@ -75,7 +77,11 @@ class UsbMtpTransport private constructor(
                         requireAttached()
                         val (parent, folder) = pending.removeFirst()
                         val handles = mtp.getObjectHandles(storageId, 0, parent)
-                            ?: throw IOException("无法读取 $label/$folder，请重连后刷新")
+                        if (handles == null) {
+                            requireAttached()
+                            if (parent == -1 && mtp.getStorageInfo(storageId) == null) { skipped++; continue@stores }
+                            throw IOException("无法读取 $label/$folder，请重连后刷新")
+                        }
                         for (handle in filter.handles(handles)) {
                             currentCoroutineContext().ensureActive()
                             requireAttached()
@@ -103,7 +109,9 @@ class UsbMtpTransport private constructor(
                             }
                         }
                     }
+                    readable++
                 }
+                if (readable == 0 && (skipped > 0 || filter.storageId != null)) throw IOException("所选存储卡不可用，请检查卡槽，或选择全部存储卡")
                 if (batch.isNotEmpty()) onBatch(batch.toList())
                 onExamined(examined)
             }
