@@ -697,7 +697,7 @@
       "size_bytes": 22155580,
       "sha256": "95f494403a25a5c48f25e387d5b884f2d06379c83ef02da580140e676ba02607",
       "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
-      "source_commit": "0c2c950125e6303e09b04db80c34fb792a501afa",
+      "source_commit": "533e2f2940ba5e346870bb0745fa631c6df3d163",
       "notes": "v0.28.0.md",
       "github_release_status": "published",
       "github_prerelease": false,

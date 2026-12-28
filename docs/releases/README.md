@@ -41,7 +41,7 @@ v0.19.1 已补齐原始 APK，文件摘要与发布时记录一致。v0.21.0、v
 
 | 版本 | 主要更新 | 详细记录 | 对应源码 |
 | --- | --- | --- | --- |
-| v0.28.0 | 单卡槽浏览修复、离线像素偏移 RAW 合成 | [更新说明](v0.28.0.md) | [0c2c950](https://github.com/liuzhh1/z8-transfer/commit/0c2c950125e6303e09b04db80c34fb792a501afa) |
+| v0.28.0 | 单卡槽浏览修复、离线像素偏移 RAW 合成 | [更新说明](v0.28.0.md) | [533e2f2](https://github.com/liuzhh1/z8-transfer/commit/533e2f2940ba5e346870bb0745fa631c6df3d163) |
 | v0.27.0 | 切换页面时保持 Wi-Fi 会话，区分机身忙和真实断线 | [更新说明](v0.27.0.md) | [b6e9e0e](https://github.com/liuzhh1/z8-transfer/commit/b6e9e0ea2e6e0d20181f97d378976bea5b46d658) |
 | v0.26.0 | 相册返回操作、独立预览与共享媒体目录 | [更新说明](v0.26.0.md) | [c947eae](https://github.com/liuzhh1/z8-transfer/commit/c947eae10ef8fddb7022d24f5aaacf0a3b9ca71e) |
 | v0.25.1 | 选片助手、人像定位和构图对照 | [更新说明](v0.25.1-photo-review.md) | [a62bf37](https://github.com/liuzhh1/z8-transfer/commit/a62bf370af1f85a41e179aec55321af994ec4034) |
