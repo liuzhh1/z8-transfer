@@ -703,8 +703,22 @@
       "github_prerelease": false,
       "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.28.0",
       "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.28.0/Z8Transfer-v0.28.0-arm64-full.apk",
-      "remote_digest_verified": false,
-      "verified_on": "2026-12-29"
+      "remote_digest_verified": true,
+      "verified_on": "2026-12-29",
+      "release_commit": "bdc67016c536758fac4b7e6e00dae73316be0fa8",
+      "verification_run_url": "https://github.com/liuzhh1/z8-transfer/actions/runs/52348552761",
+      "release_assets": [
+        {
+          "name": "SHA256SUMS.txt",
+          "size": 100,
+          "sha256": "a23a31548422055fe35709d55b7d29f0ec3441e0b3ed4ebfcac1f43a032da4a7"
+        },
+        {
+          "name": "Z8Transfer-v0.28.0-arm64-full.apk",
+          "size": 22155580,
+          "sha256": "95f494403a25a5c48f25e387d5b884f2d06379c83ef02da580140e676ba02607"
+        }
+      ]
     }
   ]
 }
