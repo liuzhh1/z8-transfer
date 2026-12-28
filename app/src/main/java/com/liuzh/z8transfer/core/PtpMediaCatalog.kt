@@ -1,5 +1,6 @@
 package com.liuzh.z8transfer.core
 
+import java.io.IOException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -15,7 +16,11 @@ internal class PtpMediaCatalog(
     data class Card(val label: String, val identity: String)
 
     fun card(id: Int): Card {
-        val p = PtpData(command(0x1005, intArrayOf(id)).requireOk().data)
+        return readCard(command(0x1005, intArrayOf(id)).requireOk())
+    }
+
+    private fun readCard(reply: PtpReply): Card {
+        val p = PtpData(reply.data)
         p.u16(); p.u16(); p.u16()
         val capacity = p.u64()
         p.u64(); p.u32()
@@ -29,16 +34,26 @@ internal class PtpMediaCatalog(
         val stores = PtpData(command(0x1004, intArrayOf()).requireOk().data).array32()
         var examined = 0
         val batch = mutableListOf<CameraPhoto>()
-        for (storage in stores) {
+        var readable = 0
+        var skipped = 0
+        storesLoop@ for (storage in stores.distinct()) {
             if (!filter.acceptsStorage(storage)) continue
-            val card = card(storage)
+            val infoReply = command(0x1005, intArrayOf(storage))
+            if (infoReply.code == 0x2013 || infoReply.code == 0x2008) { skipped++; continue }
+            val card = readCard(infoReply.requireOk())
             val directories = ArrayDeque<Pair<Int, String>>()
             val seen = mutableSetOf<Int>()
             directories.add(-1 to "")
             while (directories.isNotEmpty()) {
                 currentCoroutineContext().ensureActive(); checkLive()
                 val (parent, folder) = directories.removeFirst()
-                val handles = PtpData(command(0x1007, intArrayOf(storage, 0, parent)).requireOk().data).array32()
+                val listing = command(0x1007, intArrayOf(storage, 0, parent))
+                // Ignore a missing store at the root only. Mid-scan removal, transport errors,
+                // a malformed reply and object failures are never reported as a successful scan.
+                if (parent == -1 && (listing.code == 0x2013 || listing.code == 0x2008)) {
+                    skipped++; continue@storesLoop
+                }
+                val handles = PtpData(listing.requireOk().data).array32()
                 for (handle in filter.handles(handles)) {
                     currentCoroutineContext().ensureActive(); checkLive()
                     if (!seen.add(handle) || strictHandles && (handle == 0 || handle == -1)) continue
@@ -55,7 +70,9 @@ internal class PtpMediaCatalog(
                     }
                 }
             }
+            readable++
         }
+        if (readable == 0 && (skipped > 0 || filter.storageId != null)) throw IOException("所选存储卡不可用，请检查卡槽，或切换到全部存储卡后刷新")
         if (batch.isNotEmpty()) onBatch(batch.toList())
         onExamined(examined)
     }

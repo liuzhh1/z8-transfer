@@ -160,6 +160,7 @@ internal fun LocalPhotoGallery(state: AppState, ftpActive: Boolean,
                         Text(when { current != null -> "返回相册"; selecting -> "完成选择"; else -> "返回相机照片" })
                     }
                 }
+                if(current == null) com.liuzh.z8transfer.pixelshift.PixelShiftPanel()
                 when {
                     access == AlbumAccess.NONE -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {

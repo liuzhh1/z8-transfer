@@ -1,5 +1,7 @@
 # Z8 Transfer
 
+当前交付构建 **v0.28.0 / 43**（未公开发布）：[单卡浏览修复、离线像素偏移 RAW 合成与复测说明](docs/PIXEL_SHIFT.md)。
+
 为 Nikon Z8 设计的 Android 照片传输与遥控应用，支持 Wi-Fi、USB、FTP 收片和本地离线选片。
 
 **当前版本 v0.27.0 · ARM64 兼容版**　Android 10 及以上，versionCode 42
