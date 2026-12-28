@@ -1,6 +1,6 @@
 # Z8 Transfer 版本与下载
 
-[**下载 v0.27.0 完整 APK**](https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk) · [发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0) · [校验与升级](v0.27.0.md) · [项目首页](../../README.md)
+[**下载 v0.28.0 完整 APK**](https://github.com/liuzhh1/z8-transfer/releases/download/v0.28.0/Z8Transfer-v0.28.0-arm64-full.apk) · [发布页](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.28.0) · [校验与升级](v0.28.0.md) · [项目首页](../../README.md)
 
 Android 10 及以上、ARM64。当前 GitHub 下载包沿用 `com.liuzh.z8transfer.wifi` 公开 Beta 签名。若手机已装私有签名版 `com.liuzh.z8transfer`，请保留原应用。两者各自管理设置与队列。
 
@@ -10,7 +10,8 @@ Android 10 及以上、ARM64。当前 GitHub 下载包沿用 `com.liuzh.z8transf
 
 | GitHub 发布页 | versionCode | 发布状态与渠道 | 安装包 |
 | --- | ---: | --- | --- |
-| [v0.27.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0) | 42 | Latest · ARM64 兼容版 | [Z8Transfer-v0.27.0-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk) |
+| [v0.28.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.28.0) | 43 | Latest · ARM64 兼容版 | [Z8Transfer-v0.28.0-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.28.0/Z8Transfer-v0.28.0-arm64-full.apk) |
+| [v0.27.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0) | 42 | 历史发布 · ARM64 兼容版 | [Z8Transfer-v0.27.0-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk) |
 | [v0.26.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.26.0) | 41 | 历史预发布 · Beta | [Z8Transfer-v0.26.0-beta-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.26.0/Z8Transfer-v0.26.0-beta-arm64-full.apk) |
 | [v0.25.1](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.25.1) | 40 | 历史预发布 · Beta | [Z8Transfer-v0.25.1-beta-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.25.1/Z8Transfer-v0.25.1-beta-arm64-full.apk) |
 | [v0.24.0](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.24.0) | 38 | 历史预发布 · Beta | [Z8Transfer-v0.24.0-beta-arm64-full.apk](https://github.com/liuzhh1/z8-transfer/releases/download/v0.24.0/Z8Transfer-v0.24.0-beta-arm64-full.apk) |
@@ -40,6 +41,7 @@ v0.19.1 已补齐原始 APK，文件摘要与发布时记录一致。v0.21.0、v
 
 | 版本 | 主要更新 | 详细记录 | 对应源码 |
 | --- | --- | --- | --- |
+| v0.28.0 | 单卡槽浏览修复、离线像素偏移 RAW 合成 | [更新说明](v0.28.0.md) | [0c2c950](https://github.com/liuzhh1/z8-transfer/commit/0c2c950125e6303e09b04db80c34fb792a501afa) |
 | v0.27.0 | 切换页面时保持 Wi-Fi 会话，区分机身忙和真实断线 | [更新说明](v0.27.0.md) | [b6e9e0e](https://github.com/liuzhh1/z8-transfer/commit/b6e9e0ea2e6e0d20181f97d378976bea5b46d658) |
 | v0.26.0 | 相册返回操作、独立预览与共享媒体目录 | [更新说明](v0.26.0.md) | [c947eae](https://github.com/liuzhh1/z8-transfer/commit/c947eae10ef8fddb7022d24f5aaacf0a3b9ca71e) |
 | v0.25.1 | 选片助手、人像定位和构图对照 | [更新说明](v0.25.1-photo-review.md) | [a62bf37](https://github.com/liuzhh1/z8-transfer/commit/a62bf370af1f85a41e179aec55321af994ec4034) |

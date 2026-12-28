@@ -1,12 +1,12 @@
 # Z8 Transfer
 
-当前交付构建 **v0.28.0 / 43**（未公开发布）：[单卡浏览修复、离线像素偏移 RAW 合成与复测说明](docs/PIXEL_SHIFT.md)。
+**v0.28.0 新增**：[单卡浏览修复、离线像素偏移 RAW 合成与复测说明](docs/PIXEL_SHIFT.md)。
 
 为 Nikon Z8 设计的 Android 照片传输与遥控应用，支持 Wi-Fi、USB、FTP 收片和本地离线选片。
 
-**当前版本 v0.27.0 · ARM64 兼容版**　Android 10 及以上，versionCode 42
+**当前版本 v0.28.0 · ARM64 兼容版**　Android 10 及以上，versionCode 43
 
-[**下载完整 APK · 20.3 MiB**](https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk)　·　[GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0)　·　[更新与校验](docs/releases/v0.27.0.md)　·　[历史版本](docs/releases/README.md)
+[**下载完整 APK · 21.1 MiB**](https://github.com/liuzhh1/z8-transfer/releases/download/v0.28.0/Z8Transfer-v0.28.0-arm64-full.apk)　·　[GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.28.0)　·　[更新与校验](docs/releases/v0.28.0.md)　·　[历史版本](docs/releases/README.md)
 
 沿用 `com.liuzh.z8transfer.wifi` 的公开 Beta 签名。请从上方链接获取安装包并核对 SHA-256。私有签名版使用独立包名，不能直接覆盖。实体手机与 Nikon Z8 联测尚未完成。
 
@@ -55,6 +55,7 @@
 
 | 版本 | 日期 | 主要变更 | 源码与验证 |
 | --- | --- | --- | --- |
+| v0.28.0 | 2026-12-29 | 单卡槽浏览修复、离线像素偏移 RAW 合成。 | [更新说明](docs/releases/v0.28.0.md) |
 | v0.27.0 | 2026-12-23 | 切换页面时保持 Wi-Fi 会话，区分机身忙和真实断线。 | [更新说明](docs/releases/v0.27.0.md) |
 | v0.26.0 | 2026-12-23 | 相册返回操作、独立预览与共享媒体目录。 | [更新说明](docs/releases/v0.26.0.md) |
 | v0.25.1 | 2026-12-23 | 选片助手、人像定位和构图对照。 | [更新说明](docs/releases/v0.25.1-photo-review.md) |
@@ -108,7 +109,7 @@
 
 使用 **Kotlin + Jetpack Compose** 开发，当前优先适配 **小米 17 Pro Max**。
 
-> 当前源码版本为 **0.27.0**（versionCode 42）。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
+> 当前源码版本为 **0.28.0**（versionCode 43）。默认使用 Android 系统 MTP，相机遥控按连接能力开放，FTP 支持保存到手机或外接存储。
 
 ## 功能
 
@@ -335,7 +336,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | --- | --- | --- |
 | 应用名称 | Z8 Transfer | Z8 Transfer |
 | applicationId | `com.liuzh.z8transfer` | `com.liuzh.z8transfer.wifi` |
-| versionName / versionCode | 0.27.0 / 42（源码配置） | 0.27.0 / 42（已核验 APK） |
+| versionName / versionCode | 0.28.0 / 43（源码配置） | 0.28.0 / 43（已核验 APK） |
 | debuggable | false | false |
 | 签名 | 仓库外私有密钥 | 公开测试密钥 |
 
