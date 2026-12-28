@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "verified_on": "2026-12-26",
-  "latest_github_release": "v0.27.0",
+  "latest_github_release": "v0.28.0",
   "packages": [
     {
       "version": "v0.3.2",
@@ -681,6 +681,45 @@
           "sha256": "8f1e6d1bb7c850b7b254852717acfb42d197fed6d8a5a31dae63b57b6e9ab66c"
         }
       ]
+    },
+    {
+      "version": "v0.28.0",
+      "title": "Z8 Transfer v0.28.0 · 单卡浏览与离线像素偏移（ARM64 兼容版）",
+      "version_name": "0.28.0",
+      "version_code": 43,
+      "signing_channel": "公开兼容签名",
+      "application_id": "com.liuzh.z8transfer.wifi",
+      "abi": [
+        "arm64-v8a"
+      ],
+      "min_sdk": 29,
+      "apk_name": "Z8Transfer-v0.28.0-arm64-full.apk",
+      "size_bytes": 22155580,
+      "sha256": "95f494403a25a5c48f25e387d5b884f2d06379c83ef02da580140e676ba02607",
+      "certificate_sha256": "513855ef2625e9748888bf597768d9e056b297b80ec592e09d950203c45e398e",
+      "source_commit": "3d3998c76dcdf5f3668b7d731c1131928b376020",
+      "notes": "v0.28.0.md",
+      "github_release_status": "published",
+      "github_prerelease": false,
+      "github_release_url": "https://github.com/liuzhh1/z8-transfer/releases/tag/v0.28.0",
+      "github_download_url": "https://github.com/liuzhh1/z8-transfer/releases/download/v0.28.0/Z8Transfer-v0.28.0-arm64-full.apk",
+      "verified_on": "2026-12-29",
+      "release_assets": [
+        {
+          "name": "SHA256SUMS.txt",
+          "size": 100,
+          "sha256": "a23a31548422055fe35709d55b7d29f0ec3441e0b3ed4ebfcac1f43a032da4a7"
+        },
+        {
+          "name": "Z8Transfer-v0.28.0-arm64-full.apk",
+          "size": 22155580,
+          "sha256": "95f494403a25a5c48f25e387d5b884f2d06379c83ef02da580140e676ba02607"
+        }
+      ],
+      "hardware_validation": "pending",
+      "automated_tests": 443,
+      "native_tests": 12,
+      "channel": "beta"
     }
   ]
 }

@@ -2,14 +2,16 @@
 
 为 Nikon Z8 设计的 Android 照片传输与遥控应用，支持 Wi-Fi、USB、FTP 收片和本地离线选片。
 
-**当前版本 v0.27.0 · ARM64 兼容版**　Android 10 及以上，versionCode 42
+**当前版本 v0.28.0 · ARM64 兼容版**　Android 10 及以上，versionCode 43
 
-[**下载完整 APK · 20.3 MiB**](https://github.com/liuzhh1/z8-transfer/releases/download/v0.27.0/Z8Transfer-v0.27.0-arm64-full.apk)　·　[GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.27.0)　·　[更新与校验](docs/releases/v0.27.0.md)　·　[历史版本](docs/releases/README.md)
+[**下载完整 APK · 21.1 MiB**](https://github.com/liuzhh1/z8-transfer/releases/download/v0.28.0/Z8Transfer-v0.28.0-arm64-full.apk)　·　[GitHub Release](https://github.com/liuzhh1/z8-transfer/releases/tag/v0.28.0)　·　[更新与校验](docs/releases/v0.28.0.md)　·　[历史版本](docs/releases/README.md)
 
-沿用 `com.liuzh.z8transfer.wifi` 的公开 Beta 签名。请从上方链接获取安装包并核对 SHA-256。私有签名版使用独立包名，不能直接覆盖。实体手机与 Nikon Z8 联测尚未完成。
+沿用 `com.liuzh.z8transfer.wifi` 的公开 Beta 签名。请从上方链接获取安装包并核对 SHA-256。私有签名版使用独立包名，不能直接覆盖。实体手机与 Nikon Z8 的单卡浏览、真实位移序列合成尚待联测。
 
 | 本版重点 | 使用方式 |
 | --- | --- |
+| 单卡浏览 | 仅安装一张卡时跳过未就绪槽，另一张卡可继续枚举。 |
+| 像素偏移合成 | 照片 → 本地照片，选择同组 4/8/16/32 张 Z8 FX 大尺寸无损 NEF；离线生成 16 位线性 DNG。[查看限制与使用方法](docs/PIXEL_SHIFT.md) |
 | Wi-Fi 会话 | 在首页、遥控和照片间切换可沿用连接。机身忙时可重试结束遥控，无需重复按快门。 |
 | 本地与相机选片 | 在照片页进入本地图库，或从相机读取照片。支持批量离线评价、曝光提示、人像定位与构图对照。 |
 | 传输与连接 | 在任务中心查看进度和恢复入口，在设置中调整自动连接、超时与重试次数。 |
